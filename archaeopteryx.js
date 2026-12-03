@@ -5775,21 +5775,6 @@ function (root, d3, forester, phyloXml) {
                 return v;
             },
             note: 'the grid follows the scale axis, time or distance'
-        },
-        // Retired in 3.25.0 (Christian, 2026-10-08: "go with the deprecation").
-        // The custom label checkboxes it declared -- a site's fixed list of
-        // property refs, one panel checkbox each, labelling nodes with the
-        // property's value -- predate the Metadata checkbox and its
-        // "Metadata fields…" chooser, which offer exactly the fields the tree
-        // carries and replace identifier-like tip names with a name property
-        // on their own. On BV-BRC the list, written for influenza, put eight
-        // checkboxes on every virus tree, six of them for fields the tree
-        // did not have. The checkbox code went with the key (the label
-        // text, the panel rows, the view state's custom:<key> flags, which
-        // an old hash may still carry and the reader now ignores). Accepted
-        // with this warning for one release cycle, then REMOVED_CONFIG.
-        nodeLabels: {
-            note: 'the Metadata checkbox and its "Metadata fields…" chooser offer the tree\'s own fields; labelProperties sets the starting fields'
         }
     };
 
@@ -5936,7 +5921,19 @@ function (root, d3, forester, phyloXml) {
         // it stays gone: the tree itself is the only source of visualizations
         nodeVisualizations: 'the visualization-dictionary mechanism was removed; visualizations are derived automatically from the tree itself',
         specialVisualizations: 'removed along with the enableSpecialVisualizations2/3/4 settings',
-        useVisualStyles: 'on by default, or as the file\'s figure says; use the Visual Styles checkbox'
+        useVisualStyles: 'on by default, or as the file\'s figure says; use the Visual Styles checkbox',
+        // Retired in 3.25.0 (Christian, 2026-10-08: "go with the deprecation"):
+        // accepted with a warning and no effect; removed after 3.28.0 on his
+        // word (2026-12-03), once BV-BRC's alpha had stopped passing it. The
+        // custom label checkboxes it declared -- a site's fixed list of
+        // property refs, one panel checkbox each, labelling nodes with the
+        // property's value -- predate the Metadata checkbox and its
+        // "Metadata fields…" chooser, which offer exactly the fields the tree
+        // carries. On BV-BRC the list, written for influenza, put eight
+        // checkboxes on every virus tree, six of them for fields the tree did
+        // not have. A view state's custom:<key> flags, which a 3.24.0 hash
+        // may still carry, are still read and ignored.
+        nodeLabels: 'the Metadata checkbox and its "Metadata fields…" chooser offer the tree\'s own fields; labelProperties sets the starting fields'
     };
 
     // ---- the public config surface ----------------------------------------
@@ -6950,7 +6947,7 @@ function (root, d3, forester, phyloXml) {
                 + ' trailing arguments were removed. The separate settings bag merged into the one'
                 + ' config object; "nodeVisualizations" and "specialVisualizations" are gone for good'
                 + ' (visualizations are derived automatically from the tree itself); "nodeLabels"'
-                + ' is retired (the Metadata checkbox offers the tree\'s own fields).');
+                + ' is gone too (the Metadata checkbox offers the tree\'s own fields).');
         }
         if (phylo === undefined || phylo === null) {
             throw new Error(ERROR + 'input tree is undefined or null');

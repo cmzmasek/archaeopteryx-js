@@ -181,6 +181,16 @@ users see a change only when a version is cut.
   rule of the joint visualization contract, pinned in both fixtures
   (`vis-contract.tsv`, `vis-trees.tsv`).
 
+### Removed
+- **`nodeLabels` is removed: passing it makes `launch()` throw, naming what
+  replaces it.** Retired in 3.25.0 (accepted with a console warning, no
+  effect). The Metadata checkbox and its "Metadata fields…" chooser offer
+  exactly the fields the tree carries, and `labelProperties` sets the starting
+  fields where the automatic choice is not wanted. BV-BRC's 3.x pages stopped
+  passing it before this release. A link made by 3.24.0 or earlier that
+  carries a `custom:` label flag still opens; the flag is ignored. The
+  `NodeLabelSpec` type is gone from `archaeopteryx.d.ts` with the key.
+
 ### Fixed
 - **A protein domain without an E-value is no fault.** phyloXML makes a
   domain's `confidence` optional, and the desktop saves a domain without one

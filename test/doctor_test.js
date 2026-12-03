@@ -420,7 +420,7 @@ test('a retired config key is kept, and so is why the launch failed', function (
     console.warn = function () {};
     let threw = null;
     try {
-        v.apx.launch('#nowhere', v.apx.parseNewHampshire(TREE), {nodeLabels: []});
+        v.apx.launch('#nowhere', v.apx.parseNewHampshire(TREE), {nhConfidenceValuesInBrackets: true});
     } catch (e) {
         threw = e;
     }
@@ -430,7 +430,7 @@ test('a retired config key is kept, and so is why the launch failed', function (
         said.push('launch() did not throw in Node');
         return false;
     }
-    if (!rep.problems.some(function (p) { return /^"nodeLabels" is retired and has no effect/.test(p); })) {
+    if (!rep.problems.some(function (p) { return /^"nhConfidenceValuesInBrackets" is retired and has no effect/.test(p); })) {
         said.push('no retired-key entry: ' + rep.problems.join(' || '));
         return false;
     }
@@ -544,13 +544,13 @@ test('every launch starts the list afresh; a repeat is one entry', function (sai
             // Node has nothing to launch into
         }
     };
-    go({nodeLabels: []});
-    let first = v.report().problems.filter(function (p) { return /nodeLabels/.test(p); }).length;
+    go({nhConfidenceValuesInBrackets: true});
+    let first = v.report().problems.filter(function (p) { return /nhConfidenceValuesInBrackets/.test(p); }).length;
     go({});
-    let second = v.report().problems.filter(function (p) { return /nodeLabels/.test(p); }).length;
+    let second = v.report().problems.filter(function (p) { return /nhConfidenceValuesInBrackets/.test(p); }).length;
     v.done();
     if (first !== 1 || second !== 0) {
-        said.push('nodeLabels entries: ' + first + ' after the first launch, ' + second + ' after the second');
+        said.push('retired-key entries: ' + first + ' after the first launch, ' + second + ' after the second');
         return false;
     }
     return true;
@@ -561,12 +561,12 @@ test('the warning is still printed, word for word', function (said) {
     let printed = [];
     console.warn = function (l) { printed.push(l); };
     try {
-        v.apx.launch('#nowhere', v.apx.parseNewHampshire(TREE), {nodeLabels: []});
+        v.apx.launch('#nowhere', v.apx.parseNewHampshire(TREE), {nhConfidenceValuesInBrackets: true});
     } catch {
         // Node has nothing to launch into
     }
     v.done();
-    if (printed.length !== 1 || !/^ArchaeopteryxJS: WARNING: "nodeLabels" is retired and has no effect: /.test(printed[0])) {
+    if (printed.length !== 1 || !/^ArchaeopteryxJS: WARNING: "nhConfidenceValuesInBrackets" is retired and has no effect: /.test(printed[0])) {
         said.push('printed: ' + JSON.stringify(printed));
         return false;
     }

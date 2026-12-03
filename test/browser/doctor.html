@@ -18,7 +18,7 @@
 //
 //   (no query)     everything loaded, a plain launch: nothing to report, no dot; the dialog; Copy report
 //   ?absent=1      no canvg, no jspdf, no svg2pdf: a site's choice -- stated, NOT flagged, no dot
-//   ?nodeLabels=1  a retired config key: the dot, the About row, the dialog's list
+//   ?retired=1     a retired config key: the dot, the About row, the dialog's list
 //   ?forced=1      initialVisualization naming nothing on this tree
 //   ?half=1        jspdf without svg2pdf.js
 //   ?order=1       svg2pdf.js loaded BEFORE jspdf (the real files): present, not attached
@@ -39,7 +39,7 @@
     const check = (l, ok, d) => { if (!ok) { failures++; }
         out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
     const q = new URLSearchParams(location.search);
-    const mode = ['absent', 'nodeLabels', 'forced', 'half', 'order', 'old', 'forester', 'phyloxml', 'newer', 'd3', 'esm', 'trees', 'notes', 'failed', 'legacy']
+    const mode = ['absent', 'retired', 'forced', 'half', 'order', 'old', 'forester', 'phyloxml', 'newer', 'd3', 'esm', 'trees', 'notes', 'failed', 'legacy']
         .find((k) => q.get(k) === '1') || 'clean';
     out.push('case ' + mode);
     const load = (src) => new Promise((res, rej) => { const s = document.createElement('script');
@@ -67,8 +67,9 @@
         let config = {};
         // what the case must produce: [number of problems, a pattern each problem list must match]
         let want = {problems: 0, patterns: []};
-        if (mode === 'nodeLabels') { config = {nodeLabels: [{label: 'Name', showButton: true, selected: true}]};
-            want = {problems: 1, patterns: [/"nodeLabels" is retired/]}; }
+        // nodeLabels was the example until it was removed (2026-12-03): a removed key throws, it is not said
+        if (mode === 'retired') { config = {labelProperties: ['vipr:Genus'], nhConfidenceValuesInBrackets: true};   // keys in the report's order
+            want = {problems: 1, patterns: [/"nhConfidenceValuesInBrackets" is retired/]}; }
         if (mode === 'forced') { config = {initialVisualization: 'No such field'};
             want = {problems: 1, patterns: [/initialVisualization "No such field" names no visualization/]}; }
         if (mode === 'half') { want = {problems: 1, patterns: [/^jspdf: loaded without svg2pdf\.js/]}; }
@@ -107,8 +108,8 @@
         const tipCount = mode === 'trees' ? 4 : forester.getAllExternalNodes(archaeopteryx.parseTrees(file, text)[0]).length;
         let viewer = null, thrown = null;
         try {
-            // ?nodeLabels=1 launches the tree twice over, as a two-tree list: showTree(1) re-reads the config
-            let trees = archaeopteryx.parseTrees(file, text).concat(mode === 'nodeLabels' ? archaeopteryx.parseTrees(file, text) : []);
+            // ?retired=1 launches the tree twice over, as a two-tree list: showTree(1) re-reads the config
+            let trees = archaeopteryx.parseTrees(file, text).concat(mode === 'retired' ? archaeopteryx.parseTrees(file, text) : []);
             // ?trees=1: a bare tree first (no Genus to colour by), the annotated one second
             if (mode === 'trees') { trees = [archaeopteryx.parseNewHampshire('((a:1,b:1):1,(c:1,d:1):1);')].concat(trees); }
             viewer = archaeopteryx.launch('#p', trees, config);
@@ -183,10 +184,10 @@
         }
         if (mode === 'half' || mode === 'order' || mode === 'old') { check('PDF export is off, with the reason', !fn('PDF export').available && fn('PDF export').detail.length > 10, fn('PDF export').detail); }
         if (mode === 'old') { check('PNG export is off, with the reason', !fn('PNG export').available && /old global/.test(fn('PNG export').detail), fn('PNG export').detail); }
-        if (mode === 'nodeLabels' || mode === 'forced') {
+        if (mode === 'retired' || mode === 'forced') {
             check('the launch section names the config key passed', Object.keys(rep.launch.config).join() === Object.keys(config).join(), JSON.stringify(rep.launch.config));
         }
-        if (mode === 'nodeLabels') { check('a list in the config is summarised, not copied', rep.launch.config.nodeLabels === '(list of 1)', rep.launch.config.nodeLabels); }
+        if (mode === 'retired') { check('a list in the config is summarised, not copied', rep.launch.config.labelProperties === '(list of 1)', rep.launch.config.labelProperties); }
         if (mode !== 'failed') {
             check('the launch section counts the tips', rep.launch && rep.launch.tips === tipCount && (tipCount > 50 || mode === 'trees'), (rep.launch && rep.launch.tips) + ' vs ' + tipCount);
             check('... and measures the container', rep.launch.container && rep.launch.container.height === 640, JSON.stringify(rep.launch.container));
@@ -345,11 +346,11 @@
             const lit = () => getComputedStyle(document.querySelector('#p .aptx-panel .prognamelink .aptx-doctor-dot')).display !== 'none';
 
             // ---- another tree of the file: its report is its own; a rejected launch leaves the viewer's report alone ----
-            if (mode === 'nodeLabels') {
+            if (mode === 'retired') {
                 await viewer.showTree(1); await sleep(1500);     // the launch proper again: reads the config, so warns again
                 check('the second tree is on view', viewer.getTreeIndex() === 1, viewer.getTreeIndex());
                 const rep4 = archaeopteryx.doctor();
-                check('the config warning is said for this tree too, once: not counted up across trees', rep4.problems.length === 1 && /"nodeLabels" is retired/.test(rep4.problems[0]) && !/ times\)$/.test(rep4.problems[0]), rep4.problems.join(' || '));
+                check('the config warning is said for this tree too, once: not counted up across trees', rep4.problems.length === 1 && /"nhConfidenceValuesInBrackets" is retired/.test(rep4.problems[0]) && !/ times\)$/.test(rep4.problems[0]), rep4.problems.join(' || '));
                 check('... the report says which tree', rep4.launch.tree === 2 && rep4.launch.trees === 2 && /\(tree 2 of 2\)/.test(rep4.text), JSON.stringify(rep4.launch));
                 check('... and the rebuilt panel still shows the dot', lit());
                 // a launch that is REJECTED: the viewer stays, and so does what was said about it
@@ -358,8 +359,8 @@
                 await sleep(300);
                 const rep6 = archaeopteryx.doctor();
                 check('a rejected launch throws, and the viewer is still on the page', /unknown config key/.test(msg || '') && !!document.querySelector('#p .aptx-panel') && viewer.getTreeIndex() === 1, msg);
-                check('... the viewer\'s own problem is kept, and the failure added', rep6.problems.length === 2 && /"nodeLabels" is retired/.test(rep6.problems[0]) && /^launch failed: unknown config key\(s\) passed to launch: "noSuchKey"$/.test(rep6.problems[1]), rep6.problems.join(' || '));
-                check('... the launch section still describes the tree on view', Object.keys(rep6.launch.config).join() === 'nodeLabels' && rep6.launch.tree === 2, JSON.stringify(rep6.launch));
+                check('... the viewer\'s own problem is kept, and the failure added', rep6.problems.length === 2 && /"nhConfidenceValuesInBrackets" is retired/.test(rep6.problems[0]) && /^launch failed: unknown config key\(s\) passed to launch: "noSuchKey"$/.test(rep6.problems[1]), rep6.problems.join(' || '));
+                check('... the launch section still describes the tree on view', Object.keys(rep6.launch.config).join() === 'labelProperties,nhConfidenceValuesInBrackets' && rep6.launch.tree === 2, JSON.stringify(rep6.launch));
                 check('... and the dot counts both', lit() && document.querySelector('#p .aptx-panel .prognamelink').title === 'About Archaeopteryx.js: 2 things to check', document.querySelector('#p .aptx-panel .prognamelink').title);
             }
             if (mode === 'trees') {

@@ -29,34 +29,6 @@ export interface Phylogeny extends PhylogenyNode {
 
 export type Layout = 'rectangular' | 'circular' | 'unrooted';
 
-/** @deprecated Retired in 3.25.0 with `nodeLabels`: accepted with a console
- * warning, no effect; removed in a later release. The Metadata checkbox and
- * its "Metadata fields…" chooser offer the tree's own fields.
- *
- * One custom label-field entry (the config's nodeLabels values).
- *
- * Two modes (3.0.0 to 3.24.0):
- *  - a PANEL CHECKBOX needs label, description AND propertyRef set, plus
- *    showButton: true -- omit showButton (or any of the three) and no
- *    checkbox appears;
- *  - HEADLESS labelling: selected: true with propertyRef (no showButton)
- *    labels the nodes with the property's value, with no checkbox offered.
- *
- * The config is deep-copied at launch: the viewer's runtime state never
- *  writes back into the caller's object. */
-export interface NodeLabelSpec {
-    /** The checkbox's caption in the control panel. */
-    label?: string;
-    /** Its tooltip. Required (with label and propertyRef) for the checkbox to appear. */
-    description?: string;
-    /** The node property ref whose value is shown as the label. */
-    propertyRef?: string;
-    /** true to offer the checkbox at all. */
-    showButton?: boolean;
-    /** Start (or run) with the labelling on. */
-    selected?: boolean;
-}
-
 /** The ONE config object. Every key is optional; an unknown or removed key
  * makes launch() throw (deliberately -- a config entry that quietly does
  * nothing is the bug that costs an afternoon). */
@@ -106,11 +78,6 @@ export interface ArchaeopteryxConfig {
     nhConfidenceValuesAsInternalNames?: boolean;
     nhConfidenceValuesInBrackets?: boolean;
     nhExportWriteConfidences?: boolean;
-    /** @deprecated Retired in 3.25.0: accepted with a console warning, no
-     * effect; removed in a later release. The Metadata checkbox and its
-     * "Metadata fields…" chooser offer the tree's own fields; labelProperties
-     * sets the starting fields. */
-    nodeLabels?: Record<string, NodeLabelSpec> | null;
     /** Called once per settled redraw when the view changed: the state as
      * getViewState() returns it, and its hash-ready string. */
     onViewChange?: ((state: ViewState, encoded: string) => void) | null;

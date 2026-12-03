@@ -23,7 +23,7 @@
 //   (no query)   the checkbox, the default fields, the chooser, the view
 //   ?figure=1    the figure says: label with species, hide the names
 //   ?config=1    ... and the config says Properties off, which wins
-//   ?nodeLabels=1 the retired key: one warning, no checkbox, no effect
+//   ?nodeLabels=1 the removed key: the launch throws with the tombstone; a 3.24.0 hash's custom: flag is still ignored
 (async function () {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const byId = (id) => document.getElementById(id);
@@ -60,25 +60,32 @@
     console.warn = function () { warned.push(Array.from(arguments).join(' ')); realWarn.apply(console, arguments); };
     try {
         const trees = archaeopteryx.parseTrees('props.xml', xml);
-        const viewer = archaeopteryx.launch('#p', trees, q.get('config') === '1' ? {showProperties: false}
-            : (q.get('nodeLabels') === '1' ? {nodeLabels: NODE_LABELS} : {}));
+        // nodeLabels, retired in 3.25.0, is REMOVED (2026-12-03): the launch
+        // throws, says why, and leaves nothing behind; the page then launches
+        // plainly, as a site that dropped the key does
+        let removedMsg = null;
+        if (q.get('nodeLabels') === '1') {
+            try { archaeopteryx.launch('#p', trees, {nodeLabels: NODE_LABELS}); } catch (e) { removedMsg = e.message; }
+        }
+        const panelsAfterThrow = document.querySelectorAll('#p .aptx-panel').length;
+        // parsed afresh: the rejected launch had already read the trees it was given
+        const viewer = archaeopteryx.launch('#p', removedMsg === null ? trees : archaeopteryx.parseTrees('props.xml', xml),
+            q.get('config') === '1' ? {showProperties: false} : {});
         await viewer.ready;
         await sleep(2200);
         console.warn = realWarn;
         const cb = byId('props_cb');
         if (q.get('nodeLabels') === '1') {
-            // nodeLabels retired (3.25.0): the key is accepted with one warning
-            // and declares nothing -- no checkbox, no label text, no view flag.
             // BV-BRC passed a fixed list of eight on every virus tree, six of
-            // them for fields the tree did not have.
-            const ours = warned.filter((w) => /"nodeLabels"/.test(w));
-            check('exactly one warning, naming the key as retired and pointing at Metadata',
-                ours.length === 1 && /retired and has no effect/.test(ours[0]) && /Metadata/.test(ours[0]), ours.join(' || '));
-            check('no custom checkbox is offered', !byId('Host__cb') && !byId('Region__cb')
+            // them for fields the tree did not have; its alpha widgets stopped
+            // passing any before the key was removed.
+            check('the launch with nodeLabels throws, naming the key and what replaces it',
+                /removed config key\(s\) passed to launch: "nodeLabels" -- the Metadata checkbox/.test(removedMsg || ''), removedMsg);
+            check('... before drawing anything, and with no warning about the key', panelsAfterThrow === 0
+                && !warned.some((w) => /nodeLabels/.test(w)), panelsAfterThrow + ' panels; ' + warned.join(' || '));
+            check('the plain launch after it offers Metadata, off, and no custom checkbox', !!cb && !cb.checked
                 && document.querySelectorAll('.aptx-panel input[id$="__cb"]').length === 0,
                 [...document.querySelectorAll('.aptx-panel input[id$="__cb"]')].map((i) => i.id).join(','));
-            check('Metadata is offered, and off', !!cb && !cb.checked);
-            check('a selected entry labels nothing: the label is the name alone', labelOf('25540.3') === '25540.3', labelOf('25540.3'));
             const vs = viewer.getViewState();
             check('the view carries no custom: flag', !vs.show.some((f) => /^custom:/.test(f)), vs.show.join(','));
             viewer.applyViewState({show: ['name', 'external', 'custom:Host'], labelFields: ['BVBRC:host_name']}); await settle();
