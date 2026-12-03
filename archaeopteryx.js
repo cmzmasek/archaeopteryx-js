@@ -9987,7 +9987,10 @@ function (root, d3, forester, phyloXml) {
     // on the path to the new root has its parent turned into a child, so its
     // flag would go on hiding a different set of tips -- with a midpoint
     // inside a collapsed clade, the whole rest of the tree. Such a clade
-    // opens; every other clade keeps its tips and stays collapsed.
+    // opens; every other clade keeps its tips and stays collapsed. Every
+    // re-rooting comes through here (the node menu, MAD, midpoint, a shared
+    // view's), so the clades by rank are read off the new tree here too:
+    // they kept the old tree's until a deletion (found 2026-12-03).
     function rerootKeepingCollapse(reroot) {
         let flagged = [];
         forester.preOrderTraversalAll(_root_const || _root, function (n) {
@@ -9996,6 +9999,7 @@ function (root, d3, forester, phyloXml) {
             }
         });
         reroot();
+        rankTreeEdited();
         let opened = false;
         flagged.forEach(function (f) {
             let now = f.node.children ? forester.getAllExternalNodes(f.node) : [];

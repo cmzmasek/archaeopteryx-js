@@ -108,6 +108,77 @@
             finish();
             return;
         }
+        if (params.get('reroot')) {
+            // A re-rooting changes the clades, so the marks and the branch
+            // colours are read off the new tree: they kept the old tree's
+            // until a deletion (found 2026-12-03, answering the desktop
+            // session's question). Tips a1,a2 (X) | b1,b2 (Y) | c1 (X);
+            // b1's branch is long, so the midpoint falls on it and both
+            // re-rootings give one tree: X one clade of three, Y two of one.
+            // The reference is the clades computed afresh on the re-rooted
+            // tree, and the literal answer besides.
+            const tax = (n) => '<property ref="vipr:Species" datatype="xsd:string" applies_to="node">' + n + '</property>';
+            const tip = (name, bl, sp) => '<clade><name>' + name + '</name><branch_length>' + bl + '</branch_length>' + tax(sp) + '</clade>';
+            const rxml = '<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true" rerootable="true"><clade>'
+                + '<clade><branch_length>0.5</branch_length>' + tip('a1', 0.3, 'X') + tip('a2', 0.3, 'X') + '</clade>'
+                + '<clade><branch_length>0.5</branch_length>' + tip('b1', 2.0, 'Y') + tip('b2', 0.3, 'Y') + '</clade>'
+                + tip('c1', 0.3, 'X') + '</clade></phylogeny></phyloxml>';
+            const titles = () => bars().map((b) => b.querySelector('title').textContent).sort().join('; ');
+            const fresh = (tree) => forester.rankClades(tree, 'species').clades
+                .map((c) => c.taxon + ' (' + c.tips + (c.tips === 1 ? ' row)' : ' rows)')).sort().join('; ');
+            // the branches a taxon's colour paints: one M a branch in its batch
+            const fillOf = (taxon) => { const b = bars().find((x) => x.querySelector('title').textContent.startsWith(taxon + ' (')); return b ? b.style.fill : null; };
+            const painted = (taxon) => qa('g.aptx-branches > path').filter((p) => p.style.stroke === fillOf(taxon))
+                .reduce((n, p) => n + (p.getAttribute('d').match(/M/g) || []).length, 0);
+            // ... and the branches it should: every node of its clades, the clade's root included
+            const owed = (tree, taxon) => forester.rankClades(tree, 'species').clades.filter((c) => c.taxon === taxon)
+                .reduce((n, c) => { let k = 0; forester.preOrderTraversalAll(c.node, () => { k++; }); return n + k; }, 0);
+            const settled = async () => { let a; let b = titles() + names().join(); do { a = b; await settle(); b = titles() + names().join(); } while (a !== b); };
+            const menuItem = (label) => [...document.querySelectorAll('.aptx-node-menu button')].find((b) => b.textContent === label);
+            const after = (how, tree) => {
+                const want = 'X (3 rows); Y (1 row); Y (1 row)';
+                check(how + ': the marks are the new tree\'s clades', titles() === fresh(tree) && titles() === want, titles() + ' vs ' + fresh(tree));
+                check(how + ': a name for each, X once, Y twice', names().slice().sort().join(',') === 'X,Y,Y', names().join(','));
+                // a colour is counted by its value: X's, Y's and the default grey must differ
+                check(how + ': X, Y and an unpainted branch wear three colours', !!fillOf('X') && !!fillOf('Y')
+                    && new Set([fillOf('X'), fillOf('Y'), DEFAULT_BRANCH]).size === 3, fillOf('X') + ' ' + fillOf('Y'));
+                check(how + ': X paints its clade\'s 5 branches, Y its 2', painted('X') === owed(tree, 'X') && painted('Y') === owed(tree, 'Y')
+                    && owed(tree, 'X') === 5 && owed(tree, 'Y') === 2, 'X ' + painted('X') + '/' + owed(tree, 'X') + ', Y ' + painted('Y') + '/' + owed(tree, 'Y'));
+            };
+            // the node menu's Reroot, at b1
+            let rtrees = archaeopteryx.parseTrees('reroot.xml', rxml);
+            let viewer = archaeopteryx.launch('#p', rtrees, {annotateByRank: true, colorizeByRank: true});
+            await viewer.ready; await settled();
+            check('reroot: before, X twice and Y once, as the file is rooted', titles() === 'X (1 row); X (2 rows); Y (2 rows)' && titles() === fresh(rtrees[0]), titles());
+            const g = qa('g.node').find((x) => x.__data__ && x.__data__.name === 'b1');
+            const m = g.getScreenCTM();
+            const at = {clientX: m.e, clientY: m.f, bubbles: true, cancelable: true, view: window};
+            g.ownerSVGElement.dispatchEvent(new MouseEvent('mousemove', at));
+            g.ownerSVGElement.dispatchEvent(new MouseEvent('click', at));
+            await sleep(400);
+            const reroot = menuItem('Reroot');
+            check('reroot: the node menu offers Reroot', !!reroot);
+            if (reroot) {
+                reroot.click(); await sleep(400);
+                check('reroot: no internal node carries data, so nothing asks first', !menuItem('Re-root'));
+                await settled();
+                after('node menu', rtrees[0]);
+            }
+            // the re-root button's Midpoint re-root, on a fresh launch
+            rtrees = archaeopteryx.parseTrees('reroot.xml', rxml);
+            viewer = archaeopteryx.launch('#p', rtrees, {annotateByRank: true, colorizeByRank: true});
+            await viewer.ready; await settled();
+            byId('midpointr_b').click(); await sleep(400);
+            const midpoint = menuItem('Midpoint re-root');
+            check('midpoint: the re-root button offers it', !!midpoint);
+            if (midpoint) {
+                midpoint.click(); await sleep(400);
+                await settled();
+                after('midpoint', rtrees[0]);
+            }
+            finish();
+            return;
+        }
         if (params.get('flu')) {
             // a rank outside the list: ird:H5Clade is a clade naming scheme of
             // the file's own, offered under its spelling; the fold reads the
