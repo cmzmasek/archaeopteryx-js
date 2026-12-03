@@ -192,6 +192,18 @@ users see a change only when a version is cut.
   `NodeLabelSpec` type is gone from `archaeopteryx.d.ts` with the key.
 
 ### Fixed
+- **A launch that is refused leaves the viewer on the page as it was.** A
+  page can call `launch()` again while a viewer is showing; a call refused
+  for its config or its container threw, but only after it had changed
+  things: the view remembered for each tree of a file was forgotten; a bad
+  layout or setting value (`pngExportScale`, `initialVisualization`) left the
+  viewer holding the refused call's trees and config, so its tree picker
+  then threw the refused call's error; a bad state value
+  (`cladeMarkStyle`, `domainLabels`, `labelProperties` …) cleared the page
+  before throwing, and on a big tree threw a frame later, where no caller
+  could catch it. The trees the refused call was given came back marked as
+  read. Now every check runs before anything changes, and every bad value
+  is reported by `launch()` itself, before it looks for the container.
 - **A protein domain without an E-value is no fault.** phyloXML makes a
   domain's `confidence` optional, and the desktop saves a domain without one
   as `-1.0`. The viewer counted such a domain as malformed and never drew

@@ -1367,7 +1367,11 @@ launch puts it out without a relaunch.
 The warnings belong to **the tree on view**: `showTree()` starts them afresh
 for the tree it moves to, and so does a new launch. A launch that is rejected
 while an earlier viewer is still on the page leaves that viewer's report as
-it was and adds one line saying what failed.
+it was and adds one line saying what failed. The rejection itself touches
+nothing: every check (the config's keys and values, the container) runs
+before anything changes, so that viewer keeps its trees, the tree on view and
+the view it remembers for each, and the trees the rejected call was given
+come back as they were.
 
 ### The host page's stylesheet
 

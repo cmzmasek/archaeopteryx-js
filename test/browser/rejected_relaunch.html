@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8"><title>a refused launch leaves the viewer on the page as it was</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// A page can call launch() again while a viewer is showing. A call that is
+// refused -- a removed or unknown key, a bad value, no container -- throws,
+// and must leave the viewer on the page exactly as it was: its trees, the
+// tree on view, the view it remembers for each tree of the file, its panel,
+// and the refused call's own trees untouched. Until 2026-12-03 every check
+// but the first few ran after something had changed: the remembered views
+// were forgotten, a bad layout or setting value swapped the viewer's tree
+// list for the refused one, and a bad state value (cladeMarkStyle) cleared
+// the page before throwing.
+//
+//   ?kind=removed    nodeLabels (removed key)
+//   ?kind=unknown    a key the viewer does not have
+//   ?kind=layout     layout: 'radial'
+//   ?kind=setting    pngExportScale: -1
+//   ?kind=density    panelDensity: 'tiny'
+//   ?kind=state      cladeMarkStyle: 'bricks'
+//   ?kind=initial    initialVisualization: 5
+//   ?kind=container  a container that is not on the page
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const settle = () => sleep(1500);
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const finish = () => { window.__benchResult = {report: out, failures: failures}; window.__benchDone = true; };
+    const kind = new URLSearchParams(location.search).get('kind') || 'removed';
+    const REFUSALS = {
+        removed: [{nodeLabels: []}, /removed config key\(s\) passed to launch: "nodeLabels"/],
+        unknown: [{noSuchKey: 1}, /unknown config key\(s\) passed to launch: "noSuchKey"/],
+        layout: [{layout: 'radial'}, /"layout" must be "rectangular", "circular", or "unrooted"/],
+        setting: [{pngExportScale: -1}, /pngExportScale must be a positive number/],
+        density: [{panelDensity: 'tiny'}, /"panelDensity" must be "comfortable" or "compact"/],
+        state: [{cladeMarkStyle: 'bricks'}, /"cladeMarkStyle" must be "bars" or "boxes"/],
+        initial: [{initialVisualization: 5}, /initialVisualization must be a string/],
+        container: [{}, /container not found/]
+    };
+    // the tips drawn, by name
+    const shownTips = () => [...document.querySelectorAll('#p g.node')].filter((g) => g.__data__ && !g.__data__.children)
+        .map((g) => g.__data__.name).sort().join(',');
+    // a tree as data, without the parent links
+    const snapshot = (trees) => JSON.stringify(trees, (k, v) => (k === 'parent' ? undefined : v));
+    const ladder = (p) => archaeopteryx.parseNewHampshire('(((' + p + '1:1,' + p + '2:1):1,' + p + '3:1):1,' + p + '4:1);');
+    try {
+        // the viewer on the page: a file of two trees, a and b
+        const viewer = archaeopteryx.launch('#p', [ladder('a'), ladder('b')], {});
+        await viewer.ready; await settle();
+        // tree b is left in a view of its own, which only memory keeps (a
+        // tree opened fresh carries the geometry alone, not the order)
+        await viewer.showTree(1); await settle();
+        const defaultOrder = viewer.getViewState().order;
+        const order = defaultOrder === 'desc' ? 'asc' : 'desc';
+        viewer.applyViewState({order: order}); await settle();
+        check('tree b is ordered ' + order + ' (the default is ' + JSON.stringify(defaultOrder) + ')', viewer.getViewState().order === order,
+            JSON.stringify(viewer.getViewState().order));
+        await viewer.showTree(0); await settle();
+        const before = {index: viewer.getTreeIndex(), view: JSON.stringify(viewer.getViewState()), tips: shownTips(),
+            panels: document.querySelectorAll('.aptx-panel').length, svgs: document.querySelectorAll('#p svg.aptx-tree').length};
+        out.push('before: tree ' + before.index + ', tips ' + before.tips + ', ' + before.panels + ' panel, ' + before.svgs + ' tree svg');
+
+        // the refused call, on trees of its own (x and y)
+        const refused = [ladder('x'), ladder('y')];
+        const refusedBefore = snapshot(refused);
+        const [config, wanted] = REFUSALS[kind];
+        let msg = null;
+        try {
+            archaeopteryx.launch(kind === 'container' ? '#no-such-container' : '#p', refused, config);
+        } catch (e) {
+            msg = e.message;
+        }
+        await settle();
+        check(kind + ': the launch is refused, saying why', wanted.test(msg || ''), msg);
+        check('... the viewer is still on the page, its panel and its tree', document.querySelectorAll('.aptx-panel').length === before.panels
+            && document.querySelectorAll('#p svg.aptx-tree').length === before.svgs && shownTips() === before.tips,
+            document.querySelectorAll('.aptx-panel').length + ' panel, ' + document.querySelectorAll('#p svg.aptx-tree').length + ' svg, tips ' + shownTips());
+        check('... on the same tree, in the same view', viewer.getTreeIndex() === before.index && JSON.stringify(viewer.getViewState()) === before.view,
+            viewer.getTreeIndex() + ' ' + JSON.stringify(viewer.getViewState()).slice(0, 120));
+        const refusedAfter = snapshot(refused);
+        const at = [...refusedAfter].findIndex((c, i) => c !== refusedBefore[i]);
+        check('... and the refused call\'s trees are as they were given', refusedAfter === refusedBefore,
+            'first difference at ' + at + ': ' + refusedAfter.slice(Math.max(0, at - 30), at + 60));
+        // the viewer's own file, and tree b as it was left
+        await viewer.showTree(1); await settle();
+        check('... its second tree is still its own (b, not y)', shownTips() === 'b1,b2,b3,b4', shownTips());
+        check('... and comes back as it was left, ordered ' + order, viewer.getViewState().order === order,
+            JSON.stringify(viewer.getViewState().order));
+        await viewer.showTree(0); await settle();
+        check('... and its first tree is a again', shownTips() === 'a1,a2,a3,a4', shownTips());
+    } catch (e) {
+        check('no exception', false, e && e.stack ? e.stack : String(e));
+    }
+    finish();
+})();
+</script>

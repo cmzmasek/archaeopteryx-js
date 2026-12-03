@@ -2488,6 +2488,63 @@ function testNodeLabelsRemoved() {
     return ok;
 }
 
+// A refused launch touches nothing (2026-12-03): every check -- the config's
+// keys, every state and setting value, the container -- runs before the
+// trees are read or the viewer's memory is reset. In Node the container is
+// what a valid config fails on, so a value error naming itself proves it
+// was checked first; and the trees the refused call was given come back as
+// they were (before, captureDivergence had already marked them).
+// test/browser/rejected_relaunch.html checks the viewer on the page.
+function testRefusedLaunchTouchesNothing() {
+    global.d3 = global.d3 || {};
+    // a usable d3, so that a valid config gets as far as the container
+    // whatever ran before this test
+    global.d3.zoom = global.d3.zoom || function () {};
+    global.d3.cluster = global.d3.cluster || function () {};
+    global.forester = global.forester || forester;
+    global.phyloXml = global.phyloXml || px;
+    var aptx = require('../archaeopteryx').archaeopteryx;
+    var snapshot = function (t) {
+        return JSON.stringify(t, function (k, v) { return k === 'parent' ? undefined : v; });
+    };
+    var cases = [
+        [{nodeLabels: []}, /removed config key\(s\) passed to launch: "nodeLabels"/],
+        [{noSuchKey: 1}, /unknown config key\(s\) passed to launch: "noSuchKey"/],
+        [{layout: 'radial'}, /"layout" must be/],
+        [{cladeMarkStyle: 'bricks'}, /"cladeMarkStyle" must be "bars" or "boxes"/],
+        [{labelProperties: 'vipr:Host'}, /"labelProperties" must be an array/],
+        [{domainEvalueExponent: 1.5}, /"domainEvalueExponent" must be an integer/],
+        [{pngExportScale: -1}, /pngExportScale must be a positive number/],
+        [{initialVisualization: 5}, /initialVisualization must be a string/],
+        [{panelDensity: 'tiny'}, /"panelDensity" must be/],
+        [{}, /container not found/]
+    ];
+    var ok = true;
+    cases.forEach(function (c) {
+        var tree = forester.parseNewHampshire('((A:1,B:1):0.5,(C:1,D:1):0.5);', true, false);
+        var before = snapshot(tree);
+        var realWarn = console.warn;
+        console.warn = function () {};
+        var msg = null;
+        try {
+            aptx.launch('#no-such-container', tree, c[0]);
+        } catch (e) {
+            msg = e.message;
+        } finally {
+            console.warn = realWarn;
+        }
+        if (!msg || !c[1].test(msg)) {
+            console.log('    ' + JSON.stringify(c[0]) + ': expected ' + c[1] + ', got ' + JSON.stringify(msg));
+            ok = false;
+        }
+        if (snapshot(tree) !== before) {
+            console.log('    ' + JSON.stringify(c[0]) + ': the refused call changed its tree');
+            ok = false;
+        }
+    });
+    return ok;
+}
+
 function testPropertyDisplayName() {
     var cases = [
         ['BVBRC:host_group', 'Host Group'],
@@ -3285,6 +3342,7 @@ runTest("audit: nodeVis stays dead  : ", testNodeVisualizationsStayRemoved);
 runTest("audit: launch API guards   : ", testLaunchApiValidation);
 runTest("brackets flag retired   : ", testBracketsFlagRetired);
 runTest("nodeLabels removed       : ", testNodeLabelsRemoved);
+runTest("refused launch: no trace : ", testRefusedLaunchTouchesNothing);
 runTest("property display name    : ", testPropertyDisplayName);
 runTest("taxon id never offered   : ", testTaxonIdNeverOffered);
 runTest("record-keeping refs never offered: ", testRecordKeepingNeverOffered);

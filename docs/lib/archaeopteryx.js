@@ -6078,14 +6078,115 @@ function (root, d3, forester, phyloXml) {
         return CONTROLS_0_LEFT_DEFAULT + panelWidth() + ROOT_CLEARANCE;
     }
 
-    // The only validation initializeState() performs. Hoisted so launch() can
-    // run it synchronously and defer the rest of initializeState behind the
-    // working card on a big tree; the check inside initializeState stays as
-    // a backstop and can no longer fire from launch().
-    function checkLayoutValue(layout) {
-        if (layout !== undefined && layout !== 'rectangular' && layout !== 'circular' && layout !== 'unrooted') {
+    // ---- a launch's checks, all of them before anything is touched ---------
+    //
+    // A launch is refused only from checkLaunch below, and nothing it calls
+    // changes anything but the diagnostics list (which the launch shell puts
+    // back on a refusal): so a refused launch leaves the viewer on the page
+    // as it was -- its trees, the tree on view, the views it remembers, its
+    // panel -- and the refused call's own trees as they were given. Until
+    // 2026-12-03 the value checks ran inside initializeSettings and
+    // initializeState, after the tree list, the container and the settings
+    // had been swapped, and a bad state value cleared the page before it
+    // threw (on a big tree, a frame later, where no caller could catch it).
+    // initializeSettings and initializeState only fill in defaults now.
+
+    // The caller's state values: undefined takes the default, anything else
+    // must be one of the allowed values.
+    function checkStateValues(state) {
+        let s = state || {};
+        let refs = function (v) {
+            return Array.isArray(v) && v.every(function (r) {
+                return typeof r === 'string';
+            });
+        };
+        if (s.layout !== undefined && s.layout !== 'rectangular' && s.layout !== 'circular' && s.layout !== 'unrooted') {
             throw new Error(ERROR + '"layout" must be "rectangular", "circular", or "unrooted"');
         }
+        if (s.heatmapColumnOrder !== undefined && s.heatmapColumnOrder !== null
+            && forester.HEATMAP_ORDER_MODES.indexOf(s.heatmapColumnOrder) < 0) {
+            throw new Error(ERROR + '"heatmapColumnOrder" must be one of '
+                + forester.HEATMAP_ORDER_MODES.join(', '));
+        }
+        if (s.heatmapManualOrder !== undefined && s.heatmapManualOrder !== null && !refs(s.heatmapManualOrder)) {
+            throw new Error(ERROR + '"heatmapManualOrder" must be an array of property refs');
+        }
+        if (s.domainLabels !== undefined && DOMAIN_LABEL_MODES.indexOf(s.domainLabels) < 0) {
+            throw new Error(ERROR + '"domainLabels" must be "none", "domains" or "legend"');
+        }
+        if (s.domainEvalueExponent !== undefined && (!Number.isInteger(s.domainEvalueExponent)
+            || s.domainEvalueExponent < forester.DOMAIN_EVALUE_EXPONENT_MIN
+            || s.domainEvalueExponent > forester.DOMAIN_EVALUE_EXPONENT_MAX)) {
+            throw new Error(ERROR + '"domainEvalueExponent" must be an integer from '
+                + forester.DOMAIN_EVALUE_EXPONENT_MIN + ' to ' + forester.DOMAIN_EVALUE_EXPONENT_MAX);
+        }
+        if (s.geneLabels !== undefined && GENE_LABEL_MODES.indexOf(s.geneLabels) < 0) {
+            throw new Error(ERROR + '"geneLabels" must be "none", "genes" or "legend"');
+        }
+        if (s.geneAnchor !== undefined && (typeof s.geneAnchor !== 'string' || s.geneAnchor.length === 0)) {
+            throw new Error(ERROR + '"geneAnchor" must be a family ref such as "pgfam:PGF_00019355", "auto" or "none"');
+        }
+        if (s.geneFamily !== undefined && (typeof s.geneFamily !== 'string' || s.geneFamily.length === 0)) {
+            throw new Error(ERROR + '"geneFamily" must be an annotation namespace such as "pgfam", or "auto"');
+        }
+        if (s.cladeRank !== undefined && (typeof s.cladeRank !== 'string' || s.cladeRank.trim().length === 0)) {
+            throw new Error(ERROR + '"cladeRank" must be a taxonomic rank such as "genus", or "auto"');
+        }
+        ['colorizeByRank', 'annotateByRank'].forEach(function (key) {
+            if (s[key] !== undefined && typeof s[key] !== 'boolean') {
+                throw new Error(ERROR + '"' + key + '" must be true or false');
+            }
+        });
+        if (s.cladeMarkStyle !== undefined && RANK_MARK_STYLES.indexOf(s.cladeMarkStyle) < 0) {
+            throw new Error(ERROR + '"cladeMarkStyle" must be "bars" or "boxes"');
+        }
+        if (s.labelProperties !== undefined && s.labelProperties !== null && !refs(s.labelProperties)) {
+            throw new Error(ERROR + '"labelProperties" must be an array of property refs');
+        }
+    }
+
+    // The caller's setting values, likewise.
+    function checkSettingValues(settings) {
+        let s = settings || {};
+        if (s.panelDensity !== undefined && s.panelDensity !== 'comfortable' && s.panelDensity !== 'compact') {
+            throw new Error(ERROR + '"panelDensity" must be "comfortable" or "compact"');
+        }
+        if (s.internalNumericLabels !== undefined && ['auto', 'confidence', 'label'].indexOf(s.internalNumericLabels) < 0) {
+            throw new Error(ERROR + 'internalNumericLabels must be "auto", "confidence" or "label"');
+        }
+        if (s.view !== undefined && s.view !== null && typeof s.view !== 'object') {
+            throw new Error(ERROR + '"view" must be a view state object (getViewState / decodeViewState) or null');
+        }
+        if (s.onViewChange !== undefined && s.onViewChange !== null && typeof s.onViewChange !== 'function') {
+            throw new Error(ERROR + '"onViewChange" must be a function (state, encoded) or null');
+        }
+        if (s.pngExportScale !== undefined && (typeof s.pngExportScale !== 'number'
+            || !isFinite(s.pngExportScale) || s.pngExportScale <= 0)) {
+            throw new Error('pngExportScale must be a positive number');
+        }
+        if (s.supportDotMinimum !== undefined && (typeof s.supportDotMinimum !== 'number'
+            || !isFinite(s.supportDotMinimum) || s.supportDotMinimum <= 0 || s.supportDotMinimum > 100)) {
+            throw new Error('supportDotMinimum must be a percentage in (0, 100]');
+        }
+        if (s.initialVisualization !== undefined && s.initialVisualization !== null
+            && typeof s.initialVisualization !== 'string') {
+            throw new Error('initialVisualization must be a string: the visualization\'s'
+                + ' name as the Color menu shows it');
+        }
+    }
+
+    // Every check a launch makes, in one place, touching nothing but the
+    // diagnostics: the config's keys (readConfig), its values, the two
+    // libraries, the container. What is said from here on is said about the
+    // tree to be shown.
+    function checkLaunch(container, config) {
+        _diagnostics = [];
+        let cfg = readConfig(config);
+        requireForester();
+        checkStateValues(cfg.state);
+        checkSettingValues(cfg.settings);
+        requireD3();
+        return {cfg: cfg, containerEl: resolveContainer(container)};
     }
 
     // The on/off a file's figure names for one of the desktop's display
@@ -6155,8 +6256,6 @@ function (root, d3, forester, phyloXml) {
         let layout = _state.layout;
         if (layout === undefined) {
             layout = (figure && figure.layout) || 'rectangular';
-        } else if (layout !== 'rectangular' && layout !== 'circular' && layout !== 'unrooted') {
-            throw new Error(ERROR + '"layout" must be "rectangular", "circular", or "unrooted"');
         }
         _state.circularDisplay = layout === 'circular';
         _state.unrootedDisplay = layout === 'unrooted';
@@ -6259,10 +6358,6 @@ function (root, d3, forester, phyloXml) {
         // which keeps the order the producer wrote the fields in.
         if (_state.heatmapColumnOrder === undefined) {
             _state.heatmapColumnOrder = _figureMatrix ? 'manual' : null;
-        } else if (_state.heatmapColumnOrder !== null
-            && forester.HEATMAP_ORDER_MODES.indexOf(_state.heatmapColumnOrder) < 0) {
-            throw new Error(ERROR + '"heatmapColumnOrder" must be one of '
-                + forester.HEATMAP_ORDER_MODES.join(', '));
         }
         // The reader's own arrangement, as a list of refs. It is only read
         // while the order is 'manual', and a ref it names that the tree has
@@ -6270,12 +6365,6 @@ function (root, d3, forester, phyloXml) {
         // its columns is ordinary (see forester.heatmapManualOrder).
         if (_state.heatmapManualOrder === undefined) {
             _state.heatmapManualOrder = _figureMatrix ? _figureMatrix.slice() : null;
-        } else if (_state.heatmapManualOrder !== null
-            && !(Array.isArray(_state.heatmapManualOrder)
-                && _state.heatmapManualOrder.every(function (r) {
-                    return typeof r === 'string';
-                }))) {
-            throw new Error(ERROR + '"heatmapManualOrder" must be an array of property refs');
         }
         // A tree with protein domain architectures on its tips draws them
         // from the start (the desktop switches its toggle on at load), again
@@ -6288,19 +6377,12 @@ function (root, d3, forester, phyloXml) {
         }
         if (_state.domainLabels === undefined) {
             _state.domainLabels = 'domains';
-        } else if (DOMAIN_LABEL_MODES.indexOf(_state.domainLabels) < 0) {
-            throw new Error(ERROR + '"domainLabels" must be "none", "domains" or "legend"');
         }
         if (_state.domainGlow === undefined) {
             _state.domainGlow = false;
         }
         if (_state.domainEvalueExponent === undefined) {
             _state.domainEvalueExponent = forester.DOMAIN_EVALUE_EXPONENT_DEFAULT;
-        } else if (!Number.isInteger(_state.domainEvalueExponent)
-            || _state.domainEvalueExponent < forester.DOMAIN_EVALUE_EXPONENT_MIN
-            || _state.domainEvalueExponent > forester.DOMAIN_EVALUE_EXPONENT_MAX) {
-            throw new Error(ERROR + '"domainEvalueExponent" must be an integer from '
-                + forester.DOMAIN_EVALUE_EXPONENT_MIN + ' to ' + forester.DOMAIN_EVALUE_EXPONENT_MAX);
         }
         _domain = {width: null, radialWidth: null, palette: null, next: 0, legendFrac: null};
         if (_basicTreeProperties.domainArchitectures) {
@@ -6321,40 +6403,28 @@ function (root, d3, forester, phyloXml) {
         }
         if (_state.geneLabels === undefined) {
             _state.geneLabels = 'genes';
-        } else if (GENE_LABEL_MODES.indexOf(_state.geneLabels) < 0) {
-            throw new Error(ERROR + '"geneLabels" must be "none", "genes" or "legend"');
         }
         if (_state.geneAnchor === undefined) {
             _state.geneAnchor = 'auto';
-        } else if (typeof _state.geneAnchor !== 'string' || _state.geneAnchor.length === 0) {
-            throw new Error(ERROR + '"geneAnchor" must be a family ref such as "pgfam:PGF_00019355", "auto" or "none"');
         }
         if (_state.geneFamily === undefined) {
             _state.geneFamily = 'auto';
-        } else if (typeof _state.geneFamily !== 'string' || _state.geneFamily.length === 0) {
-            throw new Error(ERROR + '"geneFamily" must be an annotation namespace such as "pgfam", or "auto"');
         }
         // Clades by rank: off until asked for, on a tree that offers a rank
         // at all (rankInit says). The rank is the automatic choice unless
         // named; a name no rank of the tree answers to warns and yields.
         if (_state.cladeRank === undefined) {
             _state.cladeRank = 'auto';
-        } else if (typeof _state.cladeRank !== 'string' || _state.cladeRank.trim().length === 0) {
-            throw new Error(ERROR + '"cladeRank" must be a taxonomic rank such as "genus", or "auto"');
         } else {
             _state.cladeRank = forester.rankKey(_state.cladeRank) || _state.cladeRank.trim();
         }
         ['colorizeByRank', 'annotateByRank'].forEach(function (key) {
             if (_state[key] === undefined) {
                 _state[key] = false;
-            } else if (typeof _state[key] !== 'boolean') {
-                throw new Error(ERROR + '"' + key + '" must be true or false');
             }
         });
         if (_state.cladeMarkStyle === undefined) {
             _state.cladeMarkStyle = 'bars';
-        } else if (RANK_MARK_STYLES.indexOf(_state.cladeMarkStyle) < 0) {
-            throw new Error(ERROR + '"cladeMarkStyle" must be "bars" or "boxes"');
         }
         rankInit();
         _gene = {width: null, radialWidth: null, palette: null, legendFrac: null, cache: new WeakMap()};
@@ -6531,11 +6601,6 @@ function (root, d3, forester, phyloXml) {
         }
         if (_state.labelProperties === undefined) {
             _state.labelProperties = (figure && figure.labelProps) ? figure.labelProps.slice() : null;
-        } else if (_state.labelProperties !== null && !(Array.isArray(_state.labelProperties)
-            && _state.labelProperties.every(function (r) {
-                return typeof r === 'string';
-            }))) {
-            throw new Error(ERROR + '"labelProperties" must be an array of property refs');
         }
         if (_basicTreeProperties.nodeNames) {
             _state.showNodeName = figureSwitch(figure, 'SHOW_NODE_NAMES', _state.showNodeName);
@@ -6590,6 +6655,8 @@ function (root, d3, forester, phyloXml) {
         setFontSizes(parseInt(_state.fontSize));
     }
 
+    // Fills in the defaults: the values were checked by checkSettingValues
+    // before the launch touched anything. Reruns on a window resize.
     function initializeSettings(settings) {
         _settings = settings;
 
@@ -6598,8 +6665,6 @@ function (root, d3, forester, phyloXml) {
         }
         if (_settings.panelDensity === undefined) {
             _settings.panelDensity = 'comfortable';
-        } else if (_settings.panelDensity !== 'comfortable' && _settings.panelDensity !== 'compact') {
-            throw new Error(ERROR + '"panelDensity" must be "comfortable" or "compact"');
         }
         if (_settings.enableDynamicSizing === undefined) {
             _settings.enableDynamicSizing = true;
@@ -6641,32 +6706,19 @@ function (root, d3, forester, phyloXml) {
         // copy of these literals would be a default that cannot take effect.
         if (_settings.internalNumericLabels === undefined) {
             _settings.internalNumericLabels = PARSE_DEFAULTS.internalNumericLabels;
-        } else if (['auto', 'confidence', 'label'].indexOf(_settings.internalNumericLabels) < 0) {
-            throw new Error(ERROR + 'internalNumericLabels must be "auto", "confidence" or "label"');
         }
         // custom label-field checkboxes (was launch()'s sixth positional arg)
         if (_settings.view === undefined || _settings.view === null) {
             _settings.view = null;
-        } else if (typeof _settings.view !== 'object') {
-            throw new Error(ERROR + '"view" must be a view state object (getViewState / decodeViewState) or null');
         }
         if (_settings.onViewChange === undefined || _settings.onViewChange === null) {
             _settings.onViewChange = null;
-        } else if (typeof _settings.onViewChange !== 'function') {
-            throw new Error(ERROR + '"onViewChange" must be a function (state, encoded) or null');
         }
         if (_settings.pngExportScale === undefined) {
             _settings.pngExportScale = 4;
-        } else if (typeof _settings.pngExportScale !== 'number'
-            || !isFinite(_settings.pngExportScale) || _settings.pngExportScale <= 0) {
-            throw new Error('pngExportScale must be a positive number');
         }
         if (_settings.supportDotMinimum === undefined) {
             _settings.supportDotMinimum = 95;
-        } else if (typeof _settings.supportDotMinimum !== 'number'
-            || !isFinite(_settings.supportDotMinimum)
-            || _settings.supportDotMinimum <= 0 || _settings.supportDotMinimum > 100) {
-            throw new Error('supportDotMinimum must be a percentage in (0, 100]');
         }
         if (_settings.enableSubtreeDeletion === undefined) {
             _settings.enableSubtreeDeletion = true;
@@ -6689,10 +6741,6 @@ function (root, d3, forester, phyloXml) {
         // initialNodeFillColorVisualization: the matching rules are new.
         if (_settings.initialVisualization === undefined) {
             _settings.initialVisualization = null;
-        } else if (_settings.initialVisualization !== null
-            && typeof _settings.initialVisualization !== 'string') {
-            throw new Error('initialVisualization must be a string: the visualization\'s'
-                + ' name as the Color menu shows it');
         }
 
 
@@ -6965,6 +7013,9 @@ function (root, d3, forester, phyloXml) {
                     + ' is empty or illegally formatted');
             }
         });
+        // the rest of the checks, the config's and the container's: past
+        // this line the launch is not refused (see checkLaunch)
+        let checked = checkLaunch(container, config);
         // A tip-dated BEAST tree states its node ages as unitless `height`s --
         // time before the youngest tip -- which say nothing about WHEN. Where
         // the tip labels carry sampling dates and they agree on the date of
@@ -6983,20 +7034,6 @@ function (root, d3, forester, phyloXml) {
             forester.captureDivergence(t);
         });
         forester.convertLoadedHeightsToDates(trees);
-        // the two view keys are checked up here with the other arguments,
-        // before anything is touched (and where Node can test it)
-        if (config && config.view !== undefined && config.view !== null && typeof config.view !== 'object') {
-            throw new Error(ERROR + '"view" must be a view state object (getViewState / decodeViewState) or null');
-        }
-        if (config && config.onViewChange !== undefined && config.onViewChange !== null && typeof config.onViewChange !== 'function') {
-            throw new Error(ERROR + '"onViewChange" must be a function (state, encoded) or null');
-        }
-        // checked up here with the others so an embedder's typo fails at the
-        // call rather than three frames deep, and so Node can test it
-        if (config && config.panelDensity !== undefined
-            && config.panelDensity !== 'comfortable' && config.panelDensity !== 'compact') {
-            throw new Error(ERROR + '"panelDensity" must be "comfortable" or "compact"');
-        }
         // a view names the tree it was made on; a fresh launch reports no
         // view until one changes (settleViewNotification)
         _lastViewEncoded = undefined;
@@ -7005,19 +7042,19 @@ function (root, d3, forester, phyloXml) {
         _treeViews = new Map();
         let view = config && config.view;
         let start = (view && Number.isInteger(view.tree) && view.tree > 0 && view.tree < trees.length) ? view.tree : 0;
-        return launchInto(container, trees, start, config);
+        return launchInto(container, trees, start, config, checked);
     }
 
     // The launch proper, for one tree of the list: launch() validates and
     // starts at the first, showTree() re-enters here for another.
-    function launchInto(container, trees, index, config) {
+    function launchInto(container, trees, index, config, checked) {
         let phylo = trees[index];
-        // what is said from here on is said about THIS tree (see _diagnostics)
-        _diagnostics = [];
-        let cfg = readConfig(config);
-        requireForester();
-        requireD3();
-        let containerEl = resolveContainer(container);
+        // the launch's checks (launchChecked ran them before it touched the
+        // trees; another tree of the list runs them here, under the config
+        // they once passed)
+        let passed = checked || checkLaunch(container, config);
+        let cfg = passed.cfg;
+        let containerEl = passed.containerEl;
 
         let previousContainer = _container; // for the different-container teardown below
         _treeData = phylo;
@@ -7049,15 +7086,14 @@ function (root, d3, forester, phyloXml) {
         _heatmapModel = null;   // the columns and the scale belong to THIS tree
         _heatmapColor = null;
         _heatmapGeom = null;
-        // ---- synchronous: everything that can throw, and the cheap setup --
+        // ---- synchronous: the cheap setup ---------------------------------
         //
-        // initializeSettings validates values and throws on a bad one, so it
-        // stays here. It reads nothing initializeState produces, so it can
-        // run first -- which lets initializeState, the visualization
-        // candidates and the panel move BEHIND the working card on a big tree:
-        // together they were ~2.7 s of synchronous label intelligence and
-        // candidate ranking over 13k tips before the card could even paint.
-        checkLayoutValue(cfg.state ? cfg.state.layout : undefined);
+        // Nothing here throws: checkLaunch has checked every value. The
+        // settings read nothing initializeState produces, so they come first
+        // -- which lets initializeState, the visualization candidates and the
+        // panel move BEHIND the working card on a big tree: together they
+        // were ~2.7 s of synchronous label intelligence and candidate ranking
+        // over 13k tips before the card could even paint.
         initializeSettings(cfg.settings);
 
         // From here the page is this launch's: nothing below is expected to
