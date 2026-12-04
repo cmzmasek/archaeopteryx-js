@@ -426,6 +426,34 @@ and the node menu, its entries read off the menu as it opens on the demo
 trees (the words of that table are the generator's: the entries carry no
 tooltip). `node test/make_control_reference.js` regenerates both.
 
+### Filling the browser window
+
+A host page often gives the viewer only a part of its window. Where it does,
+the panel header carries one more button, two arrows pointing apart: **Fill
+the browser window**. It puts the viewer over the whole window, on top of the
+page around it; the same button, its arrows now pointing together (**Back to
+the page**), puts it back. It is the same viewer both ways, not a copy: the
+tree, the selection and every setting stay as they are, and the tree is
+fitted to the room it now has (a zoom made for the one room says nothing
+about the other). On a page the viewer already fills
+there is no such button.
+
+Nothing is asked of the host page. For as long as it lasts, the container is
+`position: fixed` over the viewport (stated `!important`, inline) and every
+element around it that has a `z-index` of its own, or is fixed or sticky, is
+raised with it, since such an element would otherwise hold the viewer under the
+page's header or its splitter bars. Each of those properties is put back as
+it was (what the page's own scripts wrote on the same elements meanwhile is
+left alone), also by `viewer.destroy()`, by a launch into another container,
+and by itself when the page hides or removes the viewer's container without
+a word. One thing it cannot get past: an element around the container with a
+`transform`, a `filter` or the like, for which "fixed" means fixed to that
+element. Then the viewer stays where it is, the button is greyed and says
+so, and [Diagnostics](#diagnostics) has a note with the reason (so does the
+console). A small thing of the page's that stays on top in a corner, a chat
+button for one, is left there and is no reason to refuse.
+
+
 ## Rooting
 
 The tool row's re-root button asks how: **MAD re-root (Tria et al., 2017)**
@@ -1024,6 +1052,7 @@ gap between the last tip and the first, turning with the tree, and a
 geologic axis lays its intervals down as coloured rings. **Scale Grid** (off
 by default) adds faint lines, or rings, at the fine interval boundaries or
 the calendar years.
+
 
 ### Time | Div
 

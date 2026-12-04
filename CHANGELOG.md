@@ -8,6 +8,18 @@ users see a change only when a version is cut.
 ## Unreleased
 
 ### Added
+- **Fill the browser window.** Where a host page gives the viewer only a
+  part of its window (BV-BRC's test users: about half of it), the panel
+  header has a new button, two arrows pointing apart, that puts the viewer
+  over the whole browser window, on top of the page around it; the same
+  button puts it back. It is the same viewer, not a copy or a new tab: the
+  tree, the selection and every setting stay as they are, and the tree is
+  fitted to the room it now has. Nothing
+  is asked of the host page, and everything the viewer changes on it (its
+  container's style, the stacking of the panes around it) is put back
+  exactly. On a page the viewer already fills, the button is not there. Where
+  an element around the viewer makes it impossible (a `transform`), the
+  viewer stays put and the diagnostics say why.
 - **Open PDB in the node menu.** A node that names a structure in the
   Protein Data Bank gets an "Open PDB [1JM7]" entry opening its RCSB PDB page
   in a new tab; one naming several gets "Open PDB…", which lists them to

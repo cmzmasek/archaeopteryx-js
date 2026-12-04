@@ -6768,8 +6768,261 @@ function (root, d3, forester, phyloXml) {
         return {w: element.clientWidth, h: element.clientHeight};
     }
 
+    // The container has another size now (the window was resized, or the
+    // viewer was put over the whole window or back): the tree svg takes it.
+    // A viewer of a fixed size (no dynamic sizing) goes back to that size
+    // when it leaves the window.
+    function containerResized() {
+        let size = (_settings.enableDynamicSizing || _fillWindow) ? displaySizeFromContainer()
+            : {w: _settings.displayWidth, h: _settings.displayHeight};
+        if (!size || !_baseSvg) {
+            return;
+        }
+        _displayWidth = size.w;
+        _displayHeight = size.h;
+        sizeTreeSvg(_baseSvg, size.w, size.h);
+        rebuildOverview();
+        if ((_settings.zoomToFitUponWindowResize === true) && (_zoomed_x_or_y === false) && (Math.abs(currentZoomScale() - 1.0) < 0.001)) {
+            zoomToFit();
+        }
+    }
+
+    // ============ the viewer over the whole browser window =================
+    //
+    // A host page may give the viewer a part of its window (BV-BRC: about
+    // half of it, 2026-12-04). A button in the panel's header puts the
+    // container over the whole browser window and back. It is the SAME
+    // viewer: nothing is copied or reopened, so the tree, the selection and
+    // every setting are as they were, both ways; the tree is fitted to the
+    // room it has (setFillWindow).
+    //
+    // How: the container becomes position:fixed over the viewport, stated
+    // !important inline (a host's rule for its own div must not undo it).
+    // That alone is not enough in a page of nested panes: an ancestor with a
+    // z-index of its own (Dojo's .dijitBorderContainerPane has 2, its
+    // splitters 10) is a stacking context, and the viewer could rise no
+    // higher than that pane does -- the host's header or a splitter bar
+    // would be drawn across it. So every such ancestor is raised as well
+    // (and a fixed or sticky one, a stacking context without a z-index),
+    // for as long as this lasts; each property is put back as it was. The viewer's own
+    // pieces that live on the page's body (the node menu, the suggestions,
+    // the tooltip, the alignment bar, a modeless dialog) are raised above
+    // the container by the sheet, through a class on the page's root.
+    //
+    // What it cannot get past, and says so (a note in the diagnostics) and
+    // steps back from: an ancestor with a transform, filter or the like,
+    // which makes "fixed" mean fixed to IT; and anything of the host's still
+    // on top after all that.
+    const FILL_WINDOW_ON_TIP = 'Fill the browser window';
+    const FILL_WINDOW_OFF_TIP = 'Back to the page';
+    const FILL_WINDOW_REFUSED_TIP = 'This page does not let the viewer fill the window (About, Diagnostics says why)';
+    const FILL_WINDOW_Z = 2147480000;
+    const FILL_WINDOW_PAGE_CLASS = 'aptx-fill-window-page';
+    const FILL_WINDOW_STYLES = {'position': 'fixed', 'left': '0', 'top': '0', 'right': '0', 'bottom': '0',
+        'width': 'auto', 'height': 'auto', 'min-width': '0', 'min-height': '0', 'max-width': 'none', 'max-height': 'none',
+        'margin': '0', 'z-index': String(FILL_WINDOW_Z), 'box-sizing': 'border-box', 'transform': 'none'};
+    let _fillWindow = null;          // while the viewer fills the window: what to put back
+    let _fillWindowRefused = false;  // this page would not have it (said once; the button says so)
+    let _containerObserver = null;   // the container's size, which a host changes without a word
+
+    function fillsWindow() {
+        return _fillWindow !== null;
+    }
+
+    // One inline property, stated !important, its former value kept: what a
+    // host's script writes on the same element meanwhile (Dojo lays its panes
+    // out again on a resize) is its own, and stays when this is taken back.
+    function fillWindowSet(saved, el, name, value) {
+        saved.push({el: el, name: name, value: el.style.getPropertyValue(name), priority: el.style.getPropertyPriority(name),
+            bare: el.getAttribute('style') === null});
+        el.style.setProperty(name, value, 'important');
+    }
+
+    function fillWindowApply(saved) {
+        for (let key in FILL_WINDOW_STYLES) {
+            fillWindowSet(saved, _container, key, FILL_WINDOW_STYLES[key]);
+        }
+        fillWindowSet(saved, _container, 'background', _state.backgroundColorDefault);
+        // every ancestor that is a stacking context a z-index can lift: one
+        // with a z-index, and a fixed or sticky one, which is one without.
+        // (A merely positioned one is none, and is left as it is.)
+        for (let e = _container.parentElement; e && e !== document.documentElement; e = e.parentElement) {
+            let cs = getComputedStyle(e);
+            if (cs.zIndex !== 'auto' || cs.position === 'fixed' || cs.position === 'sticky') {
+                fillWindowSet(saved, e, 'z-index', String(FILL_WINDOW_Z));
+            }
+        }
+    }
+
+    // The page gets back what was changed on it, and only that. No redraw:
+    // destroy() and a launch elsewhere come through here with a viewer that
+    // is about to go.
+    function fillWindowRestore() {
+        let saved = _fillWindow;
+        if (!saved) {
+            return;
+        }
+        _fillWindow = null;
+        for (let i = saved.set.length - 1; i >= 0; --i) {
+            let r = saved.set[i];
+            if (r.value === '') {
+                r.el.style.removeProperty(r.name);
+            } else {
+                r.el.style.setProperty(r.name, r.value, r.priority);
+            }
+            if (r.bare && r.el.getAttribute('style') === '') {
+                r.el.removeAttribute('style');   // it had none, it has none again
+            }
+        }
+        document.documentElement.classList.remove(FILL_WINDOW_PAGE_CLASS);
+    }
+
+    function setFillWindow(on) {
+        if (!_container || (on === true) === fillsWindow()) {
+            return fillsWindow();
+        }
+        if (on === true) {
+            let saved = {container: _container, set: []};
+            fillWindowApply(saved.set);
+            document.documentElement.classList.add(FILL_WINDOW_PAGE_CLASS);
+            _fillWindow = saved;
+            let fault = fillWindowFault();
+            if (fault) {
+                fillWindowRestore();
+                _fillWindowRefused = true;
+                say('note', 'warn', NAME + ': NOTE: the viewer cannot fill this page\'s window: ' + fault);
+                syncFillWindowButton();
+                return false;
+            }
+        } else {
+            fillWindowRestore();
+        }
+        // A zoom made for the one room says nothing about the other: the
+        // tree is fitted to the room it has now, both ways.
+        containerResized();
+        if (_baseSvg && _root) {
+            zoomToFit();
+        }
+        keepPanelInContainer();
+        syncFillWindowButton();
+        return fillsWindow();
+    }
+
+    // The window, as a fixed element sees it. In a page without a doctype
+    // (quirks mode) the root element's own box is the page's, not the
+    // window's, and the body's is the one to ask.
+    function viewportSize() {
+        let el = (document.compatMode === 'BackCompat' && document.body) ? document.body : document.documentElement;
+        return {w: el.clientWidth, h: el.clientHeight};
+    }
+
+    // Does the container, put over the window, really cover it, on top of
+    // the page? Says what is wrong, or null. A small thing of the page's
+    // left on top (a chat button in a corner, of the highest z-index there
+    // is) is not a fault: the middle must be the viewer's, and most of the
+    // rest.
+    function fillWindowFault() {
+        let r = _container.getBoundingClientRect();
+        let v = viewportSize();
+        if (Math.abs(r.left) > 1 || Math.abs(r.top) > 1 || Math.abs(r.width - v.w) > 1 || Math.abs(r.height - v.h) > 1) {
+            return 'an element around it changes what "fixed" means (a transform, a filter or the like): it would cover '
+                + Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)
+                + ' of a window of ' + v.w + 'x' + v.h;
+        }
+        if (typeof document.elementFromPoint !== 'function') {
+            return null;
+        }
+        let points = [[0.5, 0.5], [0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98], [0.5, 0.02], [0.5, 0.98], [0.02, 0.5], [0.98, 0.5]];
+        let covered = [];
+        for (let i = 0; i < points.length; ++i) {
+            let el = document.elementFromPoint(Math.round(points[i][0] * (v.w - 1)), Math.round(points[i][1] * (v.h - 1)));
+            if (el && !_container.contains(el) && !el.closest(HOST_PROOF_ROOTS.join(', '))) {
+                covered.push({middle: i === 0, el: el});
+            }
+        }
+        if (covered.length > 2 || (covered.length > 0 && covered[0].middle)) {
+            let el = covered[0].el;
+            return 'an element of the page stays on top of it (' + el.tagName.toLowerCase()
+                + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : '')
+                + ', at ' + covered.length + ' of ' + points.length + ' places looked at)';
+        }
+        return null;
+    }
+
+    // The panel is placed in the container's coordinates: a panel dragged
+    // to the far side of the window must still be in reach when the
+    // container is the host's small div again.
+    function keepPanelInContainer() {
+        let panel = _container && _container.querySelector(':scope > .aptx-panel');
+        if (!panel) {
+            return;
+        }
+        let left = Math.max(0, Math.min(panel.offsetLeft, _container.clientWidth - panel.offsetWidth));
+        let top = Math.max(0, Math.min(panel.offsetTop, _container.clientHeight - panel.offsetHeight));
+        if (left !== panel.offsetLeft) {
+            panel.style.left = left + 'px';
+        }
+        if (top !== panel.offsetTop) {
+            panel.style.top = top + 'px';
+        }
+    }
+
+    // The button is there while it can do something: the container is
+    // smaller than the window, or fills it by this button's doing.
+    function fillWindowUseful() {
+        if (fillsWindow()) {
+            return true;
+        }
+        if (!_container) {
+            return false;
+        }
+        let r = _container.getBoundingClientRect();
+        let v = viewportSize();
+        return r.width < v.w - 8 || r.height < v.h - 8;
+    }
+
+    function syncFillWindowButton() {
+        let btn = _container && _container.querySelector(':scope > .aptx-panel .aptx-window-btn');
+        if (!btn) {
+            return;
+        }
+        let on = fillsWindow();
+        btn.style.display = fillWindowUseful() ? '' : 'none';
+        btn.disabled = _fillWindowRefused && !on;
+        btn.title = on ? FILL_WINDOW_OFF_TIP : (_fillWindowRefused ? FILL_WINDOW_REFUSED_TIP : FILL_WINDOW_ON_TIP);
+        btn.setAttribute('aria-label', btn.title);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.innerHTML = makeGlyph(on ? 'leave_window' : 'fill_window');
+    }
+
+    // The container's size changes without the window's: a host drags its
+    // splitter (the button comes or goes), or hides or removes the pane the
+    // viewer is in without calling destroy() -- an SPA's Back button. A
+    // viewer over the window that is no longer on the page must not leave
+    // the page's panes raised over its header for good.
+    function watchContainer() {
+        if (_containerObserver) {
+            _containerObserver.disconnect();
+            _containerObserver = null;
+        }
+        if (!_container || typeof ResizeObserver === 'undefined') {
+            return;
+        }
+        let watched = _container;
+        _containerObserver = new ResizeObserver(function () {
+            if (_fillWindow && _fillWindow.container === watched
+                && (!watched.isConnected || watched.getClientRects().length === 0)) {
+                fillWindowRestore();
+            }
+            if (watched === _container) {
+                syncFillWindowButton();
+            }
+        });
+        _containerObserver.observe(watched);
+    }
+
     function intitializeDisplaySize() {
-        if (_settings.enableDynamicSizing) {
+        if (_settings.enableDynamicSizing || _fillWindow) {
             let size = displaySizeFromContainer();
             if (size) {
                 _displayWidth = size.w;
@@ -6865,6 +7118,11 @@ function (root, d3, forester, phyloXml) {
     function destroyViewer() {
         ++_launchSeq;   // a first draw still waiting for its frame must not run
         hideBusy();
+        fillWindowRestore();    // the page gets its container and its panes back
+        if (_containerObserver) {
+            _containerObserver.disconnect();
+            _containerObserver = null;
+        }
         if (_container) {
             d3.select(_container).selectAll('svg').remove();
             _container.querySelectorAll('.aptx-panel').forEach(function (p) {
@@ -7061,6 +7319,9 @@ function (root, d3, forester, phyloXml) {
         let cfg = passed.cfg;
         let containerEl = passed.containerEl;
 
+        if (_fillWindow && _fillWindow.container !== containerEl) {
+            fillWindowRestore();    // the container being left gets its place in the page back
+        }
         let previousContainer = _container; // for the different-container teardown below
         _treeData = phylo;
         _trees = trees;
@@ -7068,6 +7329,9 @@ function (root, d3, forester, phyloXml) {
         _figureMatrix = null;   // read by initializeState, behind the working card
         _labelFields = null;
         _launchConfig = config;
+        if (previousContainer !== containerEl) {
+            _fillWindowRefused = false;   // another place in the page, or another page
+        }
         _container = containerEl;
         assignViewIds(phylo);
         _zoomListener = d3.zoom()
@@ -7166,22 +7430,21 @@ function (root, d3, forester, phyloXml) {
                 // misses a node is a miss, not a request to magnify the tree.
                 .on('dblclick.zoom', null);
 
-            if (_settings.enableDynamicSizing) {
-                d3.select(window)
-                    .on('resize.archaeopteryx', function () {
-                        let size = displaySizeFromContainer();
-                        if (!size) {
-                            return;
+            // Also without dynamic sizing: a viewer of a fixed size that
+            // fills the window (see setFillWindow) follows the window too.
+            d3.select(window)
+                .on('resize.archaeopteryx', function () {
+                    if (_fillWindow) {
+                        // a host's layout code may have sized its div again
+                        for (let key in FILL_WINDOW_STYLES) {
+                            _fillWindow.container.style.setProperty(key, FILL_WINDOW_STYLES[key], 'important');
                         }
-                        _displayWidth = size.w;
-                        _displayHeight = size.h;
-                        sizeTreeSvg(_baseSvg, size.w, size.h);
-                        rebuildOverview();
-                        if ((_settings.zoomToFitUponWindowResize === true) && (_zoomed_x_or_y === false) && (Math.abs(currentZoomScale() - 1.0) < 0.001)) {
-                            zoomToFit();
-                        }
-                    });
-            }
+                    }
+                    if (_settings.enableDynamicSizing || _fillWindow) {
+                        containerResized();
+                    }
+                    syncFillWindowButton();
+                });
 
             _treeFn = d3.cluster()
                 .size([_displayHeight, _displayWidth]);
@@ -17345,6 +17608,9 @@ function (root, d3, forester, phyloXml) {
             return; // called before the tree exists; launch applies it later
         }
         changeBaseBackgoundColor(_state.backgroundColorDefault);
+        if (_fillWindow) {
+            _fillWindow.container.style.setProperty('background', _state.backgroundColorDefault, 'important');
+        }
         applyOverviewTheme();
         scheduleUpdate(null, 0);
     }
@@ -17573,6 +17839,13 @@ function (root, d3, forester, phyloXml) {
             + glyphPoly([x2, y2,
                 x2 - Math.cos(a - 0.62) * head, y2 - Math.sin(a - 0.62) * head,
                 x2 - Math.cos(a + 0.62) * head, y2 - Math.sin(a + 0.62) * head]);
+    }
+
+    // Fill the window / back to the page: two arrows on the rising diagonal,
+    // pointing out to the corners, or in from them.
+    function glyphWindowArrows(out) {
+        return out ? glyphArrow(58, 42, 92, 8, 26) + glyphArrow(42, 58, 8, 92, 26)
+            : glyphArrow(94, 6, 60, 40, 26) + glyphArrow(6, 94, 40, 60, 26);
     }
 
     // The display-type glyphs (the former P / A / C): a mini root-left tree PLUS
@@ -17849,6 +18122,8 @@ function (root, d3, forester, phyloXml) {
             case 'tree_next': sw = 9; cap = 'round'; body = glyphChevron(true); break;
             case 'info': sw = 7; cap = 'round'; body = glyphInfo(); break;
             case 'cheat_sheet': sw = 7; cap = 'round'; body = glyphCheatSheet(); break;
+            case 'fill_window': sw = 8; body = glyphWindowArrows(true); break;
+            case 'leave_window': sw = 8; body = glyphWindowArrows(false); break;
             case 'sun': body = glyphSun(); break;
             case 'moon': body = glyphMoon(); break;
             default: throw new Error('unknown control-panel glyph: ' + kind);
@@ -18529,6 +18804,11 @@ function (root, d3, forester, phyloXml) {
             // drawn glyph. The glyph inherits the button's colour (currentColor)
             // and a disabled button fades the whole svg with the button chrome.
             + '.aptx-panel .aptx-gbtn { display:inline-flex; align-items:center; justify-content:center; min-width:32px; padding:0 7px; vertical-align:middle; }'
+            // while the viewer fills the window (setFillWindow), its pieces on
+            // the page's body go above its container, in their usual order
+            + 'html.' + FILL_WINDOW_PAGE_CLASS + ' .aptx-tip, html.' + FILL_WINDOW_PAGE_CLASS + ' .aptx-msa-nav { z-index:' + (FILL_WINDOW_Z + 2) + '; }'
+            + 'html.' + FILL_WINDOW_PAGE_CLASS + ' dialog.aptx-dialog { z-index:' + (FILL_WINDOW_Z + 1) + '; }'
+            + 'html.' + FILL_WINDOW_PAGE_CLASS + ' .aptx-node-menu, html.' + FILL_WINDOW_PAGE_CLASS + ' .aptx-suggest { z-index:' + (FILL_WINDOW_Z + 3) + '; }'
             + '.aptx-msa-nav { position:fixed; bottom:10px; left:55%; transform:translateX(-50%); z-index:20;'
             + '  display:none; align-items:center; gap:6px; padding:6px 10px; border-radius:10px;'
             + '  border:1px solid var(--p-line-strong); background:var(--p-bg); color:var(--p-ink);'
@@ -18712,6 +18992,22 @@ function (root, d3, forester, phyloXml) {
                 showCheatSheetDialog();
             });
             actions.appendChild(sheetBtn);
+
+            // The viewer over the whole browser window, and back (main
+            // panel only; see setFillWindow). Its glyph, words and whether
+            // it shows at all are syncFillWindowButton's.
+            if (header.querySelector('.' + PROGNAMELINK)) {
+                let windowBtn = document.createElement('button');
+                windowBtn.type = 'button';
+                windowBtn.className = 'aptx-info-btn aptx-window-btn';
+                windowBtn.title = FILL_WINDOW_ON_TIP;
+                windowBtn.innerHTML = makeGlyph('fill_window');
+                windowBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    setFillWindow(!fillsWindow());
+                });
+                actions.appendChild(windowBtn);
+            }
 
             let progName = header.querySelector('.' + PROGNAMELINK);
             if (progName) {
@@ -20576,6 +20872,8 @@ function (root, d3, forester, phyloXml) {
             }
 
             enhancePanel(c0);
+            syncFillWindowButton();   // on a page it already fills, no button
+            watchContainer();
 
             // After enhancePanel has wrapped the sections and the panel has its
             // final width, wire the tree name/description block's expand control.
@@ -22127,7 +22425,7 @@ function (root, d3, forester, phyloXml) {
     // so a tree zoomed out to a sliver comes out at a readable width.
     function growToFullSize(userHides) {
         let pitch = Math.max(4, _state.externalNodeFontSize || 0) * FULL_SIZE_ROW_PITCH;
-        let fit = _settings.enableDynamicSizing ? displaySizeFromContainer() : null;
+        let fit = (_settings.enableDynamicSizing || _fillWindow) ? displaySizeFromContainer() : null;
         let fitW = (fit && fit.w > 0) ? fit.w : _settings.displayWidth;
         let fitH = (fit && fit.h > 0) ? fit.h : _settings.displayHeight;
         let cap = function (v) {
