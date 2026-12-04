@@ -22,6 +22,19 @@
 // is run once more ALONE before it counts, and the report says when a pass
 // was that second run -- a failure under load is a slow machine, a failure
 // alone is a defect.
+//
+// A case whose DRIVER failed before the page was opened (the Chrome it
+// started never answered, or the connection to it broke: cdp_run's exit
+// codes 3 and 6, and no others) is run once more too, whatever --jobs is,
+// and the report says so, pass or fail. That is never the page's doing: the
+// first Chrome on a fresh CI runner once took longer than the driver
+// waited, and the run failed on a case that was never opened (2026-12-04).
+// Everything from the moment the page is asked for is NOT run again -- a
+// page that does not finish (2), a driver failing with the page open (1), a
+// Chrome that stops answering (4): those may be the page's doing and are
+// findings -- nor is a Chrome that cannot be started at all (5).
+// An unfinished case prints what the driver said about it.
+//   APTX_CASE_SECONDS=<n>   a case's time limit (300), for trying the runner itself
 const {spawn} = require('child_process');
 const http = require('http');
 const net = require('net');
@@ -40,6 +53,11 @@ const JOBS = (function () {
         process.exit(2);
     }
     return n;
+})();
+// a case's time limit in seconds; anything but a whole number above 0 is 300
+const CASE_SECONDS = (function () {
+    const n = parseInt(process.env.APTX_CASE_SECONDS || '', 10);
+    return String(n > 0 ? n : 300);
 })();
 // what to run: harness names, or single cases written as the page's own
 // address, 'doctor?half=1' ('doctor?' is the case with no query)
@@ -165,21 +183,46 @@ async function runOne(port, harness, query) {
     return new Promise((resolve) => {
         const url = 'http://127.0.0.1:' + port + '/test/browser/' + harness + '.html' + query;
         const child = spawn(process.execPath,
-            [path.join(__dirname, 'cdp_run.js'), url, '300', '1100', '850'],
+            [path.join(__dirname, 'cdp_run.js'), url, CASE_SECONDS, '1100', '850'],
             {stdio: ['ignore', 'pipe', 'pipe'], env: Object.assign({}, process.env, {CDP_PORT: String(cdpPort)})});
         let out = '';
         child.stdout.on('data', (d) => { out += d; });
         child.stderr.on('data', (d) => { out += d; });
-        child.on('exit', (code) => {
+        child.on('exit', (code, signal) => {
             const m = out.match(/"failures":\s*(\d+)/);
             if (code !== 0 || !m) {
-                resolve({ok: false, failures: null, out: out});
+                resolve({ok: false, failures: null, out: out, code: code, signal: signal});
                 return;
             }
             const n = Number(m[1]);
             resolve({ok: n === 0, failures: n, out: out});
         });
     });
+}
+
+// The driver's own failure, before the page was opened: the Chrome it
+// started never answered (3), or the connection to it broke (6). No other
+// way of ending is tried again (see the top of this file, and cdp_run.js).
+function driverFailed(r) {
+    return r.failures === null && (r.code === 3 || r.code === 6);
+}
+
+// One case, and once more if the driver failed it. What the first try said
+// stays with the RESULT it led to (a case can be run again alone, later,
+// and that run has its own story).
+async function runCase(port, c) {
+    let r = await runOne(port, c.harness, c.query);
+    if (driverFailed(r)) {
+        const first = driverSaid(r).join(' | ') || 'exit code ' + r.code;
+        r = await runOne(port, c.harness, c.query);
+        r.driver = first;
+    }
+    return r;
+}
+
+// what the driver said for itself (and of a page's uncaught exception)
+function driverSaid(r) {
+    return r.out.split('\n').filter((l) => /^(cdp_run:|\[exception\])/.test(l)).map((l) => l.slice(0, 300)).slice(0, 4);
 }
 
 // The cases to run, in listing order. A name runs every case of a harness
@@ -213,7 +256,8 @@ function selectCases() {
 function report(c) {
     const r = c.result;
     if (r.ok) {
-        console.log('pass  ' + c.label + (c.alone ? '   (alone: it failed while other cases were running)' : ''));
+        console.log('pass  ' + c.label + (c.alone ? '   (alone: it failed while other cases were running)' : '')
+            + (r.driver ? '   (run twice: the driver failed the first time: ' + r.driver + ')' : ''));
         // A passing harness's MEASUREMENTS are the diagnosis when some
         // other harness fails, and they were invisible: only failures
         // printed anything. mark_ink_covered passed on a CI runner
@@ -234,6 +278,16 @@ function report(c) {
     console.log('FAIL  ' + c.label
         + (r.failures === null ? ' (the harness did not finish)'
             : ' (' + r.failures + ' failing checks)'));
+    if (r.failures === null) {
+        // no result was read: say why, in the driver's own words
+        const said = driverSaid(r);
+        (said.length ? said : [r.signal ? 'the driver was killed (' + r.signal + ') and said nothing'
+            : r.code === 0 ? 'the page finished, but gave no result with a count of failures'
+                : 'the driver said nothing; its exit code was ' + r.code]).forEach((l) => console.log('        ' + l));
+    }
+    if (r.driver) {
+        console.log('        (the second try; the driver failed the first: ' + r.driver + ')');
+    }
     // the harness's own report, so the failure names itself
     const lines = reportLines(r.out);
     (FAILS_ONLY ? lines.filter((l) => /^FAIL\s/.test(l)) : lines.slice(0, 14))
@@ -256,7 +310,7 @@ async function main() {
     const worker = async () => {
         while (next < cases.length) {
             const c = cases[next++];
-            const r = await runOne(port, c.harness, c.query);
+            const r = await runCase(port, c);
             if (!r.ok && JOBS > 1) {
                 c.loaded = r;
                 c.retry = true;     // decided alone, below
@@ -268,7 +322,7 @@ async function main() {
     await Promise.all(Array.from({length: Math.min(JOBS, cases.length)}, worker));
     // what failed in company is run again with the machine to itself
     for (const c of cases.filter((x) => x.retry)) {
-        c.result = await runOne(port, c.harness, c.query);
+        c.result = await runCase(port, c);
         c.alone = c.result.ok;
         c.retry = false;
         flush();

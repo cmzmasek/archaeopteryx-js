@@ -1,6 +1,22 @@
 // Drive headless Chrome over the DevTools protocol (no puppeteer): open a URL,
 // wait for window.__benchDone, print window.__benchResult and console output.
 // usage: node cdp_run.js <url> [timeoutSec] [width] [height]
+//
+// How it ends, for whoever runs it (test/browser/run.js):
+//   0  a result was read from the page (its failures are in the result)
+//   2  the page did not finish within timeoutSec
+//   3  the Chrome started never answered, or went away before it did
+//   6  the driver failed BEFORE the page was opened (the connection to
+//      Chrome broke)
+//   5  no Chrome can be started at all: none found, or CHROME names
+//      nothing that runs -- a second try will fare no better
+//   4  Chrome stopped answering mid-run (the watchdog)
+//   1  the driver failed once the page was open
+// 3 and 6 are the driver's alone, and happen before the page has any say:
+// the only ones run.js tries again. From the moment the page is asked for,
+// a failure may be the page's doing (it reloaded, it took the tab down),
+// and is a finding. A 2 is never turned into anything else by what fails
+// after it. What went wrong is said on stderr in a line starting "cdp_run:".
 const {spawn} = require('child_process');
 const os = require('os');
 const path = require('path');
@@ -40,7 +56,7 @@ function findChrome() {
         } catch { /* keep looking */ }
     }
     console.error('cdp_run: no Chrome found. Set CHROME=<path to a Chrome or Chromium binary>.');
-    process.exit(3);
+    process.exit(5);
 }
 
 const chrome = spawn(findChrome(), [
@@ -53,10 +69,15 @@ const chrome = spawn(findChrome(), [
 ], {stdio: 'ignore'});
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// how long a Chrome may take to answer on its debugging port
+const STARTUP_SEC = 30;
 
 // 0 only when a result was read from the page; the runner treats anything
 // else as a case that did not finish.
 let exitCode = 0;
+// true from the moment the page is asked for: what fails after that may be
+// the page's doing, what fails before it cannot be
+let opened = false;
 
 // A hard limit on the whole run. The wait below is a loop that ASKS Chrome
 // whether the page is done, so a Chrome that stops answering is never timed
@@ -65,7 +86,7 @@ let exitCode = 0;
 // ask: it stops Chrome and says so.
 const GRACE_SEC = 30;
 const watchdog = setTimeout(() => {
-    console.error('cdp_run: no answer from Chrome ' + (timeoutSec + GRACE_SEC) + ' s after it started ('
+    console.error('cdp_run: no answer from Chrome ' + (STARTUP_SEC + timeoutSec + GRACE_SEC) + ' s after it started ('
         + url + '); stopped');
     try {
         chrome.kill('SIGKILL');
@@ -74,31 +95,62 @@ const watchdog = setTimeout(() => {
         fs.rmSync(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
     } catch { /* a leftover temp profile is harmless */ }
     process.exit(4);
-}, (timeoutSec + GRACE_SEC) * 1000);
+// (the time Chrome may take to come up is its own, on top of the page's:
+// armed for less, a slow start ate the margin and a page that had merely
+// timed out was reported as a Chrome that stopped answering)
+}, (STARTUP_SEC + timeoutSec + GRACE_SEC) * 1000);
 
 async function main() {
+    // The first Chrome on a machine that has just been made (a CI runner)
+    // can take longer than any later one: ten seconds were not enough once
+    // (2026-12-04, the first case of a run, reported as a harness that "did
+    // not finish"). A Chrome that is up answers at once, so the longer wait
+    // costs nothing; one that has EXITED is not waited for at all.
     let targets;
-    for (let i = 0; i < 50; ++i) {
+    let gone = null;
+    chrome.once('exit', (code, signal) => { gone = 'code ' + code + (signal ? ', signal ' + signal : ''); });
+    let cannotStart = false;   // nothing runs at that path: no use trying again
+    chrome.once('error', (e) => { gone = String(e && e.message ? e.message : e); cannotStart = true; });
+    // by the clock, and no single question may hang: a port that takes the
+    // connection and then says nothing would otherwise hold the loop until
+    // the watchdog
+    const upBy = Date.now() + STARTUP_SEC * 1000;
+    while (Date.now() < upBy && gone === null) {
         try {
-            targets = await (await fetch('http://127.0.0.1:' + port + '/json')).json();
+            targets = await (await fetch('http://127.0.0.1:' + port + '/json', {signal: AbortSignal.timeout(1000)})).json();
             if (targets.find((t) => t.type === 'page')) break;
         } catch { /* not up yet */ }
         await sleep(200);
     }
     const page = targets && targets.find((t) => t.type === 'page');
     if (!page) {
-        console.error('cdp_run: Chrome did not come up within 10 s');
-        exitCode = 3;
+        console.error(gone !== null ? 'cdp_run: Chrome exited before it came up (' + gone + ')'
+            : 'cdp_run: Chrome did not come up within ' + STARTUP_SEC + ' s');
+        exitCode = cannotStart ? 5 : 3;
         return;
     }
     const ws = new WebSocket(page.webSocketDebuggerUrl);
-    await new Promise((r) => ws.addEventListener('open', r));
     let id = 0;
     const pending = new Map();
+    // a connection that fails, or closes under a question still open, is
+    // said at once: unanswered, either sat until the watchdog
+    let closed = null;
+    const drop = (why) => {
+        if (closed === null) {
+            closed = why;
+            pending.forEach((entry) => entry.reject(new Error('the connection to Chrome ' + why)));
+            pending.clear();
+        }
+    };
+    await new Promise((resolve, reject) => {
+        ws.addEventListener('open', resolve);
+        ws.addEventListener('error', () => { drop('failed'); reject(new Error('the connection to Chrome failed')); });
+        ws.addEventListener('close', () => { drop('closed'); reject(new Error('the connection to Chrome closed')); });
+    });
     ws.addEventListener('message', (ev) => {
         const msg = JSON.parse(ev.data);
         if (msg.id && pending.has(msg.id)) {
-            pending.get(msg.id)(msg);
+            pending.get(msg.id).resolve(msg);
             pending.delete(msg.id);
         } else if (msg.method === 'Runtime.consoleAPICalled') {
             console.log('[console]', msg.params.args.map((a) => a.value !== undefined ? a.value : a.description).join(' '));
@@ -106,9 +158,13 @@ async function main() {
             console.log('[exception]', JSON.stringify(msg.params.exceptionDetails).slice(0, 800));
         }
     });
-    const send = (method, params) => new Promise((r) => {
+    const send = (method, params) => new Promise((resolve, reject) => {
+        if (closed !== null) {
+            reject(new Error('the connection to Chrome ' + closed));
+            return;
+        }
         const mid = ++id;
-        pending.set(mid, r);
+        pending.set(mid, {resolve: resolve, reject: reject});
         ws.send(JSON.stringify({id: mid, method, params: params || {}}));
     });
     await send('Runtime.enable');
@@ -121,6 +177,7 @@ async function main() {
     // three cases came up dark for their second launch after a light first one.
     // Light is what a CI runner has; a case about the dark theme uses the switch.
     await send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'light'}]});
+    opened = true;
     await send('Page.navigate', {url});
     const t0 = Date.now();
     let done = false;
@@ -139,6 +196,9 @@ async function main() {
         exitCode = 2;
     }
     const res = await send('Runtime.evaluate', {expression: 'JSON.stringify(window.__benchResult || null, null, 2)', returnByValue: true});
+    if (!res.result || !res.result.result) {
+        throw new Error('the page\'s result could not be read: ' + JSON.stringify(res.error || res).slice(0, 300));
+    }
     console.log(res.result.result.value);
     if (process.env.SHOT) {
         const shot = await send('Page.captureScreenshot', {format: 'png'});
@@ -149,13 +209,21 @@ async function main() {
 }
 
 main().catch((e) => {
-    console.error(e);
-    exitCode = 1;
+    console.error('cdp_run: the driver failed ' + (opened ? 'with the page open' : 'before the page was opened') + ': '
+        + (e && e.message ? e.message : e));
+    if (exitCode === 0) {
+        exitCode = opened ? 1 : 6;   // a 2 (the page did not finish) stays a 2
+    }
 }).finally(async () => {
     // the watchdog stays armed until Chrome is known to have gone: one that
     // shrugs off the polite signal is killed after a few seconds, and if
     // even that hangs the watchdog still ends the run
-    const exited = new Promise((r) => chrome.once('exit', r));
+    // ... unless it has gone already (it never came up): an exit that has
+    // happened is not announced again, and waiting for it sat until the
+    // watchdog, 330 s later, and reported "no answer from Chrome" for a
+    // Chrome that had said, at once, that it would not start
+    const exited = (chrome.exitCode !== null || chrome.signalCode !== null || chrome.pid === undefined)
+        ? Promise.resolve() : new Promise((r) => chrome.once('exit', r));
     chrome.kill();
     const hard = setTimeout(() => {
         try {
