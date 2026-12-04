@@ -12,7 +12,7 @@ users see a change only when a version is cut.
   part of its window (BV-BRC's test users: about half of it), the panel
   header has a new button, two arrows pointing apart, that puts the viewer
   over the whole browser window, on top of the page around it; the same
-  button puts it back. It is the same viewer, not a copy or a new tab: the
+  button, or Esc, puts it back. It is the same viewer, not a copy or a new tab: the
   tree, the selection and every setting stay as they are, and the tree is
   fitted to the room it now has. Nothing
   is asked of the host page, and everything the viewer changes on it (its

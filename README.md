@@ -432,7 +432,7 @@ A host page often gives the viewer only a part of its window. Where it does,
 the panel header carries one more button, two arrows pointing apart: **Fill
 the browser window**. It puts the viewer over the whole window, on top of the
 page around it; the same button, its arrows now pointing together (**Back to
-the page**), puts it back. It is the same viewer both ways, not a copy: the
+the page**), puts it back, and so does Esc, which then resets nothing. It is the same viewer both ways, not a copy: the
 tree, the selection and every setting stay as they are, and the tree is
 fitted to the room it now has (a zoom made for the one room says nothing
 about the other). On a page the viewer already fills
@@ -652,7 +652,7 @@ too.
 | ⌘⇧< / ⌘⇧> | Ctrl+Shift+< / > | Previous / next tree of a multi-tree file |
 | ⌘I | Ctrl+I | Tree properties and statistics |
 | ⌘/ | Ctrl+/ | The shortcut list |
-| Esc or Home | Esc or Home | Back to the whole tree, the launch view |
+| Esc or Home | Esc or Home | Back to the whole tree, the launch view. While the viewer [fills the window](#filling-the-browser-window), Esc goes back to the page instead and resets nothing |
 | O | O | Move the overview to the next corner |
 | Page Up / Page Down | PageUp / PageDown | Larger / smaller font |
 

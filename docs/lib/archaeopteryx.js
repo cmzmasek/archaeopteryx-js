@@ -6814,7 +6814,7 @@ function (root, d3, forester, phyloXml) {
     // which makes "fixed" mean fixed to IT; and anything of the host's still
     // on top after all that.
     const FILL_WINDOW_ON_TIP = 'Fill the browser window';
-    const FILL_WINDOW_OFF_TIP = 'Back to the page';
+    const FILL_WINDOW_OFF_TIP = 'Back to the page (Esc)';
     const FILL_WINDOW_REFUSED_TIP = 'This page does not let the viewer fill the window (About, Diagnostics says why)';
     const FILL_WINDOW_Z = 2147480000;
     const FILL_WINDOW_PAGE_CLASS = 'aptx-fill-window-page';
@@ -11707,7 +11707,7 @@ function (root, d3, forester, phyloXml) {
         let rows = SHORTCUTS.map(function (sc) {
             return [shortcutLabel(sc), sc.what];
         }).concat([
-            [['Esc'], 'Back to the whole tree, the launch view'],
+            [['Esc'], 'Back to the whole tree, the launch view (while the viewer fills the window: back to the page)'],
             [['O'], 'Move the overview to the next corner'],
             [['PageUp'], 'Larger font'],
             [['PageDown'], 'Smaller font']
@@ -21171,6 +21171,11 @@ function (root, d3, forester, phyloXml) {
             if (e.keyCode === VK_ESC || e.keyCode === VK_HOME) {
                 if (_menuConsumedEsc) {
                     _menuConsumedEsc = false; // that Esc only closed the popup
+                } else if (e.keyCode === VK_ESC && fillsWindow() && !document.querySelector('dialog.aptx-dialog:modal')) {
+                    // over the whole window, Esc is the way out of it and
+                    // nothing more: the view is not reset (Home still does,
+                    // and so does the next Esc, back on the page)
+                    setFillWindow(false);
                 } else {
                     escPressed();
                 }

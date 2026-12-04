@@ -39,7 +39,7 @@ body.bubble #bubble { display:block; }
 // A host page may give the viewer part of its window; the button in the
 // panel's header (2026-12-04, for BV-BRC's test users) puts the SAME viewer
 // over the whole browser window, and back.
-//   ''             there and back: covers the window on top of the header and the splitter, the tree redrawn
+//   ''             (Esc: back to the page, nothing reset; then Esc resets as ever) there and back: covers the window on top of the header and the splitter, the tree redrawn
 //                  to the window's size, selection and view kept; the node menu, a modeless dialog and the
 //                  tooltip on top of it; back: the div's own style, the panes' z-index, the page's class,
 //                  the svg's size, the panel in reach -- all as before
@@ -120,7 +120,7 @@ body.bubble #bubble { display:block; }
         const notOurs = pts.filter((pt) => !ours(topAt(pt[0], pt[1]))).map((pt) => pt.join(',') + ' ' + (topAt(pt[0], pt[1]) || {}).id);
         check('... on top of the host\'s header, splitter, side pane and content', notOurs.length === 0, notOurs.join(' | '));
         check('... the tree svg is the window\'s size', svgSize() === W() + 'x' + H(), svgSize());
-        check('... the button now reads "Back to the page", pressed', btn().title === 'Back to the page' && btn().getAttribute('aria-pressed') === 'true'
+        check('... the button now reads "Back to the page", pressed', btn().title === 'Back to the page (Esc)' && btn().getAttribute('aria-pressed') === 'true'
             && btn().querySelector('svg').getAttribute('data-glyph') === 'leave_window', btn().title);
         check('... the same view (layout, labels, the tree on show)', JSON.stringify(viewer.getViewState()) === before.view,
             JSON.stringify(viewer.getViewState()).slice(0, 150));
@@ -128,7 +128,7 @@ body.bubble #bubble { display:block; }
 
         if (mode === 'sticky' || mode === 'bubble') {
             check(mode === 'sticky' ? 'a sticky wrapper without a z-index is raised too' : 'the corner button of the page stays, and is no reason to refuse',
-                btn().title === 'Back to the page' && (mode === 'sticky' || !ours(topAt(W() - 30, H() - 30))), btn().title);
+                btn().title === 'Back to the page (Esc)' && (mode === 'sticky' || !ours(topAt(W() - 30, H() - 30))), btn().title);
             btn().click(); await settle();
             check('back: the page as it was', pageState() === before.page && rectOf(p) === before.rect, pageState());
             finish(); return;
@@ -155,7 +155,7 @@ body.bubble #bubble { display:block; }
             await viewer.showTree(1); await settle();
             check('the next tree of the file: still over the window', rectOf(p) === '0,0,' + W() + ',' + H() && svgSize() === W() + 'x' + H(),
                 rectOf(p) + ' ' + svgSize());
-            check('... its new panel\'s button reads "Back to the page"', shown(btn()) && btn().title === 'Back to the page', btn() ? btn().title : 'none');
+            check('... its new panel\'s button reads "Back to the page"', shown(btn()) && btn().title === 'Back to the page (Esc)', btn() ? btn().title : 'none');
             check('... showing tree b', [...p.querySelectorAll('g.node')].some((g) => g.__data__ && g.__data__.name === 'b1'));
             viewer.destroy(); await sleep(400);
             check('destroy(): the page as it was', pageState() === before.page && rectOf(p) === before.rect, pageState());
@@ -172,7 +172,11 @@ body.bubble #bubble { display:block; }
         const mr = menu ? menu.getBoundingClientRect() : null;
         check('the node menu opens on top of the viewer', !!menu && menu.contains(topAt(mr.left + mr.width / 2, mr.top + 12)),
             menu ? rectOf(menu) + ' z ' + getComputedStyle(menu).zIndex : 'no menu');
-        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await sleep(300);
+        // the menu closed by Esc, a whole key press: that Esc is the menu's, and does not leave the window
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', keyCode: 27, bubbles: true}));
+        document.dispatchEvent(new KeyboardEvent('keyup', {key: 'Escape', keyCode: 27, bubbles: true})); await sleep(400);
+        check('Esc on the open node menu closes the menu, and the viewer stays over the window', !document.querySelector('.aptx-node-menu')
+            && rectOf(p) === '0,0,' + W() + ',' + H(), rectOf(p) + ' menu ' + !!document.querySelector('.aptx-node-menu'));
         // the cheat sheet: a modeless dialog
         [...p.querySelectorAll('.aptx-panel .aptx-info-btn')].find((b) => /what each control does/.test(b.title)).click(); await sleep(700);
         const dlg = [...document.querySelectorAll('dialog.aptx-dialog')].find((d) => d.open);
@@ -187,6 +191,17 @@ body.bubble #bubble { display:block; }
         const panel = p.querySelector(':scope > .aptx-panel');
         panel.style.left = (W() - panel.offsetWidth - 4) + 'px'; panel.style.top = (H() - 60) + 'px';
 
+        // ---- Esc: back to the page, and nothing reset; the next Esc resets the view as ever ----
+        viewer.applyViewState(Object.assign({}, viewer.getViewState(), {layout: 'circular', rotation: 90})); await sleep(1200);
+        const turned = viewer.getViewState().rotation;
+        const esc = async () => { document.dispatchEvent(new KeyboardEvent('keyup', {key: 'Escape', keyCode: 27, bubbles: true})); await settle(); };
+        await esc();
+        check('Esc goes back to the page', rectOf(p) === before.rect && btn().title === 'Fill the browser window', rectOf(p) + ' ' + btn().title);
+        check('... and resets nothing (the ring turned by 90 over the window stays turned)', turned > 0 && viewer.getViewState().rotation === turned, JSON.stringify(viewer.getViewState().rotation) + ' was ' + turned);
+        await esc();
+        check('the next Esc, on the page, resets the view as ever (the ring unturned)', !viewer.getViewState().rotation && rectOf(p) === before.rect, JSON.stringify(viewer.getViewState().rotation));
+        btn().click(); await settle();
+        check('filled again', rectOf(p) === '0,0,' + W() + ',' + H(), rectOf(p));
         // ---- and back ----
         document.getElementById('pane').style.color = 'rgb(9, 9, 9)';   // the host writes on a raised pane meanwhile
         btn().click(); await settle(); await sleep(900);
