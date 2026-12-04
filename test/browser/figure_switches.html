@@ -21,7 +21,7 @@
 // and widths, domains and an alignment of 30 (8 tips; SRC_HUMAN's colour is
 // rgb(192, 57, 43)).
 //   ''            the pair's figure: an aligned phylogram, everything off
-//   ?none=1       the twin: the viewer's own guesses
+//   ?none=1       the twin: the viewer's own guesses (the alignment off since 2026-12-04, ticked by hand)
 //   ?on=1         the twin + a figure naming everything ON, CLADOGRAM, CIRCULAR, Int. Labels on,
 //                 Ext. Labels off, show.SHOW_NODE_NAMES= (empty: off), show.WIDTH_BRANCHES=true (ignored)
 //   ?unrooted=1   the twin + layout=UNROOTED;displaytype=ALIGNED_PHYLOGRAM;labeldirection=HORIZONTAL and the
@@ -29,6 +29,8 @@
 //   ?nolengths=1  the pair's figure on the tree stripped of its branch lengths: a cladogram, the one exception
 //   ?config=1     the pair's figure + config layout 'circular', showMsa true, showDomainArchitectures true:
 //                 the config wins where it speaks, the figure where it does not
+//   ?logo=1       the pair's figure (the alignment off) + config showMsaLogo true: asking for the logo opens the
+//                 track under it, as showMsaLogo alone did through 3.28.0, when the track opened by itself
 //   ?switch=1     both trees in one list, the twin first, turned circular by hand; the second tree's figure
 //                 wins over the geometry carried from the first (rectangular, aligned); the first comes
 //                 back as it was left
@@ -38,7 +40,7 @@
     const check = (l, ok, d) => { if (!ok) { failures++; }
         out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
     const q = new URLSearchParams(location.search);
-    const mode = ['none', 'on', 'unrooted', 'nolengths', 'config', 'switch'].find((m) => q.get(m) === '1') || 'figure';
+    const mode = ['none', 'on', 'unrooted', 'nolengths', 'config', 'switch', 'logo'].find((m) => q.get(m) === '1') || 'figure';
     out.push('case ' + mode);
     const warnings = [];
     const warn = console.warn;
@@ -72,7 +74,8 @@
             check('the reader sees the figure', !!figure && (mode === 'unrooted' || typeof figure.show.USE_STYLE === 'boolean'),
                 JSON.stringify(figure));
         }
-        const config = mode === 'config' ? {layout: 'circular', showMsa: true, showDomainArchitectures: true} : {};
+        const config = mode === 'config' ? {layout: 'circular', showMsa: true, showDomainArchitectures: true}
+            : mode === 'logo' ? {showMsaLogo: true} : {};
         const viewer = archaeopteryx.launch('#p', trees, config);
         await viewer.ready; await sleep(1500);
         const vs = viewer.getViewState();
@@ -123,16 +126,32 @@
                 check('... but the config\'s showMsa and showDomainArchitectures win over the figure', vs.msa === true && vs.domains === true
                     && cb('msa_cb') === true && cb('domains_cb') === true, summary);
             }
+        } else if (mode === 'logo') {
+            const logoBox = document.getElementById('msa_logo_cb');
+            check('the config\'s showMsaLogo opens the alignment the figure leaves off, with the logo under it',
+                vs.msa === true && vs.msaLogo === true && cb('msa_cb') === true && cb('msa_logo_cb') === true
+                && !!logoBox && !logoBox.disabled && msaDrawn(),
+                summary + ' logo ' + JSON.stringify(vs.msaLogo) + ', box ' + cb('msa_logo_cb') + (logoBox && logoBox.disabled ? ' (disabled)' : ''));
         } else if (mode === 'none') {
             check('the twin opens a plain phylogram, rectangular', vs.display === 'phylogram' && vs.layout === 'rectangular', summary);
             check('... Node Events and Visual Styles on, Confidence off: the viewer\'s own guesses',
                 shows('nodeEvents') && shows('visualStyles') && !shows('confidence'), summary);
             check('... the file\'s branch colour is on screen', fileColourOnScreen());
-            check('... the alignment and the domains on and drawn', vs.msa === true && vs.domains === true
-                && cb('msa_cb') === true && cb('domains_cb') === true && msaDrawn() && domainsDrawn(), summary);
+            check('... the domains on and drawn', vs.domains === true && cb('domains_cb') === true && domainsDrawn(), summary);
+            // the alignment waits to be asked for (his decision 2026-12-04): its checkbox offered, unticked
+            check('... the alignment off, not drawn, its checkbox offered and unticked', vs.msa === false
+                && cb('msa_cb') === false && !msaDrawn(), summary);
             const a = await labelsAligned();
             check('... the tip labels do not start on one x', !a.ok, a.xs);
             check('... Ext. Labels on and Int. Labels off', shows('external') && !shows('internal'), summary);
+            document.getElementById('msa_cb').click();
+            // read once two readings, a quarter second apart, agree (CI's browser is slower)
+            for (let i = 0, last = null; i < 40; i++) {
+                await sleep(250); const now = msaDrawn() + ',' + cb('msa_cb');
+                if (now === last && i >= 4) { break; } last = now;
+            }
+            check('... and ticking Alignment draws it', viewer.getViewState().msa === true && cb('msa_cb') === true && msaDrawn(),
+                JSON.stringify(viewer.getViewState().msa) + ' ' + cb('msa_cb') + ' ' + msaDrawn());
         } else if (mode === 'on') {
             check('the figure opens a cladogram, circular', vs.display === 'cladogram' && vs.layout === 'circular', summary);
             check('... Confidence, Node Events and Visual Styles on', shows('confidence') && shows('nodeEvents') && shows('visualStyles')
@@ -148,7 +167,7 @@
             check('... and ALIGNED_PHYLOGRAM there is a plain phylogram (unrooted cannot align)', vs.display === 'phylogram', summary);
             check('... labeldirection=HORIZONTAL turns the labels upright', vs.horizontalLabels === true, summary);
             check('... the domains off as the figure says, the rest the viewer\'s guesses', shows('nodeEvents') && shows('visualStyles')
-                && !shows('confidence') && vs.msa === true && vs.domains === false, summary);
+                && !shows('confidence') && vs.msa === false && vs.domains === false, summary);
         } else if (mode === 'switch') {
             check('the twin opens first, a plain phylogram, rectangular', vs.display === 'phylogram' && vs.layout === 'rectangular'
                 && vs.tree === undefined, summary);

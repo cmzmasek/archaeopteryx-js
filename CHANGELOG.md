@@ -112,6 +112,15 @@ users see a change only when a version is cut.
   (⌘I), and About Archaeopteryx.js".
 
 ### Changed
+- **A tree with a sequence alignment opens without it.** A phyloXML or Nexus
+  tree whose tips carry aligned sequences used to open with the alignment
+  track shown beside it; it now opens with the tree alone, the Alignment
+  checkbox under Display Data offered and unticked. The track takes most of
+  the width and the tree is what a reader comes for (asked for by BV-BRC's
+  test users). `showMsa: true` in the config, or a saved figure's
+  `show.SHOW_MSA=true`, still opens it shown; the demo page passes
+  `showMsa: true`, so its alignments still open shown. The desktop is to
+  follow.
 - **The node menu's database link is "Open Sequence DB [accession]"**, the
   desktop's words ("Access DB" before): the entry names what happens, a
   page opens. The config key `enableAccessToDatabases` is unchanged.

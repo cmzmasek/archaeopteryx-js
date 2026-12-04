@@ -200,8 +200,12 @@
         // what each tree actually contains -- including which fields to offer
         // as Color / Shape visualizations. A few demos exist to showcase a
         // launch setting, carried in their own `config` and merged here.
+        // The alignment track: the viewer opens a tree without it (its
+        // Alignment checkbox offered), the demo shows it, as a showcase of
+        // the track. A tree without an alignment is not affected.
         var config = Object.assign({
-            enableDynamicSizing: true
+            enableDynamicSizing: true,
+            showMsa: true
         }, tree.config || {});
         // The view rides in the URL hash: a shared link opens the tree as it
         // was left, and every change rewrites the hash in place (never a

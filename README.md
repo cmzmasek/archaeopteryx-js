@@ -1610,11 +1610,12 @@ text and unchecks fields that only repeat another field or that would make
 the combined labels uselessly long (see *Initial label fields* in the
 developer spec below). The checkboxes are still there to override it.
 
-The same data-driven rule applies to the two big overlays: a tree whose tips
-carry an aligned `mol_seq` opens with its **sequence alignment** showing, and
-a tree with phyloXML `<date>` elements that opens shown in time has its
-**time axis** drawn —
-each with a checkbox under Display Data to turn it off.
+A tree with phyloXML `<date>` elements that opens shown in time has its
+**time axis** drawn, with a checkbox under Display Data to turn it off. A
+tree whose tips carry an aligned `mol_seq` opens **without** its sequence
+alignment: the Alignment checkbox under Display Data is there, unticked, to
+show it beside the tree (`showMsa: true`, or a saved figure's
+`show.SHOW_MSA=true`, opens it shown).
 
 Support and branch-length values draw **2 px smaller than the label font**
 (never below 6 px), as on the desktop, so they annotate without competing.
@@ -1788,10 +1789,10 @@ copy-pastable JSON.
 | `rootOffset` | `254` | Distance from the left edge to the root. The default clears the control panel: its inset plus its width plus a margin. |
 | `layout` | `'rectangular'` | The starting layout: `'rectangular'`, `'circular'`, or `'unrooted'`. Unset, the file's figure (`layout=`) chooses, else rectangular. |
 | `ladderizeTree` | `true` | Ladderize the tree on load: at each node, the larger clade first (any number of children, so a polytomy sorts too). |
-| `showMsa` | tree-derived | Open with the alignment track shown. Default: as the file's figure says (`show.SHOW_MSA=`), else on when the tree carries an aligned `mol_seq`, off otherwise — an explicit `true`/`false` overrides both. |
+| `showMsa` | `false` | Open with the alignment track shown. Default: as the file's figure says (`show.SHOW_MSA=`), else off; an explicit `true`/`false` overrides both. The Alignment checkbox is offered whenever the tree carries an aligned `mol_seq`, whatever this says. Through 3.28.0 the default was on for such a tree. A `showMsaLogo: true` opens the track too. |
 | `showProperties` | tree-derived | Open with the nodes' metadata (their phyloXML properties) in their labels — the **Metadata** checkbox. Default: off, unless the file's figure setting (`show.SHOW_PROPERTIES=true`) says on. See [Metadata in the label](#metadata-in-the-label). |
 | `labelProperties` | tree-derived | Which metadata fields the label shows, in order, as an array of refs (`['BVBRC:species', 'BVBRC:host_name']`). Default: the figure setting's `labelprops`, else `null` — every property but the heat map's columns. |
-| `showMsaLogo` | `false` | Open with the alignment summarised as a sequence logo instead of a conservation bar: a stack of letters per column, as tall as its information content, over the tips currently on screen. Only drawn while the alignment track is shown. |
+| `showMsaLogo` | `false` | Open with the alignment summarised as a sequence logo instead of a conservation bar: a stack of letters per column, as tall as its information content, over the tips currently on screen. Only drawn while the alignment track is shown: asking for it opens the track as well, unless `showMsa` is `false`. |
 | `showHeatmap` | tree-derived | Open with the heat map shown. Offered whenever the tree carries two or more numeric per-tip fields, but off unless asked for — almost any annotated tree has such fields, so turning it on by itself would be an opinion about the tree rather than a service — or unless the file's own figure setting (`aptx:figure`, see [Heat maps](#heat-maps)) draws them as a matrix. |
 | `heatmapColumnOrder` | tree-derived | How the heat map's columns are ordered: `'document'` (as the file lists them), `'clustered'` (Euclidean), `'clustered-presence'` (Bray–Curtis), `'alphabetical'`, `'frequency'`. The clustered modes also draw the dendrogram. Default: a **clustered** order, with the distance chosen from the values — Bray–Curtis where the matrix has zeros to ignore and nothing negative, Euclidean otherwise. An explicit value always wins and is never re-derived. |
 | `heatmapManualOrder` | `null` | The heat map's columns in your own order, as an array of property refs (`['meta:recA', 'meta:gyrA', …]`). Only read while `heatmapColumnOrder` is `'manual'`. A ref the tree has not got is ignored, and a column the list does not name follows the ones it does. |
@@ -2752,7 +2753,8 @@ panel in `test/browser/ranks.html`, the saved figure in
 
 Data model: per-tip `sequences[0].mol_seq = {is_aligned, value}` (the gapped
 row); alignment length = the **max** row length (never assume rectangular —
-a short row's tail reads as gaps). Gate: `showMsa` state (auto-on when
+a short row's tail reads as gaps). Gate: `showMsa` state (off unless the
+config or the file's figure says on; the checkbox is offered when
 `alignedMolSeqs && maxMolSeqLength > 0`) AND rectangular layout.
 
 Geometry: the track reserves `MSA_TRACK_GAP(8) + band` from `_w`, where

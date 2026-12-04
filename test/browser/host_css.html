@@ -101,6 +101,9 @@
         // the config BV-BRC's widget passes (from the coworker's diagnostics report)
         const config = {enableAccessToDatabases: true, enableDownloads: true, enableManualNodeSelection: true,
             enableVisualizations: true, ladderizeTree: true, nhExportWriteConfidences: true};
+        // the alignment tree is here for its alignment bar, which is drawn only with the track shown (off by
+        // default since 2026-12-04)
+        if (kind === 'alignment') { config.showMsa = true; }
 
         // ---- what is measured ----
         // Every property the browser computes, less two kinds that say nothing of their own: the logical twins of

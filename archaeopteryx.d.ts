@@ -109,10 +109,14 @@ export interface ArchaeopteryxConfig {
      * or more located genes. */
     showGenes?: boolean;
     showHeatmap?: boolean;
+    /** Open with the alignment track shown. Off unless this or the file's
+     * figure (show.SHOW_MSA=) says on; the Alignment checkbox is offered
+     * whenever the tree carries an aligned mol_seq. */
     showMsa?: boolean;
     /** Summarize the alignment as a sequence logo instead of a conservation
      * bar: each column a stack of letters as tall as its information content,
-     * over the tips currently on screen. Only drawn with the track shown. */
+     * over the tips currently on screen. Only drawn with the track shown;
+     * true opens the track too, unless showMsa is false. */
     showMsaLogo?: boolean;
     /** The nodes' property values in their labels (the desktop's "Properties"). */
     showProperties?: boolean;

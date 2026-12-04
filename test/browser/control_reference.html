@@ -299,7 +299,8 @@
             const file = '../../docs/' + t.file;
             step(t.key, 'fetching ' + t.file);
             const text = await (await fetch(file)).text();
-            const config = Object.assign({enableDynamicSizing: true}, t.config || {});
+            // demo.html's own base config, which opens every alignment shown
+            const config = Object.assign({enableDynamicSizing: true, showMsa: true}, t.config || {});
             step(t.key, 'launching');
             viewer = archaeopteryx.launchArchaeopteryx('#phylogram1', file, text, config);
             await viewer.ready;

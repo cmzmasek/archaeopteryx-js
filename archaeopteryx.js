@@ -6319,18 +6319,23 @@ function (root, d3, forester, phyloXml) {
         // names the switch wins over either program's guess.
         _state.showConfidenceValues = figureSwitch(figure, 'WRITE_CONFIDENCE_VALUES',
             !!(_treeData && _treeData.confidencesFromInternalLabels > 0));
-        // A tree carrying an aligned mol_seq per tip shows its alignment
-        // track from the start, as the desktop auto-enables it on load --
-        // unless the caller already said so explicitly (an explicit value
-        // must survive, or "showMsa" in STATE_KEYS would be a dead promise).
+        // The alignment track waits to be asked for: a tree carrying an
+        // aligned mol_seq per tip opens without it, its Alignment checkbox
+        // offered and unticked (BV-BRC's testers, his decision 2026-12-04:
+        // the tree is what a reader comes for, and the track takes most of
+        // the width; until then it opened shown, as the desktop's did, which
+        // is to follow). A figure that names the switch, or an explicit
+        // config value, still opens it (an explicit value must survive, or
+        // "showMsa" in STATE_KEYS would be a dead promise). So does a config
+        // asking for the logo, which is drawn only under the track: through
+        // 3.28.0 showMsaLogo alone was enough, and it must stay so. Read
+        // before the logo's own default below, so it is the config's value.
         if (_state.showMsa === undefined) {
-            _state.showMsa = figureSwitch(figure, 'SHOW_MSA', _basicTreeProperties.alignedMolSeqs === true
-                && _basicTreeProperties.maxMolSeqLength > 0);
+            _state.showMsa = _state.showMsaLogo === true ? true : figureSwitch(figure, 'SHOW_MSA', false);
         }
         // The heat map is offered whenever the tree carries two or more
         // numeric per-tip fields, which is common enough that turning it on
-        // by itself would be an opinion about the tree rather than a service
-        // -- the alignment track, by contrast, is on when there IS one.
+        // by itself would be an opinion about the tree rather than a service.
         // The desktop's figure setting: its MATRIX columns open as the heat
         // map, only those, in the file's order. Only the phylogeny's own
         // aptx:figure counts; a copy on a clade (the old place) is dropped,
@@ -6345,8 +6350,8 @@ function (root, d3, forester, phyloXml) {
             _state.showHeatmap = _figureMatrix !== null;
         }
         // The logo is a summary of the alignment, not a second view of the
-        // tree, so it waits to be asked for: an alignment opens showing its
-        // residues, which is what a reader came for.
+        // tree, so it waits to be asked for: an alignment, once shown, shows
+        // its residues, which is what a reader opened it for.
         if (_state.showMsaLogo === undefined) {
             _state.showMsaLogo = false;
         }
