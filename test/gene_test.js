@@ -146,6 +146,37 @@ function testFixtureCopies() {
     return demo === fixtureText();
 }
 
+// A gene's <sequence> states its children in the order phyloXML's schema
+// gives them: symbol BEFORE accession. The fixture had them the other way
+// until 2026-12-04, and the desktop's validating reader refused the file
+// (and the demo) at its first gene. This viewer's reader takes either: the
+// old order, put back in the text, gives the very same regions.
+function testSchemaOrder() {
+    var text = fixtureText();
+    var symbols = (text.match(/<symbol>/g) || []).length;
+    var wrong = /<\/accession>\s*<symbol>/;
+    if (symbols !== 120 || wrong.test(text)) {
+        return fail('symbol before accession', [symbols, wrong.test(text)]);
+    }
+    var old = text.replace(/(\s*<symbol>[^<]*<\/symbol>)(\s*<accession[^>]*>[^<]*<\/accession>)/g, '$2$1');
+    if (old === text || (old.match(wrong) === null)) {
+        return fail('the old order was not made', null);
+    }
+    var shape = function (x) {
+        var t = px.parse(x, {trim: true, normalize: true})[0];
+        return JSON.stringify([regionsOf(t), forester.geneRegionStats(t)]);
+    };
+    if (shape(old) !== shape(text)) {
+        return fail('the two orders read differently', null);
+    }
+    // and what the writer writes is in the schema's order too
+    var written = px.toPhyloXML(px.parse(text, {trim: true, normalize: true})[0], 9);
+    if (wrong.test(written) || (written.match(/<symbol>/g) || []).length !== 120) {
+        return fail('the writer\'s order', null);
+    }
+    return true;
+}
+
 // S01: eleven genes in position order on ctg01, its record, span 1001..13000
 function testRegionCanonical() {
     var t = readFixture();
@@ -621,6 +652,7 @@ function testRoundTrip() {
 console.log('gene track (genome regions)');
 runTest('the location grammar        : ', testLocationGrammar);
 runTest('fixture and its demo copy   : ', testFixtureCopies);
+runTest('the schema\'s element order  : ', testSchemaOrder);
 runTest('the canonical region        : ', testRegionCanonical);
 runTest('order, contigs, ignored     : ', testRegionRules);
 runTest('namespaces and the anchor   : ', testNamespacesAndAnchor);

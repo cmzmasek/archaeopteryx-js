@@ -156,15 +156,19 @@ function sequenceXml(strain, nn, g, k, depth) {
     let out = [];
     let p = ind(depth);
     out.push(p + '<sequence type="protein">');
+    // in the order phyloXML's schema states for a <sequence>: symbol,
+    // accession, name, location, annotation. The file had the accession
+    // first until 2026-12-04; this viewer reads either, the desktop's
+    // validating reader refused it.
+    if (g.symbol) {
+        out.push(p + '  <symbol>' + esc(g.symbol) + '</symbol>');
+    }
     if (g.noAccession) {
         // Y: no accession either, so nothing to link to
     } else if (STRAINS[strain].refseq) {
         out.push(p + '  <accession source="RefSeq">WP_' + String(100000000 + (nn * 1000) + k).padStart(9, '0') + '.1</accession>');
     } else {
         out.push(p + '  <accession source="BV-BRC">fig|1000.' + nn + '.peg.' + k + '</accession>');
-    }
-    if (g.symbol) {
-        out.push(p + '  <symbol>' + esc(g.symbol) + '</symbol>');
     }
     out.push(p + '  <name>' + esc(g.product) + '</name>');
     let contig = g.contig || ('ctg' + String(nn).padStart(2, '0'));

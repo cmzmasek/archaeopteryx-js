@@ -804,8 +804,8 @@ reference to an external database:
     <location>NC_003317.1:1-2117144</location>
   </sequence>
   <sequence type="protein">                  <!-- one per gene, any order -->
-    <accession source="BV-BRC">fig|224914.11.peg.1021</accession>
     <symbol>dnaK</symbol>
+    <accession source="BV-BRC">fig|224914.11.peg.1021</accession>
     <name>Chaperone protein DnaK</name>
     <location>NC_003317.1:1055720-1057636(-)</location>
     <annotation ref="pgfam:PGF_00019355"></annotation>
@@ -813,7 +813,10 @@ reference to an external database:
 </clade>
 ```
 
-A location is `contig:start-end(+)`, 1-based and inclusive, split on its
+Inside a `<sequence>` the elements come in the order phyloXML's schema gives
+them (`symbol`, `accession`, `name`, `location`, `annotation`): this viewer
+reads any order, a validating reader such as the desktop Archaeopteryx's does
+not. A location is `contig:start-end(+)`, 1-based and inclusive, split on its
 last colon; a located sequence **with** a strand is a gene, one **without**
 is the contig's record, whose span says where the contig ends. The record
 comes first because a tip's first sequence is "the" sequence to every other

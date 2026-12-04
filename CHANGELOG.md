@@ -215,6 +215,12 @@ users see a change only when a version is cut.
   `NodeLabelSpec` type is gone from `archaeopteryx.d.ts` with the key.
 
 ### Fixed
+- **The genome-regions demo file is valid phyloXML.** Each gene's `<sequence>`
+  had its `<accession>` before its `<symbol>`; the schema's order is the other
+  way, and a validating reader (the desktop Archaeopteryx's) refused the file.
+  The demo and its test fixture are written in the schema's order now, and
+  the README's example with them. Nothing changes in what the viewer reads
+  (either order) or draws.
 - **A launch that is refused leaves the viewer on the page as it was.** A
   page can call `launch()` again while a viewer is showing; a call refused
   for its config or its container threw, but only after it had changed
