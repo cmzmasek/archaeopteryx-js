@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="images/archaeopteryx-logo.png">
+    <title>Archaeopteryx.js inside a host page</title>
+    <!--
+      A stand-in for a HOST page: the viewer gets a pane of somebody else's
+      layout, about half of the window, as it does in a web application that
+      embeds it. Nothing here imitates a particular site; what it copies is the
+      SHAPE that makes "Fill the browser window" hard:
+
+        - a header fixed over everything (z-index 50);
+        - nested layout panes that are stacking contexts of their own (a
+          z-index of 2, as Dojo's .dijitBorderContainerPane has) with splitter
+          bars above them (z-index 10): a viewer that only made itself
+          position:fixed would stay UNDER the header and the splitters;
+        - content after the viewer, and a page that the pane does not fill.
+
+      The viewer is launched with the options such a host passes, into a plain
+      div. Nothing on this page knows about the button.
+    -->
+    <style>
+        :root {
+            --bg: #f4f6f8;
+            --card: #ffffff;
+            --ink: #1f2a33;
+            --muted: #5b6b78;
+            --accent: #2590fd;
+            --line: #e2e8ee;
+            --head: 56px;
+            --nav: 190px;
+            --split: 6px;
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; height: 100%; }
+        body {
+            background: var(--bg);
+            color: var(--ink);
+            font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+        }
+        a { color: #1a6ec0; }
+        #hostHeader {
+            position: fixed; left: 0; top: 0; right: 0; height: var(--head); z-index: 50;
+            display: flex; align-items: center; gap: 18px; padding: 0 18px;
+            background: linear-gradient(135deg, #22303c, #2b4a66); color: #fff;
+        }
+        #hostHeader .brand { font-weight: 600; font-size: 16px; white-space: nowrap; }
+        #hostHeader .crumbs { color: #c9d6e2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; }
+        #hostHeader label { color: #c9d6e2; white-space: nowrap; }
+        #hostHeader select {
+            font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line);
+            border-radius: 6px; padding: 4px 8px; max-width: 40vw;
+        }
+        #hostHeader a { color: #fff; white-space: nowrap; }
+        /* the layout: every pane a stacking context, splitters above the panes */
+        #layout { position: absolute; left: 0; top: var(--head); right: 0; bottom: 0; z-index: 0; }
+        .pane { position: absolute; z-index: 2; overflow: auto; }
+        .splitter { position: absolute; z-index: 10; background: var(--line); }
+        #nav { left: 0; top: 0; bottom: 0; width: var(--nav); background: var(--card); padding: 14px 16px; }
+        #navSplit { left: var(--nav); top: 0; bottom: 0; width: var(--split); }
+        #main { left: calc(var(--nav) + var(--split)); top: 0; right: 0; bottom: 0; z-index: 0; position: absolute; }
+        #tools { left: 0; top: 0; right: 0; height: 44px; background: var(--card); padding: 10px 16px; color: var(--muted);
+                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #toolSplit { left: 0; right: 0; top: 44px; height: var(--split); }
+        #treePane { left: 0; top: calc(44px + var(--split)); width: 74%; height: calc(66% - 44px - var(--split)); background: var(--card); overflow: hidden; }
+        #sideSplit { left: 74%; top: calc(44px + var(--split)); width: var(--split); height: calc(66% - 44px - var(--split)); }
+        #detail { left: calc(74% + var(--split)); right: 0; top: calc(44px + var(--split)); height: calc(66% - 44px - var(--split));
+                  background: var(--card); padding: 14px 16px; }
+        #lowSplit { left: 0; right: 0; top: 66%; height: var(--split); }
+        #below { left: 0; right: 0; top: calc(66% + var(--split)); bottom: 0; background: var(--card); padding: 14px 18px; }
+        #phylogram1 { width: 100%; height: 100%; }
+        h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+        #nav ul { list-style: none; margin: 0 0 18px; padding: 0; }
+        #nav li { padding: 3px 0; color: var(--muted); }
+        #nav li.here { color: var(--ink); font-weight: 600; }
+        #below p, #detail p { margin: 0 0 10px; max-width: 70em; }
+        #below ol { margin: 0; padding-left: 20px; max-width: 70em; }
+        #below li { margin-bottom: 4px; }
+        kbd { font: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; background: var(--bg); }
+        #failed { padding: 20px; color: #a33; }
+        @media (max-width: 760px) {
+            :root { --nav: 0px; }
+            #nav, #navSplit, #hostHeader .crumbs { display: none; }
+        }
+    </style>
+    <script src="lib/d3.v7.min.js"></script>
+    <script src="lib/sax.js"></script>
+    <script src="lib/jspdf.umd.min.js"></script>
+    <script src="lib/svg2pdf.umd.min.js"></script>
+    <script src="lib/canvg.global.js"></script>
+    <script src="lib/phyloxml.js"></script>
+    <script src="lib/forester.js"></script>
+    <script src="lib/archaeopteryx.js"></script>
+</head>
+<body>
+<div id="hostHeader">
+    <span class="brand">A host application</span>
+    <span class="crumbs">Workspace / Phylogeny / <span id="crumb"></span></span>
+    <label for="pick">Tree</label>
+    <select id="pick"></select>
+    <a href="index.html">All demos</a>
+</div>
+<div id="layout">
+    <div id="nav" class="pane">
+        <h2>Workspace</h2>
+        <ul><li>Genomes</li><li>Proteins</li><li class="here">Phylogeny</li><li>Alignments</li></ul>
+        <h2>About this page</h2>
+        <p style="color:var(--muted);margin:0">A stand-in for a web application that embeds the viewer in one pane of its own layout.</p>
+    </div>
+    <div id="navSplit" class="splitter"></div>
+    <div id="main">
+        <div id="tools" class="pane">The host&rsquo;s own toolbar &middot; nothing in it belongs to the viewer</div>
+        <div id="toolSplit" class="splitter"></div>
+        <div id="treePane" class="pane"><div id="phylogram1"></div></div>
+        <div id="sideSplit" class="splitter"></div>
+        <div id="detail" class="pane">
+            <h2>The host&rsquo;s side pane</h2>
+            <p>The viewer has the pane to the left: about three quarters of the width and two thirds of the height of what the header leaves.</p>
+        </div>
+        <div id="lowSplit" class="splitter"></div>
+        <div id="below" class="pane">
+            <h2>Try it</h2>
+            <ol>
+                <li>In the viewer&rsquo;s panel header, press the button with two arrows pointing apart, <b>Fill the browser window</b>:
+                    the viewer covers the whole window, this page&rsquo;s header and splitter bars included, and the tree is fitted to the room.</li>
+                <li>The same button (<b>Back to the page</b>) or <kbd>Esc</kbd> puts it back in its pane. The tree, the selection and every setting stay as they were.</li>
+                <li>It is the same viewer both ways: select tips, open a dialog or the node menu, zoom, then go there and back.</li>
+            </ol>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    'use strict';
+    // a few of the demo trees, by file; the first is the one opened
+    var TREES = [
+        ['Caliciviridae_100.xml', 'Caliciviridae (100 strains)'],
+        ['alignment_nt.xml', 'A tree with a nucleotide alignment'],
+        ['swH1-HA1.nexus', 'Swine H1 HA1 (Nexus, with alignment)'],
+        ['flavivirus-mature-peptides.xml', 'Flavivirus mature peptides (10 trees)'],
+        ['Adenoviridae.xml', 'Adenoviridae (321 strains)'],
+        ['sars-cov-2-time-tree.xml', 'SARS-CoV-2 time tree'],
+        ['apaf.xml', 'Apaf-1 family (protein domains)']
+    ];
+    var asked = new URLSearchParams(location.search).get('tree');
+    var tree = TREES.filter(function (t) { return t[0] === asked; })[0] || TREES[0];
+    var pick = document.getElementById('pick');
+    TREES.forEach(function (t) {
+        var o = document.createElement('option');
+        o.value = t[0];
+        o.textContent = t[1];
+        o.selected = t === tree;
+        pick.appendChild(o);
+    });
+    pick.addEventListener('change', function () { location.search = '?tree=' + encodeURIComponent(pick.value); });
+    document.getElementById('crumb').textContent = tree[1];
+
+    fetch('data/' + tree[0]).then(function (r) {
+        if (!r.ok) { throw new Error(r.status + ' ' + r.statusText); }
+        return r.text();
+    }).then(function (text) {
+        // what a host passes: no size, the viewer takes the pane it is given
+        archaeopteryx.launch('#phylogram1', archaeopteryx.parseTrees(tree[0], text), {
+            enableAccessToDatabases: true,
+            enableDownloads: true,
+            enableManualNodeSelection: true,
+            enableVisualizations: true,
+            ladderizeTree: true,
+            nhExportWriteConfidences: true
+        });
+    }).catch(function (e) {
+        var p = document.createElement('p');
+        p.id = 'failed';
+        p.textContent = 'The tree could not be opened: ' + (e && e.message ? e.message : e);
+        document.getElementById('phylogram1').appendChild(p);
+    });
+})();
+</script>
+</body>
+</html>

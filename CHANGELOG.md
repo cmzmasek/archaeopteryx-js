@@ -20,6 +20,8 @@ users see a change only when a version is cut.
   exactly. On a page the viewer already fills, the button is not there. Where
   an element around the viewer makes it impossible (a `transform`), the
   viewer stays put and the diagnostics say why.
+  A demo page shows it: `docs/embedded.html`, the viewer in one pane of a host's
+  layout (linked from the demo index).
 - **Open PDB in the node menu.** A node that names a structure in the
   Protein Data Bank gets an "Open PDB [1JM7]" entry opening its RCSB PDB page
   in a new tab; one naming several gets "Open PDB…", which lists them to

@@ -436,7 +436,9 @@ the page**), puts it back, and so does Esc, which then resets nothing. It is the
 tree, the selection and every setting stay as they are, and the tree is
 fitted to the room it now has (a zoom made for the one room says nothing
 about the other). On a page the viewer already fills
-there is no such button.
+there is no such button. To try it, there is a demo page with the viewer in one
+pane of a host's layout:
+[cmzmasek.github.io/archaeopteryx-js/embedded.html](https://cmzmasek.github.io/archaeopteryx-js/embedded.html).
 
 Nothing is asked of the host page. For as long as it lasts, the container is
 `position: fixed` over the viewport (stated `!important`, inline) and every

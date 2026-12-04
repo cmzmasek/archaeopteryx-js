@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8"><title>aptx: the host-shaped demo page (docs/embedded.html)</title>
+<style>html,body{margin:0;height:100%}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
+<iframe id="f" src="../../docs/embedded.html"></iframe>
+<script>
+// docs/embedded.html is the public page on which "Fill the browser window"
+// can be tried: the viewer in one pane of a host's layout. It is driven here
+// as it is served, in a frame, so the page cannot rot unseen: the button is
+// offered there, the viewer goes over the page's header and splitters, and
+// comes back with nothing of the page left raised.
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const frame = document.getElementById('f');
+    const until = async (f, ms) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = f(); if (v) { return v; } } catch (e) { /* not yet */ } await sleep(100); } return null; };
+    try {
+        const btn = await until(() => frame.contentDocument.querySelector('.aptx-window-btn'), 20000);
+        const win = frame.contentWindow, doc = frame.contentDocument;
+        await sleep(1500);
+        const box = () => doc.getElementById('phylogram1').getBoundingClientRect();
+        const W = win.innerWidth, H = win.innerHeight;
+        const places = [[5, 5], [W / 2, 5], [W - 5, 5], [100, H / 2], [W / 2, H / 2], [W - 5, H - 5], [5, H - 5], [W / 2, H - 5]];
+        const ours = () => places.filter((p) => { const e = doc.elementFromPoint(p[0], p[1]); return e && e.closest('#phylogram1'); }).length;
+        const raised = () => [...doc.querySelectorAll('#layout, #layout *')].filter((e) => !e.closest('#phylogram1') && e.style.zIndex !== '').length;
+
+        check('the page drew a tree', doc.querySelectorAll('#phylogram1 svg.aptx-tree path').length > 10);
+        check('the viewer has a part of the window only', box().width < W * 0.85 && box().height < H * 0.75,
+            Math.round(box().width) + 'x' + Math.round(box().height) + ' of ' + W + 'x' + H);
+        check('the button is offered, and not refused', !!btn && !btn.disabled && btn.title === 'Fill the browser window', btn && btn.title);
+        check('the page does not scroll', doc.documentElement.scrollHeight <= H && doc.documentElement.scrollWidth <= W);
+        const before = box();
+        check('before: the page is on top at most of the places looked at', ours() <= 2, ours() + ' of ' + places.length);
+
+        // ?look=in / ?look=fill: stop here for a screenshot (SHOT=... cdp_run.js)
+        const look = new URLSearchParams(location.search).get('look');
+        if (look === 'in') { throw new Error('stopped for a look'); }
+        btn.click(); await sleep(2500);
+        if (look === 'fill') { throw new Error('stopped for a look'); }
+        const b = box();
+        check('filled: the viewer covers the window', Math.abs(b.left) < 1 && Math.abs(b.top) < 1 && Math.abs(b.width - W) < 1 && Math.abs(b.height - H) < 1,
+            [b.left, b.top, b.width, b.height].map(Math.round).join(' '));
+        check('filled: the viewer is on top everywhere, header and splitters included', ours() === places.length, ours() + ' of ' + places.length);
+        check('filled: the button now leads back', btn.title === 'Back to the page (Esc)', btn.title);
+
+        btn.click(); await sleep(2500);
+        const a = box();
+        check('back: the pane as before', Math.abs(a.width - before.width) < 1 && Math.abs(a.height - before.height) < 1
+            && Math.abs(a.left - before.left) < 1 && Math.abs(a.top - before.top) < 1, [a.left, a.top, a.width, a.height].map(Math.round).join(' '));
+        check('back: the page\'s header is on top of its place again', !!doc.elementFromPoint(100, 10).closest('#hostHeader'));
+        check('back: nothing of the page is left raised', raised() === 0 && !doc.documentElement.classList.contains('aptx-fill-window-page'), raised() + ' raised');
+
+        // the picker opens another of the page's trees
+        const pick = doc.getElementById('pick');
+        check('the picker lists trees', pick.options.length >= 5, pick.options.length + ' trees');
+        const files = [...pick.options].map((o) => o.value);
+        const missing = [];
+        for (const f of files) { const r = await fetch('../../docs/data/' + f, {method: 'HEAD'}); if (!r.ok) { missing.push(f); } }
+        check('and every one of them is a file of the demo', missing.length === 0, missing.join(', '));
+    } catch (e) {
+        check('the harness ran through', false, String(e && e.stack ? e.stack : e).slice(0, 300));
+    }
+    window.__benchResult = {report: out, failures: failures};
+    window.__benchDone = true;
+})();
+</script>

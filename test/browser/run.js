@@ -112,6 +112,7 @@ const CASES = {
     'legend_font': ['', '?legend=domains', '?legend=genes'],
     'figure_colorby': ['', '?field=1', '?missing=1', '?absent=1', '?config=1', '?configmiss=1'],
     'fill_window': ['', '?transform=1', '?full=1', '?fixed=1', '?switch=1', '?sticky=1', '?bubble=1', '?hidden=1'],
+    'embedded_page': [''],
     'figure_switches': ['', '?none=1', '?on=1', '?unrooted=1', '?nolengths=1', '?config=1', '?switch=1', '?logo=1'],
     'pdb_links': ['', '?none=1', '?one=1', '?config=1'],
     'expand_after_zoom': ['?zooms=3', '?zooms=0', '?zooms=8', '?layout=circular&zooms=3'],
