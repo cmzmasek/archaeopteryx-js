@@ -17,7 +17,7 @@
 // a failure may be the page's doing (it reloaded, it took the tab down),
 // and is a finding. A 2 is never turned into anything else by what fails
 // after it. What went wrong is said on stderr in a line starting "cdp_run:".
-const {spawn} = require('child_process');
+const {spawn, spawnSync} = require('child_process');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -232,6 +232,16 @@ main().catch((e) => {
     }, 5000);
     await exited;
     clearTimeout(hard);
+    // A Chrome that did not come up was once found still running minutes
+    // after its driver had gone (2026-12-04: no parent, no children, the
+    // profile of this run in its arguments), though the process started here
+    // had been seen to exit. Whatever still names this run's profile, which
+    // no other process can, is ended with it.
+    if (process.platform !== 'win32') {
+        try {
+            spawnSync('pkill', ['-9', '-f', profile], {stdio: 'ignore', timeout: 5000});
+        } catch { /* no pkill: nothing more to do */ }
+    }
     clearTimeout(watchdog);
     try {
         fs.rmSync(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
