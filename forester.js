@@ -8631,18 +8631,24 @@
         return out;
     };
 
-    // A gene's family in a namespace: its first annotation ref there, in
-    // full ("pgfam:PGF_00019355"), or null.
+    // A gene's family in a namespace: its annotation ref there, in full
+    // ("pgfam:PGF_00019355"), or null. Of several in one namespace the
+    // smallest by code unit, wherever the file lists it: the desktop keeps a
+    // sequence's annotations sorted (Java's String.compareTo, the same
+    // order), so both programs name the same family, and the order of a
+    // file's lines does not decide a gene's colour.
     forester.geneFamilyOf = function (gene, ns) {
         if (!ns) {
             return null;
         }
+        let family = null;
         for (let i = 0; i < gene.refs.length; ++i) {
-            if (forester.annotationNamespace(gene.refs[i]) === ns) {
-                return gene.refs[i];
+            let ref = gene.refs[i];
+            if (forester.annotationNamespace(ref) === ns && (family === null || ref < family)) {
+                family = ref;
             }
         }
-        return null;
+        return family;
     };
 
     // Which families could anchor the rows: for each, the regions carrying

@@ -2592,7 +2592,8 @@ last colon, 1-based, `end ≥ start`) are genes when the strand is given and
 contig records when not; `forester.geneRegionOf(node)` is the tip's genes
 on ONE contig (the most genes, ties to the first listed) in position order,
 that contig's record, the span and the count left out; null without a gene.
-A gene's family in a namespace is its first annotation ref with that prefix
+A gene's family in a namespace is its annotation ref with that prefix, of
+several the smallest by code unit, as the desktop application takes it
 (`geneFamilyOf`); `geneFamilyNamespaces` ranks the prefixes by use.
 `collectBasicTreeProperties` sets `geneRegions` when some tip carries two
 genes or more (a gene-family tree locating one gene per tip is not a tree

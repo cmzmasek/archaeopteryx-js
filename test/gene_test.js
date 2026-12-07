@@ -341,6 +341,31 @@ function testNamespacesAndAnchor() {
 // Anchored on F: S01's midpoint 7000.5 goes to 0, its backbone (span padded
 // by 2% = 240, inside the record) runs -6239.5 .. 6239.5; S06 is the same
 // region on the minus strand and, flipped, lands on exactly S01's numbers.
+// Two refs in one namespace: the smallest by code unit, whichever the file
+// lists first (the desktop keeps annotations sorted); another namespace's
+// ref between them does not matter, and neither does a longer ref that
+// starts as the smaller one does.
+function testFamilyOfSeveral() {
+    var cases = [
+        [['fam:F009', 'plf:P001', 'fam:F002'], 'fam:F002'],
+        [['fam:F002', 'plf:P001', 'fam:F009'], 'fam:F002'],
+        [['fam:F10', 'fam:F1'], 'fam:F1'],
+        [['fam:b', 'fam:B'], 'fam:B'],
+        [['fam:F002', 'fam:F002'], 'fam:F002']
+    ];
+    for (var i = 0; i < cases.length; ++i) {
+        var got = forester.geneFamilyOf({refs: cases[i][0]}, 'fam');
+        if (got !== cases[i][1]) {
+            return fail('family of ' + cases[i][0].join(' '), got);
+        }
+    }
+    if (forester.geneFamilyOf({refs: ['fam:F009', 'plf:P001', 'fam:F002']}, 'plf') !== 'plf:P001'
+        || forester.geneFamilyOf({refs: ['fam:F009']}, 'plf') !== null) {
+        return fail('the other namespace', null);
+    }
+    return true;
+}
+
 function testRowsAnchored() {
     var t = readFixture();
     var all = tips(t);
@@ -659,6 +684,7 @@ runTest('the schema\'s element order  : ', testSchemaOrder);
 runTest('the canonical region        : ', testRegionCanonical);
 runTest('order, contigs, ignored     : ', testRegionRules);
 runTest('namespaces and the anchor   : ', testNamespacesAndAnchor);
+runTest('several refs, one namespace : ', testFamilyOfSeveral);
 runTest('rows anchored on F          : ', testRowsAnchored);
 runTest('rows unanchored and on A    : ', testRowsUnanchored);
 runTest('pixels, arrows, the kb bar  : ', testGeometryAndArrows);

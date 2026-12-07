@@ -126,6 +126,12 @@ users see a change only when a version is cut.
   (⌘I), and About Archaeopteryx.js".
 
 ### Changed
+- **A gene with two families in one namespace gets the smallest.** In the
+  gene track a gene's family (its colour, its row's anchor) was the first
+  annotation with the namespace's prefix in the file's order; of several it is
+  now the smallest by code unit, wherever the file lists it, as the desktop
+  Archaeopteryx takes it (it keeps a sequence's annotations sorted). A gene
+  with one family per namespace, as BV-BRC writes them, is drawn as before.
 - **A phyloXML file whose `<sequence>` elements are out of the schema's order
   is refused** (phyloxml 1.1.9; his decision 2026-12-04). The order is
   `symbol`, `accession`, `name`, `gene_name`, `location`, `mol_seq`, `uri`,
