@@ -803,7 +803,7 @@ reference to an external database:
     <name>chromosome I</name>
     <location>NC_003317.1:1-2117144</location>
   </sequence>
-  <sequence type="protein">                  <!-- one per gene, any order -->
+  <sequence type="protein">                  <!-- one per gene; the genes in any order -->
     <symbol>dnaK</symbol>
     <accession source="BV-BRC">fig|224914.11.peg.1021</accession>
     <name>Chaperone protein DnaK</name>
@@ -814,9 +814,11 @@ reference to an external database:
 ```
 
 Inside a `<sequence>` the elements come in the order phyloXML's schema gives
-them (`symbol`, `accession`, `name`, `location`, `annotation`): this viewer
-reads any order, a validating reader such as the desktop Archaeopteryx's does
-not. A location is `contig:start-end(+)`, 1-based and inclusive, split on its
+them (`symbol`, `accession`, `name`, `gene_name`, `location`, `mol_seq`, `uri`,
+`annotation`, `cross_references`, `domain_architecture`). A file with them in
+another order is refused, here (phyloxml 1.1.9; through 3.28.0 any order was
+read) as in the desktop Archaeopteryx, with an error that names the two
+elements and the line. Only the order is judged. A location is `contig:start-end(+)`, 1-based and inclusive, split on its
 last colon; a located sequence **with** a strand is a gene, one **without**
 is the contig's record, whose span says where the contig ends. The record
 comes first because a tip's first sequence is "the" sequence to every other
@@ -1376,8 +1378,8 @@ What is a **problem** and what is only stated:
 | A library under its 2.x-era global (`window.canvg`, `window.jsPDF`) and not under the one this version reads; a `window.Canvg` without `fromString` | **problem** |
 | A d3 that is not version 7 (d3 4 to 6 have `d3.zoom` and `d3.cluster` too, so the launch check lets them through) | **problem**; a d3 7 older than 7.9 is a note |
 | `forester.js` and `archaeopteryx.js` from different releases (`forester.VERSION`) | **problem** |
-| A phyloxml older than 1.1.8: one that drops something when saving, writes a node's style as the earlier releases did, or saves a domain without an E-value as one of 0 | **problem** — and "Read and save phyloXML" stays **on**, since it still reads and saves |
-| A phyloxml that only lays the file out differently from 1.1.8 (a newer release) | **note** |
+| A phyloxml older than 1.1.9: one that drops something when saving, writes a node's style as the earlier releases did, saves a domain without an E-value as one of 0, or reads a file whose `<sequence>` elements are out of the schema's order | **problem** — and "Read and save phyloXML" stays **on**, since it still reads and saves |
+| A phyloxml that only lays the file out differently from 1.1.9 (a newer release) | **note** |
 | phyloxml or sax not loaded, or a phyloxml that cannot read or write at all | **problem** |
 | What the last launch printed about its **config**: a deprecated key, an `initialVisualization` the tree cannot honour or that was overruled, a bad `pngExportScale`, a thrown `onViewChange`, and why a launch threw (`launchArchaeopteryx` included) | **problem** |
 | An export that failed (a clipboard the browser refused, a canvas too large), what the viewer left out of a tree (a domain or a gene it could not place), a size setting ignored | **note**: nothing a site's configuration decides |

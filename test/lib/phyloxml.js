@@ -20,7 +20,7 @@
  *  Created by czmasek on 7/7/2016.
  */
 
-// v 1.1.8
+// v 1.1.9
 // 2019-05-16
 //
 // phyloxml.js is a JavaScript program for reading (SAX style parser)
@@ -238,6 +238,13 @@
     var SEQUENCE_ID_SOURCE_ATTR = 'id_source';
     var SEQUENCE_ID_REF_ATTR = 'id_ref';
     var SEQUENCE_TYPE_ATTR = 'type';
+    // The children of a <sequence>, in the order phyloXML's schema states
+    // for them. A file that has them in another order is not phyloXML, and
+    // is refused (since 1.1.9), as a validating reader refuses it. Only the
+    // ORDER is judged: an element the schema allows once and the file has
+    // twice is still read (the later one is kept), as before.
+    var SEQUENCE_CHILD_ORDER = ['symbol', 'accession', 'name', 'gene_name', 'location', 'mol_seq', 'uri',
+        'annotation', 'cross_references', 'domain_architecture'];
     var SEQUENCE_SYMBOL = 'symbol';
     var SEQUENCE_NAME = 'name';
     var SEQUENCE_GENE_NAME = 'gene_name';
@@ -313,6 +320,11 @@
     var _phylogeny = null;
     var _cladeStack = null;
     var _tagStack = null;
+    // for each <sequence> that is open: the place, in SEQUENCE_CHILD_ORDER,
+    // of the last of its children seen
+    var _sequenceChildPlaces = [];
+    // lines of the source before what the sax parser is given
+    var _linesBefore = 0;
     var _objectStack = null;
 
     // --------------------------------------------------------------
@@ -787,7 +799,28 @@
     // --------------------------------------------------------------
     // Functions for SAX parser
     // --------------------------------------------------------------
+    // A child of a <sequence> that comes after one the schema puts behind it.
+    // Children the schema does not name are none of this check's business.
+    function checkSequenceChildOrder(name, saxParser) {
+        var place = SEQUENCE_CHILD_ORDER.indexOf(name);
+        var last = _sequenceChildPlaces[_sequenceChildPlaces.length - 1];
+        if (place < 0 || last === undefined) {
+            return;
+        }
+        if (place < last) {
+            // sax counts lines from 0; a stream hands its parser on as _parser
+            var p = saxParser && (saxParser._parser || saxParser);
+            var where = (p && typeof p.line === 'number') ? ' (line ' + (p.line + 1 + _linesBefore) + ')' : '';
+            throw new PhyloXmlError('phyloXML: <' + name + '> must come before <' + SEQUENCE_CHILD_ORDER[last]
+                + '> in <' + SEQUENCE + '>' + where + '; the order is ' + SEQUENCE_CHILD_ORDER.join(', '));
+        }
+        _sequenceChildPlaces[_sequenceChildPlaces.length - 1] = place;
+    }
+
     function phyloxmlOnopentag(tag) {
+        if (_tagStack.peek() === SEQUENCE) {
+            checkSequenceChildOrder(tag.name, this);
+        }
         _tagStack.push(tag.name);
         switch (tag.name) {
             case CLADE:
@@ -849,6 +882,7 @@
                 newReference(tag);
                 break;
             case SEQUENCE:
+                _sequenceChildPlaces.push(-1);
                 newSequence(tag);
                 break;
             case SEQUENCE_RELATION:
@@ -871,6 +905,9 @@
     }
 
     function phyloxmlOnclosetag(tag) {
+        if (tag === SEQUENCE) {
+            _sequenceChildPlaces.pop();
+        }
         if (tag === CLADE) {
             _tagStack.pop();
             _objectStack.pop();
@@ -1096,6 +1133,7 @@
         _cladeStack = new Stack();
         _tagStack = new Stack();
         _objectStack = new Stack();
+        _sequenceChildPlaces = [];
     }
 
     function phyloxmlOnClosetagSanityCheck() {
@@ -1771,6 +1809,7 @@
     phyloXml.parseAsync = function (stream, parseOptions) {
         _phylogenies = [];
         startNewPhylogeny();
+        _linesBefore = 0;
         var sax_parser = sax.createStream(true, parseOptions);
         addPhyloxmlParserEvents(sax_parser);
         stream.pipe(sax_parser);
@@ -1799,6 +1838,9 @@
      * @returns {*} - Array of phylogentic tree objects.
      */
     phyloXml.parse = function (source, parseOptions) {
+        // the lines cut off before the first character still count: an error
+        // names the line of the FILE
+        var head = source ? source.toString().match(/^\s*/)[0] : '';
         source && ( source = source.toString().trim());
 
         if (!source) {
@@ -1807,6 +1849,7 @@
 
         _phylogenies = [];
         startNewPhylogeny();
+        _linesBefore = head.split('\n').length - 1;
         var sax_parser = sax.parser(true, parseOptions);
         addPhyloxmlParserEvents(sax_parser);
 

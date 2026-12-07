@@ -158,8 +158,8 @@ function sequenceXml(strain, nn, g, k, depth) {
     out.push(p + '<sequence type="protein">');
     // in the order phyloXML's schema states for a <sequence>: symbol,
     // accession, name, location, annotation. The file had the accession
-    // first until 2026-12-04; this viewer reads either, the desktop's
-    // validating reader refused it.
+    // first until 2026-12-04; the desktop's validating reader refused
+    // it, and since phyloxml 1.1.9 this viewer's does.
     if (g.symbol) {
         out.push(p + '  <symbol>' + esc(g.symbol) + '</symbol>');
     }

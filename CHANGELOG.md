@@ -126,6 +126,17 @@ users see a change only when a version is cut.
   (⌘I), and About Archaeopteryx.js".
 
 ### Changed
+- **A phyloXML file whose `<sequence>` elements are out of the schema's order
+  is refused** (phyloxml 1.1.9; his decision 2026-12-04). The order is
+  `symbol`, `accession`, `name`, `gene_name`, `location`, `mol_seq`, `uri`,
+  `annotation`, `cross_references`, `domain_architecture`. Through 3.28.0 any
+  order was read, so the same file was a tree here and an error in the desktop
+  Archaeopteryx, whose reader validates. The error names the two elements and
+  the line: `phyloXML: <symbol> must come before <accession> in <sequence>
+  (line 22); the order is …`. Only the order is judged (an element repeated
+  where the schema allows one is still read), and nothing outside a
+  `<sequence>`. The
+  diagnostics name a phyloxml older than 1.1.9 that still reads such a file.
 - **A tree with a sequence alignment opens without it.** A phyloXML or Nexus
   tree whose tips carry aligned sequences used to open with the alignment
   track shown beside it; it now opens with the tree alone, the Alignment
@@ -219,8 +230,7 @@ users see a change only when a version is cut.
   had its `<accession>` before its `<symbol>`; the schema's order is the other
   way, and a validating reader (the desktop Archaeopteryx's) refused the file.
   The demo and its test fixture are written in the schema's order now, and
-  the README's example with them. Nothing changes in what the viewer reads
-  (either order) or draws.
+  the README's example with them. Nothing changes in what the viewer draws.
 - **A launch that is refused leaves the viewer on the page as it was.** A
   page can call `launch()` again while a viewer is showing; a call refused
   for its config or its container threw, but only after it had changed

@@ -149,8 +149,9 @@ function testFixtureCopies() {
 // A gene's <sequence> states its children in the order phyloXML's schema
 // gives them: symbol BEFORE accession. The fixture had them the other way
 // until 2026-12-04, and the desktop's validating reader refused the file
-// (and the demo) at its first gene. This viewer's reader takes either: the
-// old order, put back in the text, gives the very same regions.
+// (and the demo) at its first gene. Since phyloxml 1.1.9 this viewer's
+// reader refuses the old order too (his decision 2026-12-04): put back in
+// the text, the file is an error naming the two elements and the line.
 function testSchemaOrder() {
     var text = fixtureText();
     var symbols = (text.match(/<symbol>/g) || []).length;
@@ -162,12 +163,14 @@ function testSchemaOrder() {
     if (old === text || (old.match(wrong) === null)) {
         return fail('the old order was not made', null);
     }
-    var shape = function (x) {
-        var t = px.parse(x, {trim: true, normalize: true})[0];
-        return JSON.stringify([regionsOf(t), forester.geneRegionStats(t)]);
-    };
-    if (shape(old) !== shape(text)) {
-        return fail('the two orders read differently', null);
+    var said = null;
+    try {
+        px.parse(old, {trim: true, normalize: true});
+    } catch (e) {
+        said = String(e.message);
+    }
+    if (said === null || said.indexOf('phyloXML: <symbol> must come before <accession> in <sequence> (line 22); the order is symbol, accession, name,') !== 0) {
+        return fail('the old order is not refused as it should be', said);
     }
     // and what the writer writes is in the schema's order too
     var written = px.toPhyloXML(px.parse(text, {trim: true, normalize: true})[0], 9);

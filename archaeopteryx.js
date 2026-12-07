@@ -19951,18 +19951,21 @@ function (root, d3, forester, phyloXml) {
 
     // phyloxml states no version, so a small tree goes through it and what
     // comes back is read for what an OLDER release is known to do. Each of
-    // these is a named fault, and each published release before 1.1.8 shows
-    // at least one (measured on 1.0.2, 1.1.3, 1.1.4, 1.1.5, 1.1.6 and 1.1.7):
+    // these is a named fault, and each published release before 1.1.9 shows
+    // at least one (measured on 1.0.2, 1.1.3, 1.1.4, 1.1.5, 1.1.6 and 1.1.7;
+    // 1.1.8 shows the last):
     //   * it drops the domain architecture, or a <phylogeny>'s own property
     //     (before 1.1.5 / 1.1.3): a saved tree LOSES data;
     //   * it writes a style colour as it came, or the style property before
     //     the node's other properties (before 1.1.7), or a domain without
     //     an E-value as one of 0, the best possible (1.1.5 to 1.1.7, where
     //     the desktop writes -1.0 and 1.1.8 -1): the saved file differs
-    //     from the desktop program's.
-    // Whether the output is byte for byte what 1.1.8 writes is looked at too,
-    // but a difference there alone is only a NOTE. package.json admits any
-    // 1.1.x from 1.1.8 up, a release of this viewer cannot be corrected
+    //     from the desktop program's;
+    //   * it READS a <sequence> whose children are out of the schema's order
+    //     (before 1.1.9): a tree here, an error in the desktop program.
+    // Whether the output is byte for byte what 1.1.8 and 1.1.9 write is looked
+    // at too, but a difference there alone is only a NOTE. package.json admits
+    // any 1.1.x from 1.1.9 up, a release of this viewer cannot be corrected
     // after it is published, and a newer phyloxml that lays a file out
     // differently must not light a dot on every page that has it. (A first
     // version demanded the bytes and called every difference "an older
@@ -19999,7 +20002,12 @@ function (root, d3, forester, phyloXml) {
         '  <property ref="p:q" datatype="xsd:string" applies_to="phylogeny">w</property>',
         '</phylogeny>',
         '</phyloxml>'].join('\n');
-    const PHYLOXML_EXPECTED = '1.1.8';
+    // A <sequence> with its children out of the schema's order (the
+    // accession before the symbol): phyloxml 1.1.9 refuses the file, as the
+    // desktop's validating reader does; a release before it reads it.
+    const PHYLOXML_PROBE_ORDER = '<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade><name>a</name>'
+        + '<sequence><accession source="x">A1</accession><symbol>s</symbol></sequence></clade></phylogeny></phyloxml>';
+    const PHYLOXML_EXPECTED = '1.1.9';
     const D3_TESTED_MINOR = 9;       // package.json: d3 ^7.9.0
     const JSPDF_TESTED_MAJOR = 4;    // package.json: jspdf ^4.2.1
 
@@ -20008,13 +20016,14 @@ function (root, d3, forester, phyloXml) {
     //   threw / stage   reading ('read') or writing ('write') failed, with the message
     //   lost            what a saved tree no longer has
     //   old             what is written as releases before 1.1.8 wrote it
-    //   same            the output is byte for byte 1.1.8's
+    //   lax             true when a <sequence> out of the schema's order is read (before 1.1.9)
+    //   same            the output is byte for byte 1.1.8's (1.1.9 writes the same)
     let _phyloXmlProbe = null;
     function probePhyloXml(px) {
         if (_phyloXmlProbe && _phyloXmlProbe.lib === px) {
             return _phyloXmlProbe.result;
         }
-        let result = {threw: null, stage: null, lost: [], old: [], same: false};
+        let result = {threw: null, stage: null, lost: [], old: [], lax: false, same: false};
         let message = function (e) {
             return String(e && e.message ? e.message : e);
         };
@@ -20058,6 +20067,19 @@ function (root, d3, forester, phyloXml) {
                 }
                 if (written.indexOf('ref="x:y"') > style) {
                     result.old.push('a node\'s style before its other properties');
+                }
+            }
+        }
+        if (!result.threw) {
+            try {
+                px.parse(PHYLOXML_PROBE_ORDER, {trim: true, normalize: true});
+                result.lax = true;
+            } catch (e) {
+                // refused, as it should be -- for THAT reason: a copy that
+                // cannot read the little file at all has proven nothing
+                if (!/must come before/.test(message(e))) {
+                    result.threw = message(e);
+                    result.stage = 'read';
                 }
             }
         }
@@ -20167,11 +20189,16 @@ function (root, d3, forester, phyloXml) {
                     + ', so a saved tree differs from the desktop program\'s file (phyloxml ' + PHYLOXML_EXPECTED
                     + ' does not)'};
             }
+            if (probe.lax) {
+                return {loaded: true, status: 'problem', detail: 'an older copy: it reads a file whose <sequence> elements are'
+                    + ' out of phyloXML\'s order, which the desktop program refuses (phyloxml ' + PHYLOXML_EXPECTED
+                    + ' refuses it too)'};
+            }
             if (!probe.same) {
                 return {loaded: true, status: 'note', detail: 'writes a small tree differently from phyloxml '
                     + PHYLOXML_EXPECTED + ', losing nothing: a newer release, or an altered copy'};
             }
-            return {loaded: true, status: 'ok', detail: 'writes phyloXML as ' + PHYLOXML_EXPECTED + ' does'};
+            return {loaded: true, status: 'ok', detail: 'reads and writes phyloXML as ' + PHYLOXML_EXPECTED + ' does'};
         }));
         libs.push(doctorLibrary('sax', 'required', function () {
             // A page hands sax over as a global. Anywhere else (Node, a

@@ -233,14 +233,14 @@ test('the vendored phyloxml passes the round-trip probe', function (said) {
     let v = fresh();
     let row = lib(v.report(), 'phyloxml');
     v.done();
-    if (row.status !== 'ok' || row.detail !== 'writes phyloXML as 1.1.8 does') {
+    if (row.status !== 'ok' || row.detail !== 'reads and writes phyloXML as 1.1.9 does') {
         said.push(JSON.stringify(row));
         return false;
     }
     // the probe names the release package.json asks for: when phyloxml moves,
     // the probe's expected output and this number move with it
     let range = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).dependencies.phyloxml;
-    if (range.replace(/^[^0-9]*/, '') !== '1.1.8') {
+    if (range.replace(/^[^0-9]*/, '') !== '1.1.9') {
         said.push('package.json asks for phyloxml ' + range + ': update PHYLOXML_EXPECTED and the probe in archaeopteryx.js');
         return false;
     }
@@ -268,9 +268,9 @@ test('the vendored phyloxml passes the round-trip probe', function (said) {
         let b = '      <property ref="style:font_color" datatype="xsd:token" applies_to="node">#ce1616</property>\n';
         return x.replace(a + b, b.replace('#ce1616', '#CE1616') + a);
     }],
-['the domain architecture dropped (1.1.4)', 'problem', /^an older copy: saving a tree as phyloXML drops protein domains \(phyloxml 1\.1\.8 keeps them\)$/,
+['the domain architecture dropped (1.1.4)', 'problem', /^an older copy: saving a tree as phyloXML drops protein domains \(phyloxml 1\.1\.9 keeps them\)$/,
     function (x) { return x.replace(/ {6}<sequence>[\s\S]*<\/sequence>\n/, ''); }],
-['a domain without an E-value saved as 0 (1.1.7)', 'problem', /^an older copy: it writes a domain without an E-value as E-value 0, so a saved tree differs from the desktop program's file \(phyloxml 1\.1\.8 does not\)$/,
+['a domain without an E-value saved as 0 (1.1.7)', 'problem', /^an older copy: it writes a domain without an E-value as E-value 0, so a saved tree differs from the desktop program's file \(phyloxml 1\.1\.9 does not\)$/,
     function (x) { return x.replace('<domain from="6" to="9" confidence="-1">N</domain>', '<domain from="6" to="9" confidence="0">N</domain>'); }],
 ['the phylogeny\'s property dropped (1.1.2)', 'problem', /drops a tree's own properties/,
     function (x) { return x.replace(/ {2}<property ref="p:q"[^\n]*\n/, ''); }],
@@ -278,7 +278,7 @@ test('the vendored phyloxml passes the round-trip probe', function (said) {
     function (x) { return x.replace(/ {6}<property ref="x:y"[^\n]*\n/, ''); }],
 ['the style dropped', 'problem', /drops node styles/,
     function (x) { return x.replace(/ {6}<property ref="style:font_color"[^\n]*\n/, ''); }],
-['another indentation: only a note', 'note', /^writes a small tree differently from phyloxml 1\.1\.8, losing nothing: a newer release, or an altered copy$/,
+['another indentation: only a note', 'note', /^writes a small tree differently from phyloxml 1\.1\.9, losing nothing: a newer release, or an altered copy$/,
     function (x) { return x.replace(/\n {2}<clade>/, '\n    <clade>'); }],
 ['a newline after </phyloxml>: only a note', 'note', /^writes a small tree differently/,
     function (x) { return x + '\n'; }],
@@ -322,6 +322,68 @@ test('the vendored phyloxml passes the round-trip probe', function (said) {
         }
         return true;
     });
+});
+
+// phyloxml before 1.1.9 read a <sequence> whose children are out of the
+// schema's order (an accession before its symbol); the desktop's validating
+// reader refuses such a file, and 1.1.9 does. A copy that still reads it is a
+// problem, said as what it does; it still reads and saves.
+test('probe: a <sequence> out of order is read (before 1.1.9)', function (said) {
+    let px = realPhyloXml();
+    let parse = px.parse;
+    let asked = 0;
+    px.parse = function (text, opts) {
+        try {
+            return parse.apply(this, arguments);
+        } catch (e) {
+            if (/must come before/.test(String(e.message))) {
+                ++asked;
+                // as 1.1.8 did: any order is read
+                return parse.call(this, '<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade><name>a</name></clade></phylogeny></phyloxml>', opts);
+            }
+            throw e;
+        }
+    };
+    let v = fresh({phyloXml: px});
+    let rep = v.report();
+    v.done();
+    let row = lib(rep, 'phyloxml');
+    if (asked < 1) {
+        said.push('the probe never asked for a <sequence> out of order');
+        return false;
+    }
+    if (row.status !== 'problem' || row.detail !== 'an older copy: it reads a file whose <sequence> elements are out of phyloXML\'s order,'
+        + ' which the desktop program refuses (phyloxml 1.1.9 refuses it too)') {
+        said.push(JSON.stringify(row));
+        return false;
+    }
+    if (rep.ok !== false || rep.functions[0].available !== true || rep.functions[0].detail !== row.detail) {
+        said.push('ok ' + rep.ok + ', function row: ' + JSON.stringify(rep.functions[0]));
+        return false;
+    }
+    return true;
+});
+
+// ... and a copy that throws on that little file for ANOTHER reason has not
+// shown that it refuses the order: it cannot read, and is said so (review).
+test('probe: the out-of-order file failing for another reason is not a refusal', function (said) {
+    let px = realPhyloXml();
+    let parse = px.parse;
+    px.parse = function (text) {
+        if (String(text).indexOf('<symbol>s</symbol>') >= 0) {
+            throw new Error('boom');
+        }
+        return parse.apply(this, arguments);
+    };
+    let v = fresh({phyloXml: px});
+    let rep = v.report();
+    v.done();
+    let row = lib(rep, 'phyloxml');
+    if (row.status !== 'problem' || row.detail !== 'reading a small tree failed: boom') {
+        said.push(JSON.stringify(row));
+        return false;
+    }
+    return true;
 });
 
 // Review: outside a page, ANY failure of the probe read "sax.js is not loaded"
