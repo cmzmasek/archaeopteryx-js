@@ -22,6 +22,7 @@
 //   ?radial=1     circular and unrooted: the arrows ride the spokes, upright labels hide them
 //   ?domains=1    a tree with domain architectures AND genes: two columns, genes past domains
 //   ?figure=1     a file's figure names the track's settings: read, under the config, a miss noted
+//   ?desktop=1    two files the desktop saved with the track's settings in its figure
 //   ?crowded=1    names thinned out by the crowding rule: the scale and the anchor's place hold
 (async function () {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -63,7 +64,7 @@
     const S = (nn) => 'Synthobacter sp. S' + nn;
     try {
         const xml = await (await fetch('../data/genome_regions.xml')).text();
-        const mode = params.get('figure') ? 'figure' : params.get('crowded') ? 'crowded' : params.get('config') ? 'config' : params.get('radial') ? 'radial' : params.get('domains') ? 'domains' : '';
+        const mode = params.get('desktop') ? 'desktop' : params.get('figure') ? 'figure' : params.get('crowded') ? 'crowded' : params.get('config') ? 'config' : params.get('radial') ? 'radial' : params.get('domains') ? 'domains' : '';
 
         if (mode === 'config') {
             const bad = [[{geneLabels: 'boxes'}, /geneLabels/], [{geneAnchor: 3}, /geneAnchor/], [{geneFamily: ''}, /geneFamily/]];
@@ -156,6 +157,38 @@
                 && r.notes.length === 0, JSON.stringify(r));
             r = await open('v1;genefamily=plf', {geneAnchor: 'plf:P002'});
             check('... and one of the figure\'s namespace takes it', r.vs.geneAnchor === 'plf:P002' && r.vs.geneFamily === 'plf', JSON.stringify(r.vs));
+            finish();
+            return;
+        }
+
+        if (mode === 'desktop') {
+            // Two files the desktop Archaeopteryx 0.11.210 saved from this
+            // fixture (2026-12-07; test/data, byte for byte, pinned by
+            // gene_test.js): its own figure, not one written here in its
+            // grammar. Namespace plf, the legend, an anchor each.
+            let n = 1;
+            for (const [file, anchor] of [['desktop-gene-figure.xml', 'plf:P001'], ['desktop-gene-figure-anchor-P002.xml', 'plf:P002']]) {
+                const id = 'd' + (n++);
+                document.body.insertAdjacentHTML('beforeend', '<div id="' + id + '" style="position:absolute;inset:0;background:#fff"></div>');
+                warnings.length = 0;
+                const text = await (await fetch('../data/' + file)).text();
+                const v = archaeopteryx.launch('#' + id, archaeopteryx.parseTrees(file, text), {});
+                await v.ready; await settle();
+                const vs = v.getViewState();
+                const tr = document.querySelector('#' + id + ' g.aptx-genes');
+                const lg = document.querySelector('#' + id + ' g.legendGenes');
+                check(file + ': the track is on, with all 116 arrows', !!tr && tr.children[1].children.length === 116,
+                    tr ? tr.children[1].children.length : 'no track');
+                check(file + ': the view is the figure\'s', vs.genes === true && vs.geneAnchor === anchor && vs.geneFamily === 'plf'
+                    && vs.geneLabels === 'legend', JSON.stringify(vs));
+                check(file + ': the controls say so', byId('genes_cb').checked && byId('gene_anchor').value === anchor
+                    && byId('gene_family').value === 'plf' && byId('gene_labels').value === 'legend',
+                    [byId('gene_anchor').value, byId('gene_family').value, byId('gene_labels').value].join(' '));
+                check(file + ': the legend card is up, titled by the namespace',
+                    !!lg && lg.querySelector('text').textContent === 'Gene families (plf)', lg ? lg.querySelector('text').textContent : 'none');
+                // the fixture's own two notes (a location, the other contigs) stand
+                check(file + ': nothing is noted of the figure', warnings.length === 2 && !warnings.some((w) => /figure/.test(w)), warnings.join(' | '));
+            }
             finish();
             return;
         }

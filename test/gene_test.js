@@ -369,6 +369,61 @@ function testFamilyOfSeveral() {
 // The gene track's settings in a file's figure (the desktop writes them, in
 // this viewer's config words): read as written, an empty value and an
 // unknown label word as not said.
+// Two files the desktop Archaeopteryx 0.11.210 SAVED from our own
+// genome_regions.xml (2026-12-07, its SaveGeneFigure driver: namespace plf,
+// an anchor, the legend), byte for byte as it wrote them:
+//   desktop-gene-figure.xml              sha256 fa0a9bf9360d26c2...  anchor plf:P001
+//   desktop-gene-figure-anchor-P002.xml  sha256 d48bd9a0adc97ad6...  anchor plf:P002
+// What its figure says of the track is read here, and its file carries the
+// genes our own file does. Regenerate deliberately, never to pass a test.
+function testDesktopSavedFigures() {
+    var crypto = require('crypto');
+    var ours = readFixture();
+    var files = [['desktop-gene-figure.xml', 'plf:P001', 'fa0a9bf9360d26c2a49d09465d58c7af041d994138041198712a31c61197d8d9'],
+        ['desktop-gene-figure-anchor-P002.xml', 'plf:P002', 'd48bd9a0adc97ad6a75b09c46de4025b065fa8664d901e3b335edd35cc49711c']];
+    for (var i = 0; i < files.length; ++i) {
+        var bytes = fs.readFileSync(pth.join(__dirname, 'data', files[i][0]));
+        if (crypto.createHash('sha256').update(bytes).digest('hex') !== files[i][2]) {
+            return fail(files[i][0] + ' is not the file the desktop wrote', null);
+        }
+        var t = px.parse(bytes.toString('utf8'), {trim: true, normalize: true})[0];
+        var f = forester.readFigure(t);
+        if (!f || f.show.SHOW_GENES !== true || f.geneAnchor !== files[i][1] || f.geneFamily !== 'plf' || f.geneLabels !== 'legend') {
+            return fail(files[i][0] + ': the figure', f);
+        }
+        var tips = 0;
+        var same = true;
+        forester.preOrderTraversalAll(ours, function (n) {
+            if (!n.children) {
+                ++tips;
+                var theirs = tipByName(t, n.name);
+                if (!theirs || JSON.stringify(forester.geneRegionOf(theirs)) !== JSON.stringify(forester.geneRegionOf(n))) {
+                    same = false;
+                }
+            }
+        });
+        if (!same || tips !== 12) {
+            return fail(files[i][0] + ': the genes of our own file, tip by tip', tips);
+        }
+        var all = [];
+        forester.preOrderTraversalAll(t, function (n) {
+            var r = !n.children && forester.geneRegionOf(n);
+            if (r) {
+                all.push(r);
+            }
+        });
+        if (all.length !== 11 || forester.geneFamilyNamespaces(all).map(function (x) {
+            return x.ns;
+        }).indexOf('plf') < 0
+            || forester.geneAnchorCandidates(all, 'plf').map(function (c) {
+                return c.family;
+            }).indexOf(files[i][1]) < 0) {
+            return fail(files[i][0] + ': the figure\'s namespace and anchor are of these genes', null);
+        }
+    }
+    return true;
+}
+
 function testFigureKeys() {
     var fig = function (value) {
         return forester.readFigure({properties: [{ref: forester.FIGURE_REF, value: value}]});
@@ -765,6 +820,7 @@ runTest('order, contigs, ignored     : ', testRegionRules);
 runTest('namespaces and the anchor   : ', testNamespacesAndAnchor);
 runTest('several refs, one namespace : ', testFamilyOfSeveral);
 runTest('the figure\'s gene keys      : ', testFigureKeys);
+runTest('the desktop\'s saved figures  : ', testDesktopSavedFigures);
 runTest('rows anchored on F          : ', testRowsAnchored);
 runTest('rows unanchored and on A    : ', testRowsUnanchored);
 runTest('pixels, arrows, the kb bar  : ', testGeometryAndArrows);
