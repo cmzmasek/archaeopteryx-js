@@ -26,7 +26,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
+          # no registry-url: it writes a placeholder token into .npmrc, and
+          # npm then sends that instead of asking for its trusted-publisher one
 
       # Sanity check: fail early if the release tag does not match package.json.
       # Tag format expected: v2.3.2
