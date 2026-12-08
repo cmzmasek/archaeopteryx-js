@@ -17,7 +17,9 @@ users see a change only when a version is cut.
   fitted to the room it now has. Nothing
   is asked of the host page, and everything the viewer changes on it (its
   container's style, the stacking of the panes around it) is put back
-  exactly. On a page the viewer already fills, the button is not there. Where
+  exactly. On a page the viewer already fills, the button is not there, and
+  a host that does not want it leaves it out with the new config key
+  `enableFillWindow: false` (default `true`). Where
   an element around the viewer makes it impossible (a `transform`), the
   viewer stays put and the diagnostics say why.
   A demo page shows it: `docs/embedded.html`, the viewer in one pane of a host's

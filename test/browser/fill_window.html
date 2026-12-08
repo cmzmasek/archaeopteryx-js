@@ -50,6 +50,7 @@ body.bubble #bubble { display:block; }
 //   ?bubble=1      a chat button in the corner with the highest z-index there is: no reason to refuse
 //   ?hidden=1      over the window, the host hides the pane without a word (an SPA's Back): the page is put
 //                  back by itself, panes and root class
+//   ?off=1         enableFillWindow: false: no button, the header otherwise as ever
 //   ?switch=1      over the window, the next tree of the file: still over it; destroy(): the page as before
 (async function () {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -58,7 +59,7 @@ body.bubble #bubble { display:block; }
         out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
     const finish = () => { window.__benchResult = {report: out, failures: failures}; window.__benchDone = true; };
     const q = new URLSearchParams(location.search);
-    const mode = ['transform', 'full', 'fixed', 'switch', 'sticky', 'bubble', 'hidden'].find((m) => q.get(m) === '1') || 'there';
+    const mode = ['transform', 'full', 'fixed', 'switch', 'sticky', 'bubble', 'hidden', 'off'].find((m) => q.get(m) === '1') || 'there';
     out.push('case ' + mode);
     if (mode === 'transform') { document.body.classList.add('transformed'); }
     if (mode === 'full') { document.body.classList.add('full'); }
@@ -79,12 +80,24 @@ body.bubble #bubble { display:block; }
         zPane: getComputedStyle(document.getElementById('pane')).zIndex, zOuter: getComputedStyle(document.getElementById('outer')).zIndex});
     const tree = (n) => archaeopteryx.parseNewHampshire('(((' + n + '1:1,' + n + '2:1):1,(' + n + '3:1,' + n + '4:2):1):1,' + n + '5:3);');
     try {
-        const config = mode === 'fixed' ? {enableDynamicSizing: false, displayWidth: 500, displayHeight: 300} : {};
+        const config = mode === 'fixed' ? {enableDynamicSizing: false, displayWidth: 500, displayHeight: 300}
+            : mode === 'off' ? {enableFillWindow: false} : {};
         const viewer = archaeopteryx.launch('#p', mode === 'switch' ? [tree('a'), tree('b')] : tree('a'), config);
         await viewer.ready; await settle();
         const before = {page: pageState(), rect: rectOf(p), svg: svgSize(), view: JSON.stringify(viewer.getViewState())};
         out.push('window ' + W() + 'x' + H() + '; the div ' + before.rect + '; the tree svg ' + before.svg);
 
+        if (mode === 'off') {
+            check('the div is a part of the window', before.rect !== '0,0,' + W() + ',' + H(), before.rect);
+            check('enableFillWindow: false: no button in the panel\'s header', !btn() && !document.querySelector('.aptx-window-btn'));
+            check('... the header\'s other buttons are there', document.querySelectorAll('#p > .aptx-panel .aptx-info-btn').length >= 2,
+                document.querySelectorAll('#p > .aptx-panel .aptx-info-btn').length);
+            window.dispatchEvent(new Event('resize')); await settle();
+            document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', keyCode: 27, bubbles: true})); await settle();
+            check('... a resize and an Esc bring none, and the page is as it was', !document.querySelector('.aptx-window-btn')
+                && pageState() === before.page && rectOf(p) === before.rect, rectOf(p));
+            finish(); return;
+        }
         if (mode === 'full') {
             check('the viewer fills the window already', before.rect === '0,0,' + W() + ',' + H(), before.rect);
             check('... so there is no button to fill it (in the panel, not shown)', !!btn() && !shown(btn()), String(!!btn()));

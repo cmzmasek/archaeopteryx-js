@@ -5984,6 +5984,7 @@ function (root, d3, forester, phyloXml) {
         'enableAccessToDatabases',
         'enableDownloads',
         'enableDynamicSizing',
+        'enableFillWindow',
         'enableManualNodeSelection',
         'enableSubtreeDeletion',
         'enableVisualizations',
@@ -6767,6 +6768,9 @@ function (root, d3, forester, phyloXml) {
         }
         if (_settings.supportDotMinimum === undefined) {
             _settings.supportDotMinimum = 95;
+        }
+        if (_settings.enableFillWindow === undefined) {
+            _settings.enableFillWindow = true;
         }
         if (_settings.enableSubtreeDeletion === undefined) {
             _settings.enableSubtreeDeletion = true;
@@ -19046,8 +19050,9 @@ function (root, d3, forester, phyloXml) {
 
             // The viewer over the whole browser window, and back (main
             // panel only; see setFillWindow). Its glyph, words and whether
-            // it shows at all are syncFillWindowButton's.
-            if (header.querySelector('.' + PROGNAMELINK)) {
+            // it shows at all are syncFillWindowButton's. A host that has
+            // no use for it leaves it out (enableFillWindow: false).
+            if (_settings.enableFillWindow !== false && header.querySelector('.' + PROGNAMELINK)) {
                 let windowBtn = document.createElement('button');
                 windowBtn.type = 'button';
                 windowBtn.className = 'aptx-info-btn aptx-window-btn';

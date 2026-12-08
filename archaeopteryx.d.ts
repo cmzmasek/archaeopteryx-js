@@ -43,6 +43,7 @@ export interface ArchaeopteryxConfig {
     enableAccessToDatabases?: boolean;
     enableDownloads?: boolean;
     enableDynamicSizing?: boolean;
+    enableFillWindow?: boolean;
     enableManualNodeSelection?: boolean;
     enableSubtreeDeletion?: boolean;
     enableVisualizations?: boolean;

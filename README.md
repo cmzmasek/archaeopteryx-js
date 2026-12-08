@@ -436,7 +436,8 @@ the page**), puts it back, and so does Esc, which then resets nothing. It is the
 tree, the selection and every setting stay as they are, and the tree is
 fitted to the room it now has (a zoom made for the one room says nothing
 about the other). On a page the viewer already fills
-there is no such button. To try it, there is a demo page with the viewer in one
+there is no such button, and a host that does not want it leaves it out with
+`enableFillWindow: false`. To try it, there is a demo page with the viewer in one
 pane of a host's layout:
 [cmzmasek.github.io/archaeopteryx-js/embedded.html](https://cmzmasek.github.io/archaeopteryx-js/embedded.html).
 
@@ -1869,6 +1870,7 @@ copy-pastable JSON.
 | `internalNumericLabels` | `'auto'` | Newick / Nexus parsing: how a bare numeric internal label (`)100:0.05`) is read. `'auto'` reads them as confidence values only when *every* internal label looks like support; `'confidence'` reads every numeric label as one, whatever its value; `'label'` keeps them as names. Replaces `nhConfidenceValuesAsInternalNames` (still accepted, with a warning; its `true` maps to `'confidence'`). |
 | `enableSubtreeDeletion` | `true` | Offer node / subtree deletion in the node menu. |
 | `enableAccessToDatabases` | `true` | Offer the “Open Sequence DB” and “Open PDB” links in the node menu. |
+| `enableFillWindow` | `true` | Offer the [Fill the browser window](#filling-the-browser-window) button in the panel header, where the viewer has only a part of the window. |
 | `enableManualNodeSelection` | `false` | Add the Select/Deselect entries to the node menu. |
 
 ### Anything else throws
