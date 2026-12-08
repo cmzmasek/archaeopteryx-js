@@ -783,8 +783,8 @@ the **Genome regions** section holds the controls:
 
 **Hovering an arrow** reads the gene out: symbol, product, family, location,
 length, the genome it belongs to and its accession; **clicking** opens its
-BV-BRC feature page for a BV-BRC accession (`fig|…`) or NCBI's protein page
-for a GenBank / RefSeq one. In the circular and unrooted layouts the arrows
+BV-BRC feature page for a BV-BRC accession (`fig|…`), NCBI's protein page
+for a GenBank / RefSeq one, or the UniProt entry for a UniProt one. In the circular and unrooted layouts the arrows
 ride each named tip's spoke, as the domain tracks do, and both tracks can
 show at once, the genes past the domains. Whole genomes are for viruses; a
 bacterial genome is shown as a window of a few dozen genes around a gene of
@@ -2640,7 +2640,7 @@ so a family shown once in a subtree keeps its colour), then `unique to one
 genome (n)` and `no family (n)`; home bottom-right, drag keeps its place as
 a fraction of the view, double-click sends it home. Links: `geneReference`
 — BV-BRC's feature page for `fig|…` or a BV-BRC / PATRIC source, NCBI's
-protein page for GenBank / RefSeq / UniProt. State: `showGenes` (auto-on
+protein page for GenBank / RefSeq, the UniProt entry for UniProt. State: `showGenes` (auto-on
 with `geneRegions`), `geneAnchor` (`'auto'` | `'none'` | a ref),
 `geneFamily` (`'auto'` | a namespace), `geneLabels`; the view carries
 `genes`, `geneLabels`, and `geneAnchor` / `geneFamily` as the EFFECTIVE

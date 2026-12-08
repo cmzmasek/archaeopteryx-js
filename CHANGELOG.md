@@ -126,6 +126,11 @@ users see a change only when a version is cut.
   (⌘I), and About Archaeopteryx.js".
 
 ### Changed
+- **A gene with a UniProt accession opens UniProt.** A click on a gene arrow
+  whose accession names UniProt as its source (UniProtKB, Swiss-Prot and
+  TrEMBL too) opened NCBI's protein page, which carries the Swiss-Prot entries
+  only; it now opens the UniProt entry, as the desktop Archaeopteryx and this
+  viewer's own "Open Sequence DB" do, and the hover readout says so.
 - **A saved figure's gene-track settings are honoured.** The desktop
   Archaeopteryx saves the gene track's state in a tree's figure, in this
   viewer's config words: `show.SHOW_GENES`, `geneanchor`, `genefamily` and

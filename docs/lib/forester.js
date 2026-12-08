@@ -8942,10 +8942,13 @@
     };
 
     // Where a click on a gene goes: its BV-BRC feature page for a BV-BRC /
-    // PATRIC accession (fig|...), NCBI's protein page for a GenBank / RefSeq
-    // one; nowhere otherwise.
+    // PATRIC accession (fig|...), its UniProt entry for a UniProt one (as
+    // the desktop and this viewer's own "Open Sequence DB" do; through
+    // 3.28.0 NCBI's protein page, which carries Swiss-Prot only), NCBI's
+    // protein page for a GenBank / RefSeq one; nowhere otherwise.
     const BVBRC_FEATURE = 'https://www.bv-brc.org/view/Feature/';
     const NCBI_PROTEIN = 'https://www.ncbi.nlm.nih.gov/protein/';
+    const UNIPROT_ENTRY = 'https://www.uniprot.org/uniprot/';
 
     forester.geneReference = function (gene) {
         if (!gene || !gene.accession) {
@@ -8959,7 +8962,11 @@
         if (/^fig\|/.test(v) || /bv-?brc|patric/.test(src)) {
             return {url: BVBRC_FEATURE + encodeURIComponent(v).replace(/%7C/gi, '|'), site: 'BV-BRC'};
         }
-        if (/ncbi|genbank|refseq|uniprot/.test(src)) {
+        if (/uniprot|swiss-?prot|trembl/.test(src)) {
+            // UniProt addresses an entry without its sequence version: Q5UQR0.1 is Q5UQR0
+            return {url: UNIPROT_ENTRY + encodeURIComponent(v.replace(/\.\d+$/, '')), site: 'UniProt'};
+        }
+        if (/ncbi|genbank|refseq/.test(src)) {
             return {url: NCBI_PROTEIN + encodeURIComponent(v), site: 'NCBI'};
         }
         return null;

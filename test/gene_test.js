@@ -681,6 +681,20 @@ function testSummaryAndLinks() {
         || forester.geneReference({accession: {source: 'PATRIC', value: 'x y'}}).url !== 'https://www.bv-brc.org/view/Feature/x%20y') {
         return fail('other links', null);
     }
+    // a UniProt accession opens UniProt, without its sequence version, whatever
+    // the source's spelling; an NCBI source still opens NCBI
+    var uni = [['UniProt', 'Q5UQR0', 'Q5UQR0'], ['UniProtKB', 'Q5UQR0.1', 'Q5UQR0'], ['swissprot', 'P12345', 'P12345'],
+        ['Swiss-Prot', 'P12345.12', 'P12345'], ['TrEMBL', 'A0A024R161', 'A0A024R161']];
+    for (var i = 0; i < uni.length; ++i) {
+        var u = forester.geneReference({accession: {source: uni[i][0], value: uni[i][1]}});
+        if (!u || u.url !== 'https://www.uniprot.org/uniprot/' + uni[i][2] || u.site !== 'UniProt') {
+            return fail('UniProt link for ' + uni[i].join(' '), u);
+        }
+    }
+    var n = forester.geneReference({accession: {source: 'GenBank', value: 'AAA12345.1'}});
+    if (!n || n.url !== 'https://www.ncbi.nlm.nih.gov/protein/AAA12345.1' || n.site !== 'NCBI') {
+        return fail('GenBank link keeps its version', n);
+    }
     return true;
 }
 
