@@ -1,6 +1,8 @@
 # Publishes the package to npm whenever a GitHub Release is published.
-# Requires an npm automation token stored as the repo secret NPM_TOKEN
-# (Settings -> Secrets and variables -> Actions -> New repository secret).
+# No token: npm trusts this workflow directly (Trusted Publishing, OIDC).
+# The package's settings on npmjs.com name this repository and this file
+# (publish.yml) as its trusted publisher; renaming the file breaks that.
+# Needs npm 11.5.1 or later, hence the update step below.
 #
 # The workflow_dispatch trigger lets you publish from the Actions tab
 # without creating a release.
@@ -17,13 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write   # enables npm provenance
+      id-token: write   # trusted publishing and npm provenance
     steps:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
 
       # Sanity check: fail early if the release tag does not match package.json.
@@ -38,7 +40,8 @@ jobs:
             exit 1
           fi
 
+      - name: Update npm
+        run: npm install -g npm@latest && npm --version
+
       - name: Publish
         run: npm publish --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
