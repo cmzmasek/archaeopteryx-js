@@ -107,6 +107,18 @@ body.bubble #bubble { display:block; }
         check('the button is in the panel\'s header: "Fill the browser window"', shown(btn()) && btn().title === 'Fill the browser window'
             && btn().querySelector('svg').getAttribute('data-glyph') === 'fill_window', btn() ? btn().title : 'no button');
 
+        {
+            // every button of the header lights up under the pointer, by one
+            // rule (2026-12-08: only the theme and the hide button did)
+            const lit = (sel) => { for (const sh of document.styleSheets) { let rules = []; try { rules = [...sh.cssRules]; } catch (e) { /* not ours */ }
+                for (const r of rules) { if (r.selectorText && r.selectorText.split(',').some((x) => x.includes(sel + ':hover'))) {
+                    return r.style.background + '|' + r.style.color + '|' + r.style.borderColor; } } } return null; };
+            const hdr = [...p.querySelectorAll(':scope > .aptx-panel .aptx-actions > button')];
+            const classes = hdr.map((b) => ['aptx-info-btn', 'aptx-theme-btn', 'aptx-hide-btn'].find((c) => b.classList.contains(c)) || 'NONE');
+            check('five header buttons, each of a class with a hover rule', hdr.length === 5 && classes.every((c) => lit('.' + c) !== null), classes.join(' '));
+            check('... and the three rules light alike', lit('.aptx-info-btn') === lit('.aptx-theme-btn') && lit('.aptx-info-btn') === lit('.aptx-hide-btn')
+                && /accent/.test(lit('.aptx-info-btn') || ''), lit('.aptx-info-btn') + ' / ' + lit('.aptx-theme-btn') + ' / ' + lit('.aptx-hide-btn'));
+        }
         if (mode === 'transform') {
             btn().click(); await settle();
             check('a pane with a transform: the viewer stays where it was', rectOf(p) === before.rect && svgSize() === before.svg, rectOf(p));

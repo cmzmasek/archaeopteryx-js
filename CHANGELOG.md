@@ -260,6 +260,10 @@ users see a change only when a version is cut.
   `NodeLabelSpec` type is gone from `archaeopteryx.d.ts` with the key.
 
 ### Fixed
+- **Every button in the panel header lights up under the pointer.** Only the
+  theme and the hide button did; the tree properties, the cheat sheet and
+  the fill-window button now answer the pointer the same way (a greyed
+  fill-window button stays grey).
 - **The genome-regions demo file is valid phyloXML.** Each gene's `<sequence>`
   had its `<accession>` before its `<symbol>`; the schema's order is the other
   way, and a validating reader (the desktop Archaeopteryx's) refused the file.
