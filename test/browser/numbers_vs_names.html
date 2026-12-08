@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8"><title>aptx branch numbers against tip names</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// 2026-12-08. The desktop's demo pair (forester/demo at 517d8db8, byte for
+// byte in test/data): numbers-give-way.xml, sixteen pairs of isolates under
+// a branch far shorter than its numbers, and its twin
+// numbers-keep-their-place.xml with those branches a hundred times longer.
+// The rule is this viewer's since 3.15 (names reserve their room first,
+// hideCrowdedBranchData); this pins it on the desktop's own files. Measured
+// as the desktop does: a number MEETS a name when their boxes share a pixel
+// or more each way.
+//   ''        numbers-give-way.xml
+//   ?twin=1   numbers-keep-their-place.xml
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const finish = () => { window.__benchResult = {report: out, failures: failures}; window.__benchDone = true; };
+    const twin = new URLSearchParams(location.search).get('twin') === '1';
+    try {
+        const file = '../data/' + (twin ? 'numbers-keep-their-place.xml' : 'numbers-give-way.xml');
+        const text = await (await fetch(file)).text();
+        const viewer = archaeopteryx.launch('#p', archaeopteryx.parseTrees(file, text), {});
+        await viewer.ready; await sleep(1200);
+        const set = async (id, want) => { const c = document.getElementById(id); if (c.checked !== want) { c.click(); await sleep(900); } };
+        const boxes = (sel) => [...document.querySelectorAll(sel)].filter((t) => (t.textContent || '').trim() !== '')
+            .map((t) => { const b = t.getBoundingClientRect(); return {x: b.left, y: b.top, w: b.width, h: b.height, s: t.textContent}; })
+            .filter((b) => b.w > 0 && b.h > 0);
+        // at least a pixel each way, the desktop's measure: a graze is no meeting
+        const meets = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) >= 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) >= 1;
+        const through = (numbers, names) => numbers.filter((n) => names.some((t) => meets(n, t)));
+        const read = () => { const names = boxes('#p text.extlabel');
+            const bl = boxes('#p text.bllabel'), conf = boxes('#p text.conflabel');
+            return {names: names.length, bl: bl.length, conf: conf.length, blThrough: through(bl, names), confThrough: through(conf, names)}; };
+        const say = (r) => r.names + ' names, ' + r.bl + ' lengths (' + r.blThrough.length + ' through a name), ' + r.conf + ' supports (' + r.confThrough.length + ' through a name)';
+        await set('bl_cb', true); await set('conf_cb', true);
+        await set('dynahide_cb', false);
+        const off = read(); out.push('auto-hide off: ' + say(off));
+        await set('dynahide_cb', true);
+        const on = read(); out.push('auto-hide on:  ' + say(on));
+        const pairLength = twin ? '0.4' : '0.004';
+        const count = (r, sel) => boxes(sel).filter((x) => x.s === pairLength).length;
+        check('all 32 names are drawn, auto-hide on or off', off.names === 32 && on.names === 32, off.names + ' / ' + on.names);
+        check('auto-hide off: lengths are printed through names (the fixture can show the fault)', off.blThrough.length >= 16, off.blThrough.length);
+        check('auto-hide on: no length meets a name', on.blThrough.length === 0, on.blThrough.map((x) => x.s).join(' '));
+        check('auto-hide on: no support value meets a name', on.confThrough.length === 0, on.confThrough.map((x) => x.s).join(' '));
+        const pairsOn = count(on, '#p text.bllabel');
+        if (twin) {
+            check('the twin\'s sixteen long branches keep their length (0.4)', pairsOn === 16, pairsOn);
+        } else {
+            check('the sixteen short branches\' length (0.004) gives way', pairsOn === 0, pairsOn);
+            await set('dynahide_cb', false);
+            const back = count(null, '#p text.bllabel');
+            check('... and is back with auto-hide off', back === 16, back);
+        }
+    } catch (e) { check('threw', false, String(e && e.stack || e)); }
+    finish();
+})();
+</script>

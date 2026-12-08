@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true" rerootable="true">
+  <name>Branch numbers keep their place (long branches)</name>
+  <description>Sixteen pairs of isolates; the branch above each pair carries two support values (bootstrap/jackknife, written under it) and a length (&quot;Branch Length Values&quot;, written above it). Here that branch is 0.4 long and holds its numbers clear of the names, so every one is drawn, with &quot;Auto-hide Labels&quot; on or off. Compare numbers-give-way.xml, the same tree with those sixteen branches 0.004 long.</description>
+  <clade>
+    <clade>
+      <branch_length>0.6</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">71</confidence>
+        <confidence type="jackknife">60</confidence>
+        <clade>
+          <name>isolate_1a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_1b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.67</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">72</confidence>
+        <confidence type="jackknife">61</confidence>
+        <clade>
+          <name>isolate_2a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_2b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.74</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">73</confidence>
+        <confidence type="jackknife">62</confidence>
+        <clade>
+          <name>isolate_3a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_3b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.81</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">74</confidence>
+        <confidence type="jackknife">63</confidence>
+        <clade>
+          <name>isolate_4a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_4b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.88</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">75</confidence>
+        <confidence type="jackknife">64</confidence>
+        <clade>
+          <name>isolate_5a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_5b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.6</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">76</confidence>
+        <confidence type="jackknife">65</confidence>
+        <clade>
+          <name>isolate_6a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_6b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.67</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">77</confidence>
+        <confidence type="jackknife">66</confidence>
+        <clade>
+          <name>isolate_7a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_7b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.74</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">78</confidence>
+        <confidence type="jackknife">67</confidence>
+        <clade>
+          <name>isolate_8a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_8b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.81</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">79</confidence>
+        <confidence type="jackknife">68</confidence>
+        <clade>
+          <name>isolate_9a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_9b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.88</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">80</confidence>
+        <confidence type="jackknife">69</confidence>
+        <clade>
+          <name>isolate_10a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_10b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.6</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">81</confidence>
+        <confidence type="jackknife">70</confidence>
+        <clade>
+          <name>isolate_11a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_11b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.67</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">82</confidence>
+        <confidence type="jackknife">71</confidence>
+        <clade>
+          <name>isolate_12a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_12b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.74</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">83</confidence>
+        <confidence type="jackknife">72</confidence>
+        <clade>
+          <name>isolate_13a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_13b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.81</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">84</confidence>
+        <confidence type="jackknife">73</confidence>
+        <clade>
+          <name>isolate_14a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_14b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.88</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">85</confidence>
+        <confidence type="jackknife">74</confidence>
+        <clade>
+          <name>isolate_15a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_15b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+    <clade>
+      <branch_length>0.6</branch_length>
+      <clade>
+        <branch_length>0.4</branch_length>
+        <confidence type="bootstrap">86</confidence>
+        <confidence type="jackknife">75</confidence>
+        <clade>
+          <name>isolate_16a_spring</name>
+          <branch_length>0.002</branch_length>
+        </clade>
+        <clade>
+          <name>isolate_16b_autumn</name>
+          <branch_length>0.003</branch_length>
+        </clade>
+      </clade>
+    </clade>
+  </clade>
+  <property ref="aptx:figure" datatype="xsd:string" applies_to="phylogeny">v1;show.SHORTEN_LABELS=false</property>
+</phylogeny>
+</phyloxml>

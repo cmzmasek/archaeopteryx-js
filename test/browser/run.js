@@ -67,6 +67,7 @@ const ONLY = ARGS.filter((a, i) => !a.startsWith('--') && ARGS[i - 1] !== '--job
 // --quick keeps, so it must be the case that exercises the most.
 const CASES = {
     'autohide': [''],
+    'numbers_vs_names': ['', '?twin=1'],
     'autohide_radial': [''],
     'autohide_events': [''],
     'autohide_tiebreak': [''],
