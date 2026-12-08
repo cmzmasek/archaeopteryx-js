@@ -21,6 +21,7 @@
 //   ?config=1     launch config: off, named anchor / namespace / labels, bad values throw
 //   ?radial=1     circular and unrooted: the arrows ride the spokes, upright labels hide them
 //   ?domains=1    a tree with domain architectures AND genes: two columns, genes past domains
+//   ?figure=1     a file's figure names the track's settings: read, under the config, a miss noted
 //   ?crowded=1    names thinned out by the crowding rule: the scale and the anchor's place hold
 (async function () {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -62,7 +63,7 @@
     const S = (nn) => 'Synthobacter sp. S' + nn;
     try {
         const xml = await (await fetch('../data/genome_regions.xml')).text();
-        const mode = params.get('crowded') ? 'crowded' : params.get('config') ? 'config' : params.get('radial') ? 'radial' : params.get('domains') ? 'domains' : '';
+        const mode = params.get('figure') ? 'figure' : params.get('crowded') ? 'crowded' : params.get('config') ? 'config' : params.get('radial') ? 'radial' : params.get('domains') ? 'domains' : '';
 
         if (mode === 'config') {
             const bad = [[{geneLabels: 'boxes'}, /geneLabels/], [{geneAnchor: 3}, /geneAnchor/], [{geneFamily: ''}, /geneFamily/]];
@@ -91,6 +92,70 @@
             const vs = viewer.getViewState();
             check('named: the view state says so', vs.genes === true && vs.geneAnchor === 'none' && vs.geneFamily === 'plf'
                 && vs.geneLabels === 'legend', JSON.stringify(vs));
+            finish();
+            return;
+        }
+
+        if (mode === 'figure') {
+            // 2026-12-07: the desktop's figure carries the track's settings
+            // (show.SHOW_GENES, geneanchor, genefamily, genelabels) and this
+            // viewer reads them: the figure wins over the load-time guesses,
+            // the config over the figure; a namespace or family the genes do
+            // not carry is noted and yields.
+            const withFigure = (value) => xml.replace('</phylogeny>',
+                '<property ref="aptx:figure" datatype="xsd:string" applies_to="phylogeny">' + value + '</property>\n</phylogeny>');
+            let n = 1;
+            const open = async (value, cfg) => {
+                const id = 'f' + (n++);
+                document.body.insertAdjacentHTML('beforeend', '<div id="' + id + '" style="position:absolute;inset:0;background:#fff"></div>');
+                warnings.length = 0;
+                const v = archaeopteryx.launch('#' + id, archaeopteryx.parseTrees('g.xml', withFigure(value)), cfg || {});
+                await v.ready; await settle();
+                const lg = document.querySelector('#' + id + ' g.legendGenes');
+                return {vs: v.getViewState(), track: !!document.querySelector('#' + id + ' g.aptx-genes'),
+                    legend: lg ? lg.querySelector('text').textContent : null, notes: warnings.filter((w) => /figure/.test(w))};
+            };
+            let r = await open('v1;layout=RECTANGULAR');
+            check('a figure that says nothing of genes: the track as before', r.track && r.vs.genes === true && r.vs.geneAnchor === 'fam:F006'
+                && r.vs.geneFamily === 'fam' && r.vs.geneLabels === 'genes' && r.notes.length === 0, JSON.stringify(r));
+            r = await open('v1;show.SHOW_GENES=true;geneanchor=plf:P002;genefamily=plf;genelabels=legend');
+            check('the figure names all four: the view says so', r.track && r.vs.genes === true && r.vs.geneAnchor === 'plf:P002'
+                && r.vs.geneFamily === 'plf' && r.vs.geneLabels === 'legend' && r.notes.length === 0, JSON.stringify(r));
+            check('... the controls say so', byId('gene_anchor').value === 'plf:P002' && byId('gene_family').value === 'plf'
+                && byId('gene_labels').value === 'legend' && byId('genes_cb').checked,
+            byId('gene_anchor').value + ' ' + byId('gene_family').value + ' ' + byId('gene_labels').value);
+            check('... and the legend card is titled by the namespace', r.legend === 'Gene families (plf)', r.legend);
+            r = await open('v1;show.SHOW_GENES=true;geneanchor=plf:P002;genefamily=plf;genelabels=legend',
+                {geneAnchor: 'none', geneLabels: 'genes'});
+            check('the config wins where it speaks, the figure where it does not', r.track && r.vs.geneAnchor === 'none'
+                && r.vs.geneLabels === 'genes' && r.vs.geneFamily === 'plf' && r.legend === null, JSON.stringify(r));
+            r = await open('v1;show.SHOW_GENES=false;genelabels=legend');
+            check('the figure turns the track off: not drawn, the checkbox offered and unticked', !r.track && r.vs.genes === false
+                && !!byId('genes_cb') && !byId('genes_cb').checked, JSON.stringify(r.vs));
+            r = await open('v1;show.SHOW_GENES=false', {showGenes: true});
+            check('... and the config turns it back on', r.track && r.vs.genes === true, JSON.stringify(r.vs));
+            r = await open('v1;geneanchor=none;genefamily=auto');
+            check('geneanchor=none: no anchor, the namespace automatic', r.track && r.vs.geneAnchor === 'none' && r.vs.geneFamily === 'fam'
+                && r.notes.length === 0, JSON.stringify(r));
+            r = await open('v1;geneanchor=fam:F999;genefamily=nope;genelabels=boxes');
+            check('a namespace and a family the genes do not carry, an unknown word: the automatic choices', r.track
+                && r.vs.geneAnchor === 'fam:F006' && r.vs.geneFamily === 'fam' && r.vs.geneLabels === 'genes', JSON.stringify(r.vs));
+            check('... each said once, as a note', r.notes.length === 2 && /genefamily=nope/.test(r.notes.join(' '))
+                && /geneanchor=fam:F999/.test(r.notes.join(' ')), r.notes.join(' | '));
+            const report = archaeopteryx.doctor();
+            check('... and neither lights the dot', JSON.stringify(report).indexOf('genefamily=nope') >= 0
+                && !(report.problems || []).some((x) => /genefamily|geneanchor/.test(JSON.stringify(x))), JSON.stringify(report).slice(0, 300));
+            r = await open('v1;genefamily=plf;geneanchor=fam:F002');
+            check('an anchor of another namespace than the figure\'s: noted, automatic', r.vs.geneFamily === 'plf'
+                && r.vs.geneAnchor === 'plf:P005' && r.notes.length === 1, JSON.stringify(r));
+            r = await open('v1;genefamily=plf;genelabels=legend', {geneFamily: 'fam'});
+            check('a config namespace wins over the figure\'s', r.vs.geneFamily === 'fam' && r.vs.geneAnchor === 'fam:F006'
+                && r.legend === 'Gene families (fam)', JSON.stringify(r));
+            r = await open('v1;genefamily=plf', {geneAnchor: 'fam:F002'});
+            check('a config anchor of another namespace keeps its own namespace', r.vs.geneAnchor === 'fam:F002' && r.vs.geneFamily === 'fam'
+                && r.notes.length === 0, JSON.stringify(r));
+            r = await open('v1;genefamily=plf', {geneAnchor: 'plf:P002'});
+            check('... and one of the figure\'s namespace takes it', r.vs.geneAnchor === 'plf:P002' && r.vs.geneFamily === 'plf', JSON.stringify(r.vs));
             finish();
             return;
         }

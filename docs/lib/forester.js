@@ -3074,6 +3074,7 @@
     const FIGURE_LAYOUTS = {RECTANGULAR: 'rectangular', CIRCULAR: 'circular', UNROOTED: 'unrooted'};
     const FIGURE_DISPLAYS = {CLADOGRAM: 'cladogram', ALIGNED_PHYLOGRAM: 'aligned', UNALIGNED_PHYLOGRAM: 'phylogram'};
     const FIGURE_LABEL_DIRECTIONS = {HORIZONTAL: 'horizontal', RADIAL: 'radial'};
+    const FIGURE_GENE_LABELS = ['none', 'genes', 'legend'];
 
     function figureName(table, value) {
         return Object.prototype.hasOwnProperty.call(table, value) ? table[value] : null;
@@ -3087,7 +3088,7 @@
     };
 
     // {columns: [{ref, type, shape, normalized}], labelProps, show, colorBy,
-    // layout, display, labelDirection} from the tree's figure, or null when
+    // layout, display, labelDirection, geneAnchor, geneFamily, geneLabels} from the tree's figure, or null when
     // it has none (or one this version cannot read).
     forester.readFigure = function (tree) {
         let props = tree && Array.isArray(tree.properties) ? tree.properties : [];
@@ -3113,7 +3114,7 @@
         // the desktop writes for a radial figure only); each null when the
         // figure does not say or names one this viewer has not
         let figure = {columns: [], labelProps: null, show: {}, colorBy: null, layout: null, display: null,
-            labelDirection: null};
+            labelDirection: null, geneAnchor: null, geneFamily: null, geneLabels: null};
         parts.slice(1).forEach(function (kv) {
             let at = kv.indexOf('=');
             if (at < 1) {
@@ -3148,6 +3149,27 @@
             }
             if (key === 'labeldirection') {
                 figure.labelDirection = figureName(FIGURE_LABEL_DIRECTIONS, value);
+                return;
+            }
+            // the gene track (its switch is show.SHOW_GENES), in this viewer's
+            // own config words, which the desktop writes: the anchor ('auto',
+            // 'none' or a family ref), the family namespace ('auto' or a
+            // prefix), what names the genes ('none', 'genes', 'legend'; another
+            // word is not read, as the desktop leaves it alone)
+            // the last of a repeated key stands, read or not; 'auto' and
+            // 'none' are read case aside, a ref or a namespace as written
+            if (key === 'geneanchor' || key === 'genefamily') {
+                let named = value.trim();
+                let word = named.toLowerCase();
+                if (word === 'auto' || (word === 'none' && key === 'geneanchor')) {
+                    named = word;
+                }
+                figure[key === 'geneanchor' ? 'geneAnchor' : 'geneFamily'] = named.length > 0 ? named : null;
+                return;
+            }
+            if (key === 'genelabels') {
+                let mode = value.trim().toLowerCase();
+                figure.geneLabels = FIGURE_GENE_LABELS.indexOf(mode) >= 0 ? mode : null;
                 return;
             }
             if (key !== 'columns') {

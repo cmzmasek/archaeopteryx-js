@@ -6403,11 +6403,24 @@ function (root, d3, forester, phyloXml) {
         // decided. The anchor family and the family namespace are chosen from
         // the tree ('auto') unless named; the label mode is the domain
         // track's.
+        // A file's figure (the desktop writes the track's settings in this
+        // viewer's config words: show.SHOW_GENES, geneanchor, genefamily,
+        // genelabels) decides what the caller did not, his word 2026-12-07;
+        // the family and the anchor it names are checked against the tree
+        // below, once the regions can be read.
+        let figureGeneFamily = _state.geneFamily === undefined && figure ? figure.geneFamily : null;
+        let figureGeneAnchor = _state.geneAnchor === undefined && figure ? figure.geneAnchor : null;
+        // a config that names an anchor family and no namespace keeps the
+        // namespace its anchor is of: the figure's would unseat the anchor
+        if (figureGeneFamily && _state.geneAnchor !== undefined && _state.geneAnchor !== 'auto' && _state.geneAnchor !== 'none'
+            && forester.annotationNamespace(_state.geneAnchor) !== figureGeneFamily) {
+            figureGeneFamily = null;
+        }
         if (_state.showGenes === undefined) {
-            _state.showGenes = _basicTreeProperties.geneRegions === true;
+            _state.showGenes = figureSwitch(figure, 'SHOW_GENES', true) && _basicTreeProperties.geneRegions === true;
         }
         if (_state.geneLabels === undefined) {
-            _state.geneLabels = 'genes';
+            _state.geneLabels = (figure && figure.geneLabels) || 'genes';
         }
         if (_state.geneAnchor === undefined) {
             _state.geneAnchor = 'auto';
@@ -6434,6 +6447,36 @@ function (root, d3, forester, phyloXml) {
         rankInit();
         _gene = {width: null, radialWidth: null, palette: null, legendFrac: null, cache: new WeakMap()};
         if (_basicTreeProperties.geneRegions) {
+            // the figure's namespace FIRST, then its anchor (a family of the
+            // namespace in force); one the tree's genes do not carry is noted
+            // and yields to the automatic choice, as an unoffered colorby does
+            let treeRegions = geneTreeRegions();
+            if (figureGeneFamily && figureGeneFamily !== 'auto') {
+                if (forester.geneFamilyNamespaces(treeRegions).some(function (x) {
+                    return x.ns === figureGeneFamily;
+                })) {
+                    _state.geneFamily = figureGeneFamily;
+                } else {
+                    say('note', 'warn', WARNING + ': the file\'s figure (genefamily=' + figureGeneFamily
+                        + ') names no family namespace of this tree\'s genes; using the automatic choice');
+                }
+            }
+            if (figureGeneAnchor === 'none') {
+                _state.geneAnchor = 'none';
+            } else if (figureGeneAnchor && figureGeneAnchor !== 'auto') {
+                // any family the genes carry in the namespace, as a config's
+                // anchor: one single-copy in fewer than two genomes anchors
+                // little, and the control lists it with its count
+                if (forester.geneAnchorCandidates(treeRegions, geneFamilyNamespace()).some(function (c) {
+                    return c.family === figureGeneAnchor;
+                })) {
+                    _state.geneAnchor = figureGeneAnchor;
+                } else {
+                    say('note', 'warn', WARNING + ': the file\'s figure (geneanchor=' + figureGeneAnchor
+                        + ') names no family of this tree\'s genes in the namespace "' + geneFamilyNamespace()
+                        + '"; using the automatic choice');
+                }
+            }
             // a location outside the grammar and a gene on a second contig
             // are left out, never fatal -- said once, here
             let gs = forester.geneRegionStats(_treeData);

@@ -126,6 +126,14 @@ users see a change only when a version is cut.
   (⌘I), and About Archaeopteryx.js".
 
 ### Changed
+- **A saved figure's gene-track settings are honoured.** The desktop
+  Archaeopteryx saves the gene track's state in a tree's figure, in this
+  viewer's config words: `show.SHOW_GENES`, `geneanchor`, `genefamily` and
+  `genelabels`. They were read past; the tree now opens as the figure says.
+  `showGenes`, `geneAnchor`, `geneFamily` and `geneLabels` in the config win
+  over the file (a config anchor keeps the namespace it is of), and a
+  namespace or a family the tree's genes do not carry is noted in the
+  diagnostics and yields to the automatic choice.
 - **The gene track keeps its scale and its anchor's place while names thin
   out.** A region is drawn with its tip's name, and through 3.28.0 the scale
   and the anchor column were worked out over the named tips only, so both

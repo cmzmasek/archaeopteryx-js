@@ -957,14 +957,20 @@ the desktop's other rectangular-family layouts open rectangular),
 `labeldirection=` (`HORIZONTAL` or `RADIAL`, the radial layouts' label
 direction), and the display switches `show.WRITE_CONFIDENCE_VALUES` (Confidence),
 `show.WRITE_EVENTS` (Node Events), `show.USE_STYLE` (Visual Styles),
-`show.SHOW_DOMAIN_ARCHITECTURES` (Domains), `show.SHOW_MSA` (Alignment),
+`show.SHOW_DOMAIN_ARCHITECTURES` (Domains), `show.SHOW_MSA` (Alignment), `show.SHOW_GENES` (Genes),
 `show.DISPLAY_EXTERNAL_DATA` and `show.DISPLAY_INTERNAL_DATA` (Ext. and
 Int. Labels), besides `show.SHOW_PROPERTIES` and `show.SHOW_NODE_NAMES` (see
 [Metadata in the label](#metadata-in-the-label)). A `show.` key with any
 value names its switch: `true` (case aside) is on, anything else off, as the
 desktop reads it. `show.WIDTH_BRANCHES` is not asked: a file's branch widths
-are always drawn here. A `layout`, `showMsa` or `showDomainArchitectures` in
-the config wins over the file. In a file of several trees, a tree's own
+are always drawn here. A `layout`, `showMsa`, `showDomainArchitectures` or
+`showGenes` in the config wins over the file. The gene track's own keys are
+read as well, in this viewer's config words: `geneanchor=` (`auto`, `none`
+or a family ref), `genefamily=` (`auto` or a namespace) and `genelabels=`
+(`none`, `genes` or `legend`; another word is not read); `geneAnchor`,
+`geneFamily` and `geneLabels` in the config win over them, and a namespace
+or a family the tree's genes do not carry is noted in the diagnostics and
+yields to the automatic choice. In a file of several trees, a tree's own
 figure also wins over the layout, display type and label direction carried
 from the tree shown before it.
 

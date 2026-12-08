@@ -366,6 +366,52 @@ function testFamilyOfSeveral() {
     return true;
 }
 
+// The gene track's settings in a file's figure (the desktop writes them, in
+// this viewer's config words): read as written, an empty value and an
+// unknown label word as not said.
+function testFigureKeys() {
+    var fig = function (value) {
+        return forester.readFigure({properties: [{ref: forester.FIGURE_REF, value: value}]});
+    };
+    var f = fig('v1;show.SHOW_GENES=true;geneanchor=pgfam:PGF_00019355;genefamily=pgfam;genelabels=legend');
+    if (f.show.SHOW_GENES !== true || f.geneAnchor !== 'pgfam:PGF_00019355' || f.geneFamily !== 'pgfam'
+        || f.geneLabels !== 'legend') {
+        return fail('the four keys', f);
+    }
+    f = fig('v1;show.SHOW_GENES=false;geneanchor=none;genefamily=auto;genelabels=NONE');
+    if (f.show.SHOW_GENES !== false || f.geneAnchor !== 'none' || f.geneFamily !== 'auto' || f.geneLabels !== 'none') {
+        return fail('none, auto, a word in capitals', f);
+    }
+    f = fig('v1;geneanchor=;genefamily= ;genelabels=boxes');
+    if (f.geneAnchor !== null || f.geneFamily !== null || f.geneLabels !== null) {
+        return fail('empty values and an unknown word', f);
+    }
+    f = fig('v1;geneanchor=NONE;genefamily=Auto');
+    if (f.geneAnchor !== 'none' || f.geneFamily !== 'auto') {
+        return fail('none and auto, case aside', f);
+    }
+    // 'none' is no word for a namespace; a ref and a namespace are read as written
+    f = fig('v1;geneanchor=Fam:F1;genefamily=None');
+    if (f.geneAnchor !== 'Fam:F1' || f.geneFamily !== 'None') {
+        return fail('as written', f);
+    }
+    // the last of a repeated key stands, read or not
+    f = fig('v1;genelabels=legend;genelabels=boxes;geneanchor=none;geneanchor=;genefamily=plf;genefamily=fam');
+    if (f.geneLabels !== null || f.geneAnchor !== null || f.geneFamily !== 'fam') {
+        return fail('a repeated key', f);
+    }
+    f = fig('v1;layout=CIRCULAR');
+    if (f.geneAnchor !== null || f.geneFamily !== null || f.geneLabels !== null || f.show.SHOW_GENES !== undefined) {
+        return fail('a figure that does not say', f);
+    }
+    // an escaped ref (\\c is ';', \\e '=') comes back whole
+    f = fig('v1;geneanchor=fam:a\\cb\\ec;genelabels=genes');
+    if (f.geneAnchor !== 'fam:a;b=c' || f.geneLabels !== 'genes') {
+        return fail('an escaped ref', f);
+    }
+    return true;
+}
+
 function testRowsAnchored() {
     var t = readFixture();
     var all = tips(t);
@@ -685,6 +731,7 @@ runTest('the canonical region        : ', testRegionCanonical);
 runTest('order, contigs, ignored     : ', testRegionRules);
 runTest('namespaces and the anchor   : ', testNamespacesAndAnchor);
 runTest('several refs, one namespace : ', testFamilyOfSeveral);
+runTest('the figure\'s gene keys      : ', testFigureKeys);
 runTest('rows anchored on F          : ', testRowsAnchored);
 runTest('rows unanchored and on A    : ', testRowsUnanchored);
 runTest('pixels, arrows, the kb bar  : ', testGeometryAndArrows);
