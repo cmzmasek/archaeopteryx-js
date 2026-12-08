@@ -8941,12 +8941,15 @@
         return {names: names, legend: legend, singletons: singles, unfamilied: unfamilied};
     };
 
-    // Where a click on a gene goes: its BV-BRC feature page for a BV-BRC /
-    // PATRIC accession (fig|...), its UniProt entry for a UniProt one (as
+    // Where a click on a gene goes: its BV-BRC feature page for a feature id
+    // (fig|genome.version.type.number) under a BV-BRC / PATRIC source, or
+    // for any fig|... value under another source or none; its UniProt entry for a UniProt one (as
     // the desktop and this viewer's own "Open Sequence DB" do; through
     // 3.28.0 NCBI's protein page, which carries Swiss-Prot only), NCBI's
     // protein page for a GenBank / RefSeq one; nowhere otherwise.
     const BVBRC_FEATURE = 'https://www.bv-brc.org/view/Feature/';
+    const BVBRC_SOURCE = /^\s*(bv[-_]?brc|patric)\s*$/;
+    const BVBRC_FEATURE_ID = /^fig\|\d+\.\d+\.[A-Za-z_]+\.\d+$/;
     const NCBI_PROTEIN = 'https://www.ncbi.nlm.nih.gov/protein/';
     const UNIPROT_ENTRY = 'https://www.uniprot.org/uniprot/';
 
@@ -8959,7 +8962,10 @@
         if (v.length === 0) {
             return null;
         }
-        if (/^fig\|/.test(v) || /bv-?brc|patric/.test(src)) {
+        // under BV-BRC's own name (the whole source, as the desktop compares
+        // it) only a feature id has a page there; any other source, or
+        // none, leaves a fig| value its link
+        if (BVBRC_SOURCE.test(src) ? BVBRC_FEATURE_ID.test(v) : /^fig\|/.test(v)) {
             return {url: BVBRC_FEATURE + encodeURIComponent(v).replace(/%7C/gi, '|'), site: 'BV-BRC'};
         }
         if (/uniprot|swiss-?prot|trembl/.test(src)) {

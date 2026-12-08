@@ -126,6 +126,13 @@ users see a change only when a version is cut.
   (⌘I), and About Archaeopteryx.js".
 
 ### Changed
+- **A gene's BV-BRC link needs a feature id.** Under a BV-BRC or PATRIC
+  source a click on a gene arrow opened BV-BRC's feature page for any
+  accession, also one that page cannot show; now only a feature id
+  (`fig|genome.version.type.number`) links there, as in the desktop
+  Archaeopteryx, and any other value has no link. The source is compared whole (`BV-BRC`,
+  `bvbrc`, `bv_brc`, `PATRIC`, case aside). A `fig|…` value under another
+  source, or none, links as before.
 - **A gene with a UniProt accession opens UniProt.** A click on a gene arrow
   whose accession names UniProt as its source (UniProtKB, Swiss-Prot and
   TrEMBL too) opened NCBI's protein page, which carries the Swiss-Prot entries

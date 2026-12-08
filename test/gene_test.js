@@ -678,8 +678,27 @@ function testSummaryAndLinks() {
     if (forester.geneReference({accession: null}) !== null || forester.geneReference(null) !== null
         || forester.geneReference({accession: {source: 'mine', value: 'g1'}}) !== null
         || forester.geneReference({accession: {source: '', value: 'fig|1.2.peg.3'}}).site !== 'BV-BRC'
-        || forester.geneReference({accession: {source: 'PATRIC', value: 'x y'}}).url !== 'https://www.bv-brc.org/view/Feature/x%20y') {
+        || forester.geneReference({accession: {source: 'NCBI', value: 'fig|1.2.peg.3'}}).site !== 'BV-BRC') {
         return fail('other links', null);
+    }
+    // under a BV-BRC or PATRIC source only a feature id links
+    // (fig|genome.version.type.number); a bare fig| id needs no source
+    var shaped = [['PATRIC', 'fig|83332.12.peg.1234', true], ['bvbrc', 'fig|1.2.pseudo_gene.3', true],
+        ['BV-BRC', 'x y', false], ['PATRIC', 'fig|83332.12.peg', false], ['PATRIC', 'fig|83332.peg.1', false],
+        ['BV-BRC', 'fig|1.2.peg.3x', false], ['BV-BRC', 'xfig|1.2.peg.3', false], ['PATRIC', 'WP_100002001.1', false],
+        ['BV-BRC', 'fig|1.2.peg1.3', false], ['', 'fig|not a feature', true], ['bv_brc', 'fig|bad', false], [' Patric ', 'fig|1.2.rna.7', true],
+        ['my PATRIC export', 'fig|bad', true], [' Patric ', 'fig|bad', false], ['', 'xfig|1.2.peg.3', false]];
+    // the source is compared whole: one that merely holds the word keeps its own rule
+    var held = forester.geneReference({accession: {source: 'RefSeq (PATRIC annotation)', value: 'WP_100002001.1'}});
+    if (!held || held.site !== 'NCBI' || forester.geneReference({accession: {source: 'mine', value: 'ab\uD800'}}) !== null) {
+        return fail('a source holding the word', held);
+    }
+    for (var k = 0; k < shaped.length; ++k) {
+        var sr = forester.geneReference({accession: {source: shaped[k][0], value: shaped[k][1]}});
+        if ((sr !== null) !== shaped[k][2] || (sr && (sr.site !== 'BV-BRC'
+            || sr.url !== 'https://www.bv-brc.org/view/Feature/' + encodeURIComponent(shaped[k][1]).replace(/%7C/g, '|')))) {
+            return fail('BV-BRC feature id ' + shaped[k].join(' '), sr);
+        }
     }
     // a UniProt accession opens UniProt, without its sequence version, whatever
     // the source's spelling; an NCBI source still opens NCBI
