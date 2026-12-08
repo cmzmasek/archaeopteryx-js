@@ -7,6 +7,8 @@ users see a change only when a version is cut.
 
 ## Unreleased
 
+## 3.29.0 — 2026-12-08
+
 ### Added
 - **Fill the browser window.** Where a host page gives the viewer only a
   part of its window (BV-BRC's test users: about half of it), the panel

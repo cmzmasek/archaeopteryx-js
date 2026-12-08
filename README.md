@@ -1984,7 +1984,7 @@ All 119 of them, alphabetically:
 | `nameForSvgDownload` | Download names follow `treeName`, or the Download section's Name field. |
 | `nhExportReplaceIllegalChars` | Always on; Newick cannot carry those characters. |
 | `nodeLabelGap` | The label gap is fixed. |
-| `nodeLabels` | Retired in 3.25.0 (ignored, with a warning), removed after 3.28.0. The custom label checkboxes it declared predate the Metadata checkbox and its "Metadata fields…" chooser, which offer exactly the fields the tree carries; a fixed site-wide list put checkboxes for absent fields on every tree. `labelProperties` sets the starting fields where the automatic choice is not wanted. |
+| `nodeLabels` | Retired in 3.25.0 (ignored, with a warning), removed in 3.29.0. The custom label checkboxes it declared predate the Metadata checkbox and its "Metadata fields…" chooser, which offer exactly the fields the tree carries; a fixed site-wide list put checkboxes for absent fields on every tree. `labelProperties` sets the starting fields where the automatic choice is not wanted. |
 | `nodeSizeDefault` | Node size is fixed; the Node size slider changes it. |
 | `nodeVisualizations` | The visualization-dictionary mechanism (with its per-visualization regex matching) was removed for good; visualizations are derived automatically from the tree itself. Throws as a config key — and any old positional argument after `config` is rejected by count. |
 | `nodeVisualizationsOpacity` | No longer configurable. |
