@@ -126,6 +126,12 @@ users see a change only when a version is cut.
   (⌘I), and About Archaeopteryx.js".
 
 ### Changed
+- **The gene track keeps its scale and its anchor's place while names thin
+  out.** A region is drawn with its tip's name, and through 3.28.0 the scale
+  and the anchor column were worked out over the named tips only, so both
+  jumped when the crowding rule took names (zooming out, a short pane). They
+  are now worked out over every tip shown, as the desktop Archaeopteryx does;
+  with every name on, nothing changes.
 - **A gene with two families in one namespace gets the smallest.** In the
   gene track a gene's family (its colour, its row's anchor) was the first
   annotation with the namespace's prefix in the file's order; of several it is

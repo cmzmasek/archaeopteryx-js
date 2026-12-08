@@ -13661,27 +13661,35 @@ function (root, d3, forester, phyloXml) {
             return;
         }
         let existing = _svgGroup.select('g.aptx-genes');
-        // A region goes WITH ITS NAME, and is left out when the crowding rule
-        // took the name (the domain track's rule, for the same reason)
-        let tips = (genesShown() && _root) ? displayedTips().filter(function (d) {
-            if (d._labelDropped) {
-                return false;
-            }
+        // The rows are LAID over all the tips shown, so the scale and the
+        // anchor's place hold while names thin out (the desktop's rule, his
+        // word 2026-12-07; through 3.28.0 they were laid over the named tips
+        // and jumped with the crowding rule). A region is DRAWN with its
+        // name, and left out when the crowding rule took the name (the
+        // domain track's rule, for the same reason).
+        let shown = (genesShown() && _root) ? displayedTips().filter(function (d) {
             return _state.unrootedDisplay ? (d.ux !== undefined) : (d.x !== undefined);
         }) : [];
-        if (tips.length > 0 && !radialDisplay()) {
-            tips.sort(function (p, q) {
+        if (shown.length > 0 && !radialDisplay()) {
+            shown.sort(function (p, q) {
                 return p.x - q.x;
             });
         }
-        let regions = tips.map(geneRegion);
-        let ns = tips.length > 0 ? geneFamilyNamespace() : null;
-        let anchor = tips.length > 0 ? geneAnchor() : null;
-        let laid = tips.length > 0 ? forester.geneTrackRows(regions, anchor, ns) : null;
+        let ns = shown.length > 0 ? geneFamilyNamespace() : null;
+        let anchor = shown.length > 0 ? geneAnchor() : null;
+        let laid = shown.length > 0 ? forester.geneTrackRows(shown.map(geneRegion), anchor, ns) : null;
+        let tips = [];
+        let laidRows = [];   // the laid row of each tip drawn
+        shown.forEach(function (d, i) {
+            if (!d._labelDropped) {
+                tips.push(d);
+                laidRows.push(laid.rows[i]);
+            }
+        });
         let W = tips.length > 0 ? geneTrackWidth() : 0;
         let f = (laid && laid.extent && laid.extent.max > laid.extent.min)
             ? (W / (laid.extent.max - laid.extent.min)) * DOMAIN_SCALE_HEADROOM : 0;
-        if (!laid || !(f > 0) || !isFinite(f)) {
+        if (!laid || tips.length === 0 || !(f > 0) || !isFinite(f)) {
             existing.remove();
             geneHoverOut();   // the arrow under the pointer just stopped existing
             return;
@@ -13756,7 +13764,7 @@ function (root, d3, forester, phyloXml) {
         let names = [];
         let lowest = -Infinity;
         rows.forEach(function (row, i) {
-            let lr = laid.rows[i];
+            let lr = laidRows[i];
             if (!lr) {
                 return;
             }

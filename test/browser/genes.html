@@ -21,6 +21,7 @@
 //   ?config=1     launch config: off, named anchor / namespace / labels, bad values throw
 //   ?radial=1     circular and unrooted: the arrows ride the spokes, upright labels hide them
 //   ?domains=1    a tree with domain architectures AND genes: two columns, genes past domains
+//   ?crowded=1    names thinned out by the crowding rule: the scale and the anchor's place hold
 (async function () {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const settle = () => sleep(1800);
@@ -61,7 +62,7 @@
     const S = (nn) => 'Synthobacter sp. S' + nn;
     try {
         const xml = await (await fetch('../data/genome_regions.xml')).text();
-        const mode = params.get('config') ? 'config' : params.get('radial') ? 'radial' : params.get('domains') ? 'domains' : '';
+        const mode = params.get('crowded') ? 'crowded' : params.get('config') ? 'config' : params.get('radial') ? 'radial' : params.get('domains') ? 'domains' : '';
 
         if (mode === 'config') {
             const bad = [[{geneLabels: 'boxes'}, /geneLabels/], [{geneAnchor: 3}, /geneAnchor/], [{geneFamily: ''}, /geneFamily/]];
@@ -90,6 +91,54 @@
             const vs = viewer.getViewState();
             check('named: the view state says so', vs.genes === true && vs.geneAnchor === 'none' && vs.geneFamily === 'plf'
                 && vs.geneLabels === 'legend', JSON.stringify(vs));
+            finish();
+            return;
+        }
+
+        if (mode === 'crowded') {
+            // 2026-12-07, the desktop's rule: the rows are laid over ALL the
+            // tips shown, and a row is DRAWN where its tip's name is. The
+            // scale and the anchor's place then hold while names thin out.
+            // One viewer in a tall pane (every name), then the pane made
+            // short (the crowding rule takes names): an arrow of a tip named
+            // both times keeps its width and its distance from the column's
+            // start (the kb bar's left end).
+            const pane = byId('p');
+            const measure = () => {
+                const tr = document.querySelector('#p g.aptx-genes');
+                const all = tr ? [...tr.children[1].children] : [];
+                const bar = tr ? tr.children[3].querySelector('path') : null;
+                const x0 = bar ? Number(/^M([-\d.]+)/.exec(bar.getAttribute('d'))[1]) : NaN;
+                const rows = {};
+                all.forEach((el) => { const g = el.__aptxGene; if (g.family === 'fam:F006') { const b = el.getBBox();
+                    rows[g.tip] = {off: b.x - x0, w: b.width}; } });
+                const named = [...document.querySelectorAll('#p g.node')].filter((g) => g.__data__ && !g.__data__.children
+                    && !g.__data__._labelDropped).length;
+                const genes = {};
+                all.forEach((el) => { const g = el.__aptxGene; (genes[g.tip] = genes[g.tip] || []).push(JSON.stringify(g.gene.accession) + '@' + g.gene.start); });
+                return {genes: genes, rows: rows, tips: new Set(all.map((el) => el.__aptxGene.tip)).size, named: named, kb: tr ? tr.children[3].textContent : ''};
+            };
+            const viewer = archaeopteryx.launch('#p', archaeopteryx.parseTrees('genome_regions.xml', xml), {});
+            await viewer.ready; await settle();
+            const tall = measure();
+            check('tall pane: every tip is named and has its row', tall.named === 12 && tall.tips >= 11, tall.named + ' named, ' + tall.tips + ' rows');
+            pane.style.inset = 'auto'; pane.style.left = '0'; pane.style.top = '0'; pane.style.width = '100%';
+            pane.style.height = (params.get('h') || '70') + 'px';
+            window.dispatchEvent(new Event('resize')); await settle(); await settle();
+            const short = measure();
+            check('short pane: the crowding rule took some names, not all', short.named > 1 && short.named < 12, short.named + ' named');
+            check('short pane: a row only where the name is', short.tips <= short.named && short.tips > 0, short.tips + ' rows, ' + short.named + ' named');
+            const both = Object.keys(short.rows).filter((t) => tall.rows[t]);
+            check('some tip has its anchor gene drawn both times', both.length > 0, both.join(', '));
+            const moved = both.filter((t) => Math.abs(short.rows[t].w - tall.rows[t].w) > 0.01 || Math.abs(short.rows[t].off - tall.rows[t].off) > 0.01);
+            check('the anchor gene keeps its width and its place in the column', both.length > 0 && moved.length === 0,
+                both.map((t) => t.slice(-3) + ' ' + tall.rows[t].off.toFixed(2) + '/' + tall.rows[t].w.toFixed(2) + ' -> '
+                    + short.rows[t].off.toFixed(2) + '/' + short.rows[t].w.toFixed(2)).join('; '));
+            const drawn = Object.keys(short.genes);
+            const own = drawn.filter((t) => tall.genes[t] && tall.genes[t].join(' ') === short.genes[t].join(' '));
+            check('each row drawn carries its own tip\'s genes', drawn.length > 0 && own.length === drawn.length
+                && new Set(drawn.map((t) => short.genes[t].join(' '))).size === drawn.length, own.length + ' of ' + drawn.length);
+            check('the kb bar says the same length', short.kb === tall.kb && tall.kb !== '', tall.kb + ' -> ' + short.kb);
             finish();
             return;
         }
