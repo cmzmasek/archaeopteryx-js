@@ -14465,7 +14465,25 @@ function (root, d3, forester, phyloXml) {
     }
 
     function rankLegendShown() {
-        return (rankColorizeOn() || rankMarksOn()) && rankClades() !== null && rankClades().clades.length > 0;
+        let model = rankClades();
+        return (rankColorizeOn() || rankMarksOn()) && model !== null && model.clades.length > 0
+            && rankCladeOnScreen(model);
+    }
+
+    // Whether a row on screen -- a tip, or a collapsed clade standing for its
+    // tips -- lies in one of the rank's clades: something the clades card
+    // keys. Where none does (a view of tips no clade holds) the card is left
+    // out: the desktop draws no rank legend without rows (Christian,
+    // 2026-12-15: "adopt theirs"); it used to be a lone "no value" row here.
+    // A tip swept into a clade counts, as it does for the marks. An internal
+    // node in a clade answers for every row below it (a clade is a subtree).
+    function rankCladeOnScreen(model) {
+        return !!_root && (function walk(n) {
+            if (model.cladeOf.has(n)) {
+                return true;
+            }
+            return !!n.children && !isCollapsed(n) && n.children.some(walk);
+        })(_root);
     }
 
     // Whether the rank card (rank) would only REPEAT the Color-by card drawn
@@ -14477,11 +14495,11 @@ function (root, d3, forester, phyloXml) {
     // too. Anything different keeps both cards: another field, a gradient, a
     // colour picked on the rank card other than the Color-by's, a tip placed
     // by its ancestor's taxon where the Color-by finds no value (the counts
-    // differ), a taxon spelt otherwise; an empty rank card (no tip on screen
-    // placed) is never a repeat. Like the desktop, the cards' rows are
-    // compared, not tip by tip, and a pick is judged by the colour drawn. The
-    // desktop's rule since its 0.11.214 (Christian, 2026-12-15: "adopt their
-    // rule").
+    // differ), a taxon spelt otherwise; a rank card without a taxon row (on
+    // screen only tips swept into a clade, none placed) is never a repeat.
+    // Like the desktop, the cards' rows are compared, not tip by tip, and a
+    // pick is judged by the colour drawn. The desktop's rule since its
+    // 0.11.214 (Christian, 2026-12-15: "adopt their rule").
     function rankLegendRepeats(rank, color) {
         if (!rank || !color || colorModeOf(color) !== 'category' || !color.categoryScale
             || rank.values.length === 0 || rank.values.length !== color.values.length

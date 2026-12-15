@@ -20,6 +20,11 @@ users see a change only when a version is cut.
   colour picked on the clades' card other than the Color-by's, a tip the
   clades place by an ancestor's taxon where the Color-by finds no value. The
   desktop's rule since its 0.11.214.
+- **No clades card in a view without a clade.** A subtree view of tips the
+  chosen rank does not place used to show the clades card with a lone "no
+  value" row, keying nothing on screen; it now shows none, as the desktop.
+  A collapsed clade, and a tip swept into a clade, still count as clades on
+  screen.
 
 ## 3.29.0 — 2026-12-08
 

@@ -29,7 +29,8 @@
 //   ?repeat=1          the rank card left out only where it repeats the
 //                      Color-by card: counts that differ (a tip placed by its
 //                      ancestor, a taxonomy against a property), a view where
-//                      they agree, an empty rank card
+//                      they agree; no card in a view without a clade, a card
+//                      in a view of tips swept into a clade
 //   ?shot=1            draw everything and stop (for a screenshot)
 (async function () {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -127,11 +128,12 @@
             const genus = (g) => '<property ref="vipr:Genus" datatype="xsd:string" applies_to="node">' + g + '</property>';
             const host = (h) => '<property ref="vipr:Host" datatype="xsd:string" applies_to="node">' + h + '</property>';
             const tip = (name, inner) => '<clade><name>' + name + '</name><branch_length>0.1</branch_length>' + inner + '</clade>';
-            const node = (name, inner, kids) => '<clade><name>' + name + '</name><branch_length>0.2</branch_length>' + kids + inner + '</clade>';
+            const node = (name, inner, kids) => '<clade><name>' + name + '</name><branch_length>0.2</branch_length>' + inner + kids + '</clade>';
             const doc = (body) => '<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade><name>root</name>' + body + '</clade></phylogeny></phyloxml>';
             const ancestorXml = doc(
                 node('X', genus('Alpha'), tip('a1', genus('Alpha') + host('h1')) + tip('a2', host('h1')) + tip('a3', genus('Alpha') + host('h1')) + tip('a4', genus('Alpha') + host('h1')))
-                + node('Y', '', tip('b1', genus('Beta') + host('h2')) + tip('b2', genus('Beta') + host('h2')) + tip('b3', genus('Beta') + host('h2')) + tip('b4', genus('Beta') + host('h2')))
+                + node('Y', '', tip('b1', genus('Beta') + host('h2')) + tip('b2', genus('Beta') + host('h2')) + tip('b3', genus('Beta') + host('h2')) + tip('b4', genus('Beta') + host('h2'))
+                    + node('W', '', tip('w1', '') + tip('w2', '')))
                 + node('Z', '', tip('c1', '') + tip('c2', '') + tip('c3', '')));
             const crossedXml = doc(
                 node('X', '', tip('a1', genus('Alpha') + host('h1')) + tip('a2', genus('Alpha') + host('h1')) + tip('a3', genus('Alpha') + host('h1'))
@@ -155,24 +157,42 @@
             await viewer.ready; await settle();
             let mine = legendTexts(); let theirs = textsOf(colorCard());
             check('ancestor: the Color-by is Genus, the clades are by genus', theirs[0] === 'Genus' && mine[0] === 'Genus clades', theirs[0] + ' / ' + mine[0]);
-            check('ancestor: the clades place a2 by X\'s genus, the Color-by finds none on it (Alpha 4 vs 3, no value 3 vs 4)',
-                rowCount(mine, 'Alpha') === '4' && rowCount(theirs, 'Alpha') === '3' && rowCount(mine, 'no value') === '3' && rowCount(theirs, 'no value') === '4',
+            check('ancestor: the clades place a2 by X\'s genus, the Color-by finds none on it (Alpha 4 vs 3, no value 5 vs 6)',
+                rowCount(mine, 'Alpha') === '4' && rowCount(theirs, 'Alpha') === '3' && rowCount(mine, 'no value') === '5' && rowCount(theirs, 'no value') === '6',
                 mine.join(' | ') + ' // ' + theirs.join(' | '));
             check('ancestor: the same taxa in the same colours, so only the counts differ', ['Alpha', 'Beta'].every((g) => fillOf(legend(), g) && fillOf(legend(), g) === fillOf(colorCard(), g)),
                 ['Alpha', 'Beta'].map((g) => fillOf(legend(), g) + ' vs ' + fillOf(colorCard(), g)).join('; '));
-            // inside Y every tip names Beta itself: the two cards agree there
+            // inside Y every placed tip names Beta itself, and W's two are
+            // unplaced on both cards: the two agree there
             const tree = Array.isArray(trees) ? trees[0] : trees;
             const whole = viewer.getViewState();
             viewer.applyViewState(Object.assign({}, whole, {subtree: nodeNamed(tree, 'Y').viewId})); await settle();
-            check('ancestor, a view of Y: Beta 4 on both cards and no "no value": the rank card leaves', !legend() && rowCount(textsOf(colorCard()), 'Beta') === '4'
-                && !textsOf(colorCard()).includes('no value'), legendTexts().join(' | ') + ' // ' + textsOf(colorCard()).join(' | '));
-            // inside Z nothing is placed and no host is named: each card is a
-            // lone "no value" row; an empty rank card is never a repeat
-            viewer.applyViewState(Object.assign({}, whole, {subtree: nodeNamed(tree, 'Z').viewId})); await settle();
-            await setColorBy('Host');
-            check('ancestor, a view of Z, Color-by Host: an empty rank card is no repeat, both stay',
-                legendTexts()[0] === 'Genus clades' && rowCount(legendTexts(), 'no value') === '3' && textsOf(colorCard())[0] === 'Host' && rowCount(textsOf(colorCard()), 'no value') === '3',
+            check('ancestor, a view of Y: Beta 4 and no value 2 on the Color-by card, as the clades would say: the rank card leaves',
+                !legend() && rowCount(textsOf(colorCard()), 'Beta') === '4' && rowCount(textsOf(colorCard()), 'no value') === '2',
                 legendTexts().join(' | ') + ' // ' + textsOf(colorCard()).join(' | '));
+            // inside Z no clade is on screen: no clades card at all, the
+            // desktop's rule (it used to be a lone "no value" row here)
+            await setColorBy('Host');
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {subtree: nodeNamed(tree, 'Z').viewId})); await settle();
+            check('ancestor, a view of Z (no clade on screen), Color-by Host: no clades card; the Host card is there',
+                !legend() && textsOf(colorCard())[0] === 'Host' && rowCount(textsOf(colorCard()), 'no value') === '3',
+                legendTexts().join(' | ') + ' // ' + textsOf(colorCard()).join(' | '));
+            // inside W the two tips are swept into the Beta clade, none
+            // placed: a clade is on screen, so the card stays, its only row
+            // "no value"; with no host there either, each card is a lone
+            // "no value 2", and a card without a taxon row is never a repeat
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {subtree: nodeNamed(tree, 'W').viewId})); await settle();
+            check('ancestor, a view of W (swept into Beta, none placed), Color-by Host: both cards stay, each a lone "no value 2"',
+                legendTexts()[0] === 'Genus clades' && rowCount(legendTexts(), 'no value') === '2' && !legendTexts().includes('Beta')
+                && textsOf(colorCard())[0] === 'Host' && rowCount(textsOf(colorCard()), 'no value') === '2',
+                legendTexts().join(' | ') + ' // ' + textsOf(colorCard()).join(' | '));
+            // the whole tree with X and Y folded: the rows on screen are the
+            // two collapsed clades and Z's tips; a collapsed clade is a row
+            // in a clade, as for the marks, so the card stays
+            viewer.applyViewState(Object.assign({}, whole, {collapsed: [nodeNamed(tree, 'X').viewId, nodeNamed(tree, 'Y').viewId]})); await settle();
+            check('ancestor, X and Y collapsed: the folded clades are rows in clades, the clades card stays',
+                legendTexts()[0] === 'Genus clades' && qa('path.aptx-collapsed').length === 2,
+                legendTexts().join(' | ') + ' / ' + qa('path.aptx-collapsed').length + ' wedges');
 
             document.body.insertAdjacentHTML('beforeend', '<div id="p2" style="position:absolute;inset:0;background:#fff"></div>');
             const q2 = (s) => document.querySelector('#p2 ' + s);
