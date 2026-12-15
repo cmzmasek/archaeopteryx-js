@@ -2733,11 +2733,18 @@ model cached per rank until `rankTreeEdited()` (from `refreshVisualizations
 (edited)`); when a rank's model is first built and it carries `conflicts`,
 one `say('note', 'warn', …)` line names how many internal nodes annotated at
 the rank the tips contradict, with the first (the node and its taxon, the
-tip and its taxon), so the console and the diagnostics report carry it. Colours: `rankDealColors` writes the taxa, most tips first, into
-`_vis.colorMemory['rank:<rank>']` with `extendedPaletteColor` — or, when a
-categorical Color-by is on whose memory names EVERY taxon of the rank, that
-Color-by's colours — once per rank per session; a swatch click goes through
-`setColorOverride` unchanged. `rankBranchColor(node)` is the clade's colour
+tip and its taxon), so the console and the diagnostics report carry it.
+Colours: `rankDealColors` deals `RANK_COLOR_PALETTE` (the desktop's ten,
+apart from the Color-by's) through `extendedPaletteColor` over the whole
+tree's taxa in name order (code-unit order, as the desktop sorts) into
+`_vis.colorMemory['rank:<rank>']`, once per rank per launch; a swatch click
+goes through `setColorOverride` unchanged. `rankColorOf(taxon)` is the
+colour drawn: the user's pick on the clades card when there is one; else
+`rankSharedColor(taxon)`, the colour the categorical Color-by on screen
+gives that name (the spelling exactly, else case aside, among several such
+values the one on most tips), read live, so the marks follow the Color-by
+menu and a pick on its card; else the dealt colour.
+`rankBranchColor(node)` is the clade's colour
 for a node in `cladeOf`, null for a tip not in `tipTaxon`; read first in
 `makeBranchColor` (so the file's branch colours yield), in
 `makeNodeStrokeColor` after the Color-by and a style, in `hoverGlowColor`
