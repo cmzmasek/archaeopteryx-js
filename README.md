@@ -243,7 +243,12 @@ and two switches, both off until asked for:
 
 Either switch brings up a legend card of the Color-by's kind — a count per
 taxon over the tips on screen, a **no value** row for the tips the file does
-not place, a swatch you click to change a colour, `[reset colors]`. The
+not place, a swatch you click to change a colour, `[reset colors]` — unless
+it would only repeat the Color-by card: the same taxa, each in the same
+colour with the same count, and the same **no value** row, as when the
+Color-by and the clades are on one rank. Then it is left out, on screen and
+in a download, and the Color-by card keys the clades as well (the desktop's
+rule since its 0.11.214); a colour picked there recolours them too. The
 colours are the marks' own: a palette of ten, the desktop's, apart from the
 Color-by's and dealt over the rank's taxa in name order, so a genus box and
 a host dot no longer come out in one and the same colour. A taxon the Color-by legend
@@ -2739,7 +2744,11 @@ the wedge. Legend: `rankVis()` builds a candidate-shaped record (`kind:
 'rank'`, `label: '<Rank> clades'`, values = the taxa with a placed tip on
 screen, counts over the displayed, uncollapsed tips, `total` / `coverage`)
 and `addLegends` draws it with `drawLegendCard` under the colour and shape
-cards, outside their Visualizations gate; class `legendRank`, in
+cards, outside their Visualizations gate, unless `rankLegendRepeats(rankVis,
+colorVis)` finds it would only repeat the Color-by card drawn above (a
+categorical Color-by, the same values on screen, each with the same count
+and the same colour after `d3.color` normalising, the same "no value" count;
+an empty rank card never repeats); class `legendRank`, in
 `WINDOW_LEGEND_CLASSES` so the full-size export stacks it. Marks
 (`drawRankMarks`, a `g.aptx-rankmarks` [marks, names] at the end of the
 tree group): the rows on screen (tips and collapsed clades) grouped by

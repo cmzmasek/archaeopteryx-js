@@ -7,6 +7,20 @@ users see a change only when a version is cut.
 
 ## Unreleased
 
+### Changed
+- **One legend where the clades' card would only repeat the Color-by's.**
+  With Colorize subtrees or the clade marks on, the "Genus clades" card (or
+  whichever rank is chosen) is no longer drawn, on screen or in a downloaded
+  figure, where it would say exactly what the Color-by card above it says:
+  the same taxa, each in the same colour with the same count, and the same
+  "no value" row, as when the Color-by and the clades are on the same rank.
+  The one card then keys both: a clade wears the Color-by's colour of a taxon
+  the Color-by also shows, so a colour picked there recolours the clades
+  too. Where anything differs both cards stay: another field, a gradient, a
+  colour picked on the clades' card other than the Color-by's, a tip the
+  clades place by an ancestor's taxon where the Color-by finds no value. The
+  desktop's rule since its 0.11.214.
+
 ## 3.29.0 — 2026-12-08
 
 ### Added

@@ -26,6 +26,10 @@
 //                      the clade's root in rectangular, sectors in the radial
 //                      layouts, the names where the bars' are
 //   ?none=1            a tree without a rank: no section, no legend, no keys
+//   ?repeat=1          the rank card left out only where it repeats the
+//                      Color-by card: counts that differ (a tip placed by its
+//                      ancestor, a taxonomy against a property), a view where
+//                      they agree, an empty rank card
 //   ?shot=1            draw everything and stop (for a screenshot)
 (async function () {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -105,6 +109,82 @@
             const inside = forester.getAllExternalNodes(xClade.node).every((n) => { const dx = n.ux - xClade.node.ux, dy = n.uy - xClade.node.uy; if (Math.hypot(dx, dy) < 1e-9) { return true; } let d = Math.atan2(dy, dx) - a0; while (d < 0) { d += 2 * Math.PI; } return d <= span + 1e-9; });
             check('zero: every tip of the clade lies in its wedge (five on the root itself)', inside);
             check('zero: the name stands past the wedge\'s mouth along the root\'s spoke', (() => { const t = qa('g.aptx-rankmarks > g:nth-child(2) > text').find((x) => x.textContent === 'X'); const d = Math.atan2(+t.getAttribute('y') - xClade.node.uy, +t.getAttribute('x') - xClade.node.ux); let dev = d - xClade.node.uangle; dev = Math.atan2(Math.sin(dev), Math.cos(dev)); return Math.abs(dev) < 0.2; })());
+            finish();
+            return;
+        }
+        if (params.get('repeat')) {
+            // The rank card is left out only where it would REPEAT the
+            // Color-by card (the desktop's rule since 0.11.214, his word
+            // 2026-12-15). The Caliciviridae tree places every tip by its own
+            // Genus, so there the two only ever differ by a colour; these
+            // trees make them differ by a count alone, the taxa and colours
+            // the same. "ancestor": X names Alpha for a2, which names none
+            // itself, so the clades place it and the Color-by does not (and
+            // the "no value" rows differ too). "crossed": a4's taxonomy says
+            // Beta and its Genus property Alpha; the clades read the
+            // taxonomy, the Color-by the property: Alpha 3 vs 4, Beta 5 vs 4,
+            // and no "no value" row on either card.
+            const genus = (g) => '<property ref="vipr:Genus" datatype="xsd:string" applies_to="node">' + g + '</property>';
+            const host = (h) => '<property ref="vipr:Host" datatype="xsd:string" applies_to="node">' + h + '</property>';
+            const tip = (name, inner) => '<clade><name>' + name + '</name><branch_length>0.1</branch_length>' + inner + '</clade>';
+            const node = (name, inner, kids) => '<clade><name>' + name + '</name><branch_length>0.2</branch_length>' + kids + inner + '</clade>';
+            const doc = (body) => '<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade><name>root</name>' + body + '</clade></phylogeny></phyloxml>';
+            const ancestorXml = doc(
+                node('X', genus('Alpha'), tip('a1', genus('Alpha') + host('h1')) + tip('a2', host('h1')) + tip('a3', genus('Alpha') + host('h1')) + tip('a4', genus('Alpha') + host('h1')))
+                + node('Y', '', tip('b1', genus('Beta') + host('h2')) + tip('b2', genus('Beta') + host('h2')) + tip('b3', genus('Beta') + host('h2')) + tip('b4', genus('Beta') + host('h2')))
+                + node('Z', '', tip('c1', '') + tip('c2', '') + tip('c3', '')));
+            const crossedXml = doc(
+                node('X', '', tip('a1', genus('Alpha') + host('h1')) + tip('a2', genus('Alpha') + host('h1')) + tip('a3', genus('Alpha') + host('h1'))
+                    + tip('a4', '<taxonomy><scientific_name>Beta</scientific_name><rank>genus</rank></taxonomy>' + genus('Alpha') + host('h1')))
+                + node('Y', '', tip('b1', genus('Beta') + host('h2')) + tip('b2', genus('Beta') + host('h2')) + tip('b3', genus('Beta') + host('h2')) + tip('b4', genus('Beta') + host('h2'))));
+            const colorCard = () => q('g.legendLabelColor');
+            const textsOf = (card) => card ? [...card.querySelectorAll('text')].map((t) => t.textContent) : [];
+            const rowCount = (texts, name) => texts.indexOf(name) >= 0 ? texts[texts.indexOf(name) + 1] : null;
+            const fillOf = (card, name) => { const els = card ? [...card.querySelectorAll('rect, text')] : []; let rect = null;
+                for (const el of els.slice(1)) {
+                    if (el.tagName === 'rect') { if (el.style.fill && el.style.fill !== 'transparent' && el.style.fill !== 'none') { rect = el; } }
+                    else if (rect && el.textContent === name) { return rect.style.fill; }
+                } return null; };
+            const config = {initialVisualization: 'Genus', cladeRank: 'genus', colorizeByRank: true};
+            const setColorBy = async (text) => { const s = byId('lcs_menu'); const opt = [...s.options].find((o) => o.text === text);
+                s.value = opt.value; s.dispatchEvent(new Event('change', {bubbles: true})); await settle(); };
+            const nodeNamed = (tree, name) => { let hit = null; forester.preOrderTraversalAll(tree, (n) => { if (n.name === name) { hit = n; } }); return hit; };
+
+            let trees = archaeopteryx.parseTrees('ancestor.xml', ancestorXml);
+            let viewer = archaeopteryx.launch('#p', trees, config);
+            await viewer.ready; await settle();
+            let mine = legendTexts(); let theirs = textsOf(colorCard());
+            check('ancestor: the Color-by is Genus, the clades are by genus', theirs[0] === 'Genus' && mine[0] === 'Genus clades', theirs[0] + ' / ' + mine[0]);
+            check('ancestor: the clades place a2 by X\'s genus, the Color-by finds none on it (Alpha 4 vs 3, no value 3 vs 4)',
+                rowCount(mine, 'Alpha') === '4' && rowCount(theirs, 'Alpha') === '3' && rowCount(mine, 'no value') === '3' && rowCount(theirs, 'no value') === '4',
+                mine.join(' | ') + ' // ' + theirs.join(' | '));
+            check('ancestor: the same taxa in the same colours, so only the counts differ', ['Alpha', 'Beta'].every((g) => fillOf(legend(), g) && fillOf(legend(), g) === fillOf(colorCard(), g)),
+                ['Alpha', 'Beta'].map((g) => fillOf(legend(), g) + ' vs ' + fillOf(colorCard(), g)).join('; '));
+            // inside Y every tip names Beta itself: the two cards agree there
+            const tree = Array.isArray(trees) ? trees[0] : trees;
+            const whole = viewer.getViewState();
+            viewer.applyViewState(Object.assign({}, whole, {subtree: nodeNamed(tree, 'Y').viewId})); await settle();
+            check('ancestor, a view of Y: Beta 4 on both cards and no "no value": the rank card leaves', !legend() && rowCount(textsOf(colorCard()), 'Beta') === '4'
+                && !textsOf(colorCard()).includes('no value'), legendTexts().join(' | ') + ' // ' + textsOf(colorCard()).join(' | '));
+            // inside Z nothing is placed and no host is named: each card is a
+            // lone "no value" row; an empty rank card is never a repeat
+            viewer.applyViewState(Object.assign({}, whole, {subtree: nodeNamed(tree, 'Z').viewId})); await settle();
+            await setColorBy('Host');
+            check('ancestor, a view of Z, Color-by Host: an empty rank card is no repeat, both stay',
+                legendTexts()[0] === 'Genus clades' && rowCount(legendTexts(), 'no value') === '3' && textsOf(colorCard())[0] === 'Host' && rowCount(textsOf(colorCard()), 'no value') === '3',
+                legendTexts().join(' | ') + ' // ' + textsOf(colorCard()).join(' | '));
+
+            document.body.insertAdjacentHTML('beforeend', '<div id="p2" style="position:absolute;inset:0;background:#fff"></div>');
+            const q2 = (s) => document.querySelector('#p2 ' + s);
+            trees = archaeopteryx.parseTrees('crossed.xml', crossedXml);
+            viewer = archaeopteryx.launch('#p2', trees, config);
+            await viewer.ready; await settle();
+            mine = textsOf(q2('g.legendRank')); theirs = textsOf(q2('g.legendLabelColor'));
+            check('crossed: a4\'s taxonomy says Beta, its property Alpha: Alpha 3 vs 4, Beta 5 vs 4, no "no value" on either; both cards stay',
+                rowCount(mine, 'Alpha') === '3' && rowCount(theirs, 'Alpha') === '4' && rowCount(mine, 'Beta') === '5' && rowCount(theirs, 'Beta') === '4'
+                && !mine.includes('no value') && !theirs.includes('no value'), mine.join(' | ') + ' // ' + theirs.join(' | '));
+            check('crossed: the same taxa in the same colours', ['Alpha', 'Beta'].every((g) => fillOf(q2('g.legendRank'), g) && fillOf(q2('g.legendRank'), g) === fillOf(q2('g.legendLabelColor'), g)),
+                ['Alpha', 'Beta'].map((g) => fillOf(q2('g.legendRank'), g) + ' vs ' + fillOf(q2('g.legendLabelColor'), g)).join('; '));
             finish();
             return;
         }
@@ -315,67 +395,104 @@
         const colorVisOn = byId('vis_cb') && byId('vis_cb').checked;
         check('Colorize: ten clade colours on the branches, and the default (the unplaced tips, the mixed nodes)',
             strokes().size === 11 && strokes().has(DEFAULT_BRANCH), strokes().size + ': ' + [...strokes()].join(' '));
-        check('Colorize: the legend is up, titled by the rank, a row per genus and a "no value" row',
-            legendTexts()[0] === 'Genus clades' && legendTexts().includes('Vesivirus') && legendTexts().includes('no value'), legendTexts().join(' | '));
-        check('Colorize: the legend counts the placed tips, 87, and the unplaced, 10',
-            legendTexts().includes('23') && legendTexts().includes('17') && legendTexts()[legendTexts().length - 1] === '10', legendTexts().slice(-4).join(' '));
-        check('Colorize: every swatch colour is on a branch', swatchFills().length === 10 && swatchFills().every((f) => strokes().has(f)),
-            swatchFills().filter((f) => !strokes().has(f)).join(' '));
-        // the Color-by shows the same field (Genus): the clade colours are its colours
-        const colorLegend = q('g.legendLabelColor');
-        if (colorLegend && colorVisOn) {
-            // a legend card: the title, then per row a swatch rect and the
-            // row's text and count -- read name -> colour off each card
-            const colorsOf = (card) => { const m = {}; let rect = null;
-                [...card.querySelectorAll('rect, text')].slice(1).forEach((el) => {
-                    if (el.tagName === 'rect') { if (el.style.fill && el.style.fill !== 'transparent' && el.style.fill !== 'none') { rect = el; } }
-                    else if (rect && !/^\d+$/.test(el.textContent) && !/^\[/.test(el.textContent)) { m[el.textContent] = rect.style.fill; rect = null; }
-                }); return m; };
-            const rows = [...colorLegend.querySelectorAll('text')].map((t) => t.textContent);
-            check('Colorize: the Color-by legend shows Genus', rows[0] === 'Genus', rows[0]);
-            const theirs = colorsOf(colorLegend);
-            const mine = colorsOf(legend());
-            const genera = Object.keys(mine);
-            check('Colorize: the clade colours are the Color-by\'s, genus for genus',
-                genera.length === 10 && genera.every((g) => theirs[g] === mine[g]),
-                genera.filter((g) => theirs[g] !== mine[g]).map((g) => g + ': ' + theirs[g] + ' vs ' + mine[g]).join('; ') || genera.length);
-            // the marks' own palette (the desktop's RANK_PALETTE since its 0.11.198):
-            // with the Color-by on another field every genus wears a rank
-            // colour, dealt in name order; back on Genus, the Color-by's again
-            const setColorBy = async (text) => { const s = byId('lcs_menu'); const opt = [...s.options].find((o) => o.text === text);
-                s.value = opt.value; s.dispatchEvent(new Event('change', {bubbles: true})); await settle(); };
-            const RANK_PALETTE = ['#9467bd', '#008695', '#e7298a', '#999933', '#8c785d', '#ee8866', '#8da0cb', '#68855c', '#a06177', '#a6761d'];
-            const rgb = (hex) => 'rgb(' + [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)).join(', ') + ')';
-            await setColorBy('Host');
-            const own = colorsOf(legend());
-            const sorted = Object.keys(own).sort();
-            check('Color-by Host: every genus wears the rank palette, dealt in name order (Bavovirus first)',
-                sorted.length === 10 && sorted.every((g, i) => own[g] === rgb(RANK_PALETTE[i])),
-                sorted.map((g, i) => g + ': ' + own[g] + (own[g] === rgb(RANK_PALETTE[i]) ? '' : ' != ' + rgb(RANK_PALETTE[i]))).join('; '));
-            const hostColors = Object.values(colorsOf(q('g.legendLabelColor')));
-            check('Color-by Host: no genus wears a host\'s colour', hostColors.length > 0 && sorted.every((g) => !hostColors.includes(own[g])), hostColors.length);
-            check('Color-by Host: the branches wear the rank colours', sorted.every((g) => strokes().has(own[g])), [...strokes()].join(' '));
-            await setColorBy('Genus');
-            const back = colorsOf(legend());
-            check('Color-by Genus again: the clade colours are the Color-by\'s once more', genera.every((g) => back[g] === theirs[g]),
-                genera.filter((g) => back[g] !== theirs[g]).join(' '));
-            // a swatch pick on the rank legend outranks the shared colour, and
-            // "[reset colors]" hands the shared colour back
-            const rankHit = () => [...legend().querySelectorAll('title')].find((t) => /click to change the color for "Norovirus"/.test(t.textContent)).parentNode;
-            const hitBox = rankHit().getBoundingClientRect();
-            rankHit().dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, clientX: hitBox.left + 4, clientY: hitBox.top + 4})); await sleep(400);
+        // The Color-by opens on Genus, the very field the clades are cut by:
+        // without it the one-card rule below is never entered.
+        const colorLegend = () => q('g.legendLabelColor');
+        const cardTexts = (card) => card ? [...card.querySelectorAll('text')].map((t) => t.textContent) : [];
+        // a legend card: the title, then per row a swatch rect and the
+        // row's text and count -- read name -> colour off each card
+        const colorsOf = (card) => { const m = {}; let rect = null;
+            if (!card) { return m; }
+            [...card.querySelectorAll('rect, text')].slice(1).forEach((el) => {
+                if (el.tagName === 'rect') { if (el.style.fill && el.style.fill !== 'transparent' && el.style.fill !== 'none') { rect = el; } }
+                else if (rect && !/^\d+$/.test(el.textContent) && !/^\[/.test(el.textContent)) { m[el.textContent] = rect.style.fill; rect = null; }
+            }); return m; };
+        const setColorBy = async (text) => { const s = byId('lcs_menu'); const opt = [...s.options].find((o) => o.text === text);
+            s.value = opt.value; s.dispatchEvent(new Event('change', {bubbles: true})); await settle(); };
+        // a swatch's hit box on a card, by the row's name; a click on it opens the picker
+        const pickOn = async (card, name, hexValue) => {
+            const hit = [...card.querySelectorAll('title')].find((t) => t.textContent === 'click to change the color for "' + name + '"').parentNode;
+            const box = hit.getBoundingClientRect();
+            hit.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, clientX: box.left + 4, clientY: box.top + 4})); await sleep(400);
             const dlg = byId('color_picker_dialog');
-            check('the rank legend\'s swatch opens the picker', !!dlg && dlg.open !== false, !!dlg);
-            const hex = dlg.querySelector('input'); hex.value = '#123456'; hex.dispatchEvent(new Event('input', {bubbles: true})); await settle();
-            check('a picked colour wins over the shared one, on the legend and the branches', colorsOf(legend()).Norovirus === 'rgb(18, 52, 86)' && strokes().has('rgb(18, 52, 86)'),
-                colorsOf(legend()).Norovirus + ' / ' + [...strokes()].join(' '));
-            dlg.querySelector('.aptx-dialog-close').click(); await sleep(300);
-            // a chip's text element carries its tooltip as a child: match its own text
-            const resetChip = [...legend().querySelectorAll('text')].find((t) => t.firstChild && t.firstChild.nodeValue === '[reset colors]');
-            check('the card offers [reset colors]', !!resetChip, legendTexts().filter((t) => /^\[/.test(t)).join(' | '));
-            resetChip.dispatchEvent(new MouseEvent('click', {bubbles: true})); await settle();
-            check('reset: the shared colour is back', colorsOf(legend()).Norovirus === theirs.Norovirus, colorsOf(legend()).Norovirus + ' vs ' + theirs.Norovirus);
-        }
+            const opened = !!dlg && dlg.open !== false;
+            if (opened) {
+                const hex = dlg.querySelector('input'); hex.value = hexValue; hex.dispatchEvent(new Event('input', {bubbles: true})); await settle();
+                dlg.querySelector('.aptx-dialog-close').click(); await sleep(300);
+            }
+            return opened;
+        };
+        // a chip's text element carries its tooltip as a child: match its own text
+        const resetOn = async (card) => {
+            const chip = card ? [...card.querySelectorAll('text')].find((t) => t.firstChild && t.firstChild.nodeValue === '[reset colors]') : null;
+            if (chip) { chip.dispatchEvent(new MouseEvent('click', {bubbles: true})); await settle(); }
+            return !!chip;
+        };
+        check('the tree opens on Color-by Genus, its card drawn (the fixture enters the one-card rule)',
+            colorVisOn && cardTexts(colorLegend())[0] === 'Genus', colorVisOn + ' ' + cardTexts(colorLegend())[0]);
+        // The rank card would say what the Color-by card says -- the same ten
+        // genera in the same colours with the same counts -- so it is left
+        // out and the one card keys both (the desktop's rule since 0.11.214).
+        check('Colorize, Color-by Genus: no rank card, it would only repeat the Color-by card', !legend(), legendTexts().join(' | '));
+        const one = cardTexts(colorLegend());
+        check('Colorize, Color-by Genus: the one card counts the placed tips, 87, and the unplaced, 10',
+            one.includes('Vesivirus') && one.includes('23') && one.includes('17') && one[one.length - 2] === 'no value' && one[one.length - 1] === '10',
+            one.slice(-4).join(' '));
+        const theirs = colorsOf(colorLegend());
+        const genera = Object.keys(theirs);
+        check('Colorize, Color-by Genus: every genus of the one card wears its colour on the branches',
+            genera.length === 10 && genera.every((g) => strokes().has(theirs[g])),
+            genera.filter((g) => !strokes().has(theirs[g])).join(' ') || genera.length);
+        // a swatch picked on the one card recolours the clades too, and the
+        // rank card stays out: the two still say the same
+        check('Color-by Genus: the one card\'s swatch opens the picker', await pickOn(colorLegend(), 'Norovirus', '#654321'));
+        check('a colour picked on the one card reaches the clades\' branches; still no rank card',
+            colorsOf(colorLegend()).Norovirus === 'rgb(101, 67, 33)' && strokes().has('rgb(101, 67, 33)') && !legend(),
+            colorsOf(colorLegend()).Norovirus + ' / ' + [...strokes()].join(' ') + ' / ' + legendTexts()[0]);
+        check('the one card offers [reset colors], and it puts the colour back', await resetOn(colorLegend())
+            && colorsOf(colorLegend()).Norovirus === theirs.Norovirus && strokes().has(theirs.Norovirus) && !strokes().has('rgb(101, 67, 33)'),
+            colorsOf(colorLegend()).Norovirus + ' vs ' + theirs.Norovirus);
+
+        // the marks' own palette (the desktop's RANK_PALETTE since its 0.11.198):
+        // with the Color-by on another field every genus wears a rank
+        // colour, dealt in name order, and the rank card is up: it says
+        // something the Color-by card does not
+        const RANK_PALETTE = ['#9467bd', '#008695', '#e7298a', '#999933', '#8c785d', '#ee8866', '#8da0cb', '#68855c', '#a06177', '#a6761d'];
+        const rgb = (hex) => 'rgb(' + [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16)).join(', ') + ')';
+        await setColorBy('Host');
+        check('Color-by Host: the rank card is up, titled by the rank, a row per genus and a "no value" row',
+            legendTexts()[0] === 'Genus clades' && legendTexts().includes('Vesivirus') && legendTexts().includes('no value'), legendTexts().join(' | '));
+        check('Color-by Host: the rank card counts the placed tips, 87, and the unplaced, 10',
+            legendTexts().includes('23') && legendTexts().includes('17') && legendTexts()[legendTexts().length - 1] === '10', legendTexts().slice(-4).join(' '));
+        check('Color-by Host: every swatch colour is on a branch', swatchFills().length === 10 && swatchFills().every((f) => strokes().has(f)),
+            swatchFills().filter((f) => !strokes().has(f)).join(' '));
+        const own = colorsOf(legend());
+        const sorted = Object.keys(own).sort();
+        check('Color-by Host: every genus wears the rank palette, dealt in name order (Bavovirus first)',
+            sorted.length === 10 && sorted.every((g, i) => own[g] === rgb(RANK_PALETTE[i])),
+            sorted.map((g, i) => g + ': ' + own[g] + (own[g] === rgb(RANK_PALETTE[i]) ? '' : ' != ' + rgb(RANK_PALETTE[i]))).join('; '));
+        const hostColors = Object.values(colorsOf(colorLegend()));
+        check('Color-by Host: no genus wears a host\'s colour', hostColors.length > 0 && sorted.every((g) => !hostColors.includes(own[g])), hostColors.length);
+        check('Color-by Host: the branches wear the rank colours', sorted.every((g) => strokes().has(own[g])), [...strokes()].join(' '));
+        await setColorBy('Genus');
+        check('Color-by Genus again: the clade colours are the Color-by\'s once more, and the rank card leaves',
+            !legend() && genera.every((g) => strokes().has(theirs[g])), legendTexts()[0] + ' / ' + genera.filter((g) => !strokes().has(theirs[g])).join(' '));
+        // a swatch pick on the rank card outranks the shared colour: the two
+        // cards then differ, and both stay; "[reset colors]" hands the shared
+        // colour back, and the rank card leaves again
+        await setColorBy('Host');
+        check('the rank card\'s swatch opens the picker', await pickOn(legend(), 'Norovirus', '#123456'));
+        check('a picked colour wins over the palette, on the rank card and the branches', colorsOf(legend()).Norovirus === 'rgb(18, 52, 86)' && strokes().has('rgb(18, 52, 86)'),
+            colorsOf(legend()).Norovirus + ' / ' + [...strokes()].join(' '));
+        await setColorBy('Genus');
+        const picked = colorsOf(legend());
+        check('Color-by Genus, a colour picked on the rank card: the cards differ and both stay', !!legend() && !!colorLegend(), legendTexts()[0] + ' / ' + cardTexts(colorLegend())[0]);
+        check('... the picked genus keeps its pick, every other wears the Color-by\'s colour', picked.Norovirus === 'rgb(18, 52, 86)' && strokes().has('rgb(18, 52, 86)')
+            && genera.filter((g) => g !== 'Norovirus').every((g) => picked[g] === theirs[g]),
+            genera.filter((g) => picked[g] !== (g === 'Norovirus' ? 'rgb(18, 52, 86)' : theirs[g])).join(' '));
+        check('the rank card offers [reset colors]: the shared colour is back and the rank card leaves (a repeat again)', await resetOn(legend())
+            && !legend() && strokes().has(theirs.Norovirus) && !strokes().has('rgb(18, 52, 86)'),
+            legendTexts()[0] + ' / ' + [...strokes()].join(' '));
         // off again: the default colour alone
         byId('rank_color_cb').click(); await settle();
         check('Colorize off: one branch colour, no legend', strokes().size === 1 && !legend(), [...strokes()].join(' '));
@@ -383,8 +500,17 @@
         // ---- Annotate clades ----
         byId('rank_marks_cb').click(); await settle();
         check('Annotate: 17 marks, one per clade on screen', bars().length === 17, bars().length);
-        check('Annotate: the legend is up again', legendTexts()[0] === 'Genus clades');
         const paintOf = (b) => b.tagName === 'path' ? b.style.stroke : b.style.fill;
+        // the marks alone, the Color-by on Genus: one card keys them (the
+        // measurement of 2026-12-14 that brought the rule here)
+        const oneFills = Object.values(colorsOf(colorLegend()));
+        check('Annotate, Color-by Genus: no rank card; every mark wears its genus\'s colour on the one card',
+            !legend() && oneFills.length === 10 && bars().every((b) => oneFills.includes(paintOf(b))),
+            legendTexts()[0] + ' / ' + bars().map(paintOf).filter((f) => !oneFills.includes(f)).join(' '));
+        // the rest runs with the Color-by on Host, where the rank card says
+        // something of its own
+        await setColorBy('Host');
+        check('Annotate, Color-by Host: the rank card is up again', legendTexts()[0] === 'Genus clades', legendTexts()[0]);
         check('Annotate: every mark wears its taxon\'s swatch colour', bars().every((b) => swatchFills().includes(paintOf(b))),
             bars().map(paintOf).filter((f) => !swatchFills().includes(f)).join(' '));
         check('Annotate: a mark names its clade and its rows', bars().every((b) => /\(\d+ rows?\)$/.test(b.querySelector('title').textContent)),
@@ -466,14 +592,26 @@
             // a collapsed clade inside the Norovirus clade: its wedge wears the
             // clade's colour when no Color-by paints it
             const inner = big.node.children.find((c) => c.children && c.children.length > 1) || big.node.children[0];
-            byId('vis_cb').click(); await settle();
+            // (the Visualizations go off AFTER the view state: one that names a
+            // Color-by switches them on, and until 2026-12-15 this read a wedge
+            // the Color-by Genus painted, its colour the clade's only because
+            // the two shared it)
             viewer.applyViewState(Object.assign({}, viewer.getViewState(), {collapsed: [inner.viewId]})); await settle();
+            if (byId('vis_cb').checked) {
+                byId('vis_cb').click(); await settle();
+            }
             const wedge = q('path.aptx-collapsed');
-            check('collapsed: the wedge inside the Norovirus clade is filled in its colour', wedge && wedge.style.fill === noroColor,
-                wedge ? wedge.style.fill + ' vs ' + noroColor : 'no wedge');
+            check('collapsed: with the Visualizations off, the wedge inside the Norovirus clade is filled in its colour',
+                !byId('vis_cb').checked && wedge && wedge.style.fill === noroColor,
+                wedge ? wedge.style.fill + ' vs ' + noroColor + ', Visualizations ' + (byId('vis_cb').checked ? 'on' : 'off') : 'no wedge');
             check('collapsed: the wedge stands for its rows in the marks: still 17 bars', bars().length === 17, bars().length);
             check('collapsed: the bars still stand 16 px past the farthest label', gapOk(barLeft() - labelsRight()), (barLeft() - labelsRight()).toFixed(1));
-            viewer.applyViewState(noro); byId('vis_cb').click(); await settle();
+            // a view state naming a Color-by switches the Visualizations on
+            // itself: a click after it would switch them off again
+            viewer.applyViewState(noro); await settle();
+            if (!byId('vis_cb').checked) {
+                byId('vis_cb').click(); await settle();
+            }
             // the collapsed clade's label counts as a label: fold the clade
             // holding the farthest tip; named by the Color-by ("Salovirus ·
             // 3 tips"), its label sits past that tip's wedge, the farthest of all

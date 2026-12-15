@@ -3038,9 +3038,11 @@ function (root, d3, forester, phyloXml) {
         let y = _state.visualizationsLegendYpos;
         // The colour and shape legends follow the Visualizations switch: with
         // it off nothing is painted, so nothing should claim to be. The
-        // clades-by-rank card has its own switches.
+        // clades-by-rank card has its own switches, and is left out where it
+        // would only repeat the Color-by card (rankLegendRepeats).
+        let colorVis = null;
         if (_state.showVisualizations) {
-            let colorVis = currentColorVis();
+            colorVis = currentColorVis();
             let shapeVis = currentShapeVis();
             if (colorVis) {
                 y += drawLegendCard(LEGEND_LABEL_COLOR, x, y, colorVis, 'color') + 10;
@@ -3050,7 +3052,10 @@ function (root, d3, forester, phyloXml) {
             }
         }
         if (rankLegendShown()) {
-            drawLegendCard(LEGEND_RANK, x, y, rankVis(), 'color');
+            let rv = rankVis();
+            if (!rankLegendRepeats(rv, colorVis)) {
+                drawLegendCard(LEGEND_RANK, x, y, rv, 'color');
+            }
         }
     }
 
@@ -14461,6 +14466,38 @@ function (root, d3, forester, phyloXml) {
 
     function rankLegendShown() {
         return (rankColorizeOn() || rankMarksOn()) && rankClades() !== null && rankClades().clades.length > 0;
+    }
+
+    // Whether the rank card (rank) would only REPEAT the Color-by card drawn
+    // above it (color, null when none is drawn): the same taxa on screen, each
+    // in the same colour with the same count, and the same "no value" row.
+    // The rank card is then left out, on screen and so in every export, and
+    // the one card keys both: a clade wears the Color-by's colour of a taxon
+    // the Color-by also shows, so a swatch picked there recolours the marks
+    // too. Anything different keeps both cards: another field, a gradient, a
+    // colour picked on the rank card other than the Color-by's, a tip placed
+    // by its ancestor's taxon where the Color-by finds no value (the counts
+    // differ), a taxon spelt otherwise; an empty rank card (no tip on screen
+    // placed) is never a repeat. Like the desktop, the cards' rows are
+    // compared, not tip by tip, and a pick is judged by the colour drawn. The
+    // desktop's rule since its 0.11.214 (Christian, 2026-12-15: "adopt their
+    // rule").
+    function rankLegendRepeats(rank, color) {
+        if (!rank || !color || colorModeOf(color) !== 'category' || !color.categoryScale
+            || rank.values.length === 0 || rank.values.length !== color.values.length
+            || (rank.total - rank.coverage) !== (color.total - color.coverage)) {
+            return false;
+        }
+        let theirs = new Set(color.values);
+        let sameColor = function (a, b) {
+            let ca = a ? d3.color(a) : null;
+            let cb = b ? d3.color(b) : null;
+            return (ca && cb) ? ca.formatRgb() === cb.formatRgb() : a === b;
+        };
+        return rank.values.every(function (v) {
+            return theirs.has(v) && (rank.counts[v] || 0) === (color.counts[v] || 0)
+                && sameColor(rank.categoryScale(v), color.categoryScale(v));
+        });
     }
 
     // ---- the marks ----
