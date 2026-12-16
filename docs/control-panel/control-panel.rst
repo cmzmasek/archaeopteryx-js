@@ -408,29 +408,6 @@ Genome regions
      - where the gene symbols go: on the arrows (rectangular layout only), in a legend of the families, or nowhere
      - genome\_regions
 
-Clades by rank
---------------
-
-.. list-table::
-   :header-rows: 1
-   :widths: 24 56 20
-
-   * - Control
-     - What it does
-     - Shown for
-   * - Rank
-     - the taxonomic rank the clades are cut at, with how many taxa the tree names there and how many tips it places: by a tip's own taxonomy at that rank, a field named for the rank (Genus, family...), or the nearest ancestor annotated at it. A tip the file does not place does not vote
-     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
-   * - Colorize subtrees
-     - to paint the branches of every clade of one taxon at the chosen rank in that taxon's colour (a tip the file does not place keeps its branch grey); the colours are listed in a legend
-     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
-   * - Annotate clades
-     - to mark every clade of one taxon at the chosen rank with its taxon's name and a bar beside the tips or a shaded box over the clade (the Marks choice below)
-     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
-   * - Marks
-     - how Annotate clades marks a clade: a bar beside the tips (an arc in the circular layout, a swatch at the mouth of the wedge in the unrooted one), or a shaded box under the tree from the clade's root to the tips (a sector in the radial layouts)
-     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
-
 Heat Map
 --------
 
@@ -521,6 +498,29 @@ View & Tools
    * - |representatives|
      - select representative tips: one per group of close tips
      - all demos
+
+Clades by rank
+--------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 56 20
+
+   * - Control
+     - What it does
+     - Shown for
+   * - Rank
+     - the taxonomic rank the clades are cut at, with how many taxa the tree names there and how many tips it places: by a tip's own taxonomy at that rank, a field named for the rank (Genus, family...), or the nearest ancestor annotated at it. A tip the file does not place does not vote
+     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
+   * - Colorize subtrees
+     - to paint the branches of every clade of one taxon at the chosen rank in that taxon's colour (a tip the file does not place keeps its branch grey); the colours are listed in a legend
+     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
+   * - Annotate clades
+     - to mark every clade of one taxon at the chosen rank with its taxon's name and a bar beside the tips or a shaded box over the clade (the Marks choice below)
+     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
+   * - Marks
+     - how Annotate clades marks a clade: a bar beside the tips (an arc in the circular layout, a swatch at the mouth of the wedge in the unrooted one), or a shaded box under the tree from the clade's root to the tips (a sector in the radial layouts)
+     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
 
 Sizes
 -----
@@ -801,6 +801,12 @@ reference and are to be checked like any draft.
    * - Collapse/Uncollapse
      - fold the clade under this node into a wedge, or open it again; greyed for a tip and in the unrooted layout
      - all demos; with enableManualNodeSelection
+   * - Return to Whole Tree
+     - on the root of a subtree view, in the place of Switch to Subtree: show the whole tree again, as the whole-tree button of View & Tools does
+     - auspice
+   * - Move Up One Level
+     - on the root of a subtree view: show the clade one node further toward the root, as the up-one-level button of View & Tools does; not offered where that is the whole tree
+     - auspice
    * - Uncollapse Subtree
      - open every collapsed clade under this node; greyed when nothing below it is collapsed
      - all demos; with enableManualNodeSelection

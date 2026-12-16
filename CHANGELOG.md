@@ -8,6 +8,15 @@ users see a change only when a version is cut.
 ## Unreleased
 
 ### Changed
+- **The way back from a subtree view, in the node menu.** On the root of a
+  subtree view the node menu now offers **Return to Whole Tree** and **Move
+  Up One Level** (to the clade one node further toward the root; left out
+  where that is the whole tree), the same as the two buttons of View &
+  Tools. They take the place of "Switch to Subtree", which there only
+  re-entered the view already shown, and "Collapse/Uncollapse" is no longer
+  offered there: it folded the whole view into one wedge. The whole tree's
+  root offers neither, as before.
+- **Clades by rank moved below View & Tools** in the control panel.
 - **One legend where the clades' card would only repeat the Color-by's.**
   With Colorize subtrees or the clade marks on, the "Genus clades" card (or
   whichever rank is chosen) is no longer drawn, on screen or in a downloaded

@@ -118,6 +118,10 @@ const MENU_WORDS = {
         + 'sequence, properties and the rest, in a window to copy from',
     'Switch to Subtree': 'show only the clade under this node, as a tree of its own (for a tip, its parent\'s '
         + 'clade); the whole-tree button of View & Tools, or Esc, returns to the whole tree',
+    'Return to Whole Tree': 'on the root of a subtree view, in the place of Switch to Subtree: show the whole '
+        + 'tree again, as the whole-tree button of View & Tools does',
+    'Move Up One Level': 'on the root of a subtree view: show the clade one node further toward the root, as '
+        + 'the up-one-level button of View & Tools does; not offered where that is the whole tree',
     'Collapse/Uncollapse': 'fold the clade under this node into a wedge, or open it again; greyed for a tip and '
         + 'in the unrooted layout',
     'Uncollapse Subtree': 'open every collapsed clade under this node; greyed when nothing below it is collapsed',

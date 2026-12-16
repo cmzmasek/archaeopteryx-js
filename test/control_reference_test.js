@@ -189,7 +189,8 @@ test('the node menu: labels keyed without their value, words from the table or t
     assert.deepStrictEqual(pdbRows.rows.map((x) => x.name), ['Open PDB [entry]', 'Open PDB\u2026']);
     assert.deepStrictEqual(pdbRows.problems, []);
     // every entry the viewer builds has words
-    for (const label of ['Display Node Data', 'Switch to Subtree', 'Collapse/Uncollapse', 'Uncollapse Subtree',
+    for (const label of ['Display Node Data', 'Switch to Subtree', 'Return to Whole Tree', 'Move Up One Level',
+        'Collapse/Uncollapse', 'Uncollapse Subtree',
         'Swap Descendants', 'Ladderize Subtree', 'Reroot', 'Select/Deselect Node', 'Select/Deselect Tips',
         'Download Ext. Node Data', 'List Sequences in Fasta', 'Download Sequences in Fasta', 'Open Sequence DB [accession]',
         'Open PDB [entry]', 'Open PDB\u2026', 'Delete Subtree', 'Delete External Node']) {

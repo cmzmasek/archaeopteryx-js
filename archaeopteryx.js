@@ -8068,7 +8068,21 @@ function (root, d3, forester, phyloXml) {
             if (d.parent) {
                 items.push({label: 'Display Node Data', action: function () { displayNodeData(d); }});
             }
-            if (d.parent && d.parent.parent) {
+            if (isViewRoot(d)) {
+                // The root of a subtree view (Christian, 2026-12-16): no
+                // "Switch to Subtree" (it re-entered the view on show) and no
+                // Collapse/Uncollapse (it folded the whole view into one
+                // wedge), as at the whole tree's root. In their place the
+                // View & Tools buttons' two ways back; where one level up is
+                // the whole tree, only the first.
+                items.push({separator: true});
+                items.push({label: 'Return to Whole Tree', action: returnToSupertreeButtonPressed});
+                if (!upOneLevelIsWholeTree()) {
+                    items.push({label: 'Move Up One Level', action: returnToSupertreeButtonByOnePressed});
+                }
+                items.push({label: 'Uncollapse Subtree', disabled: !hasCollapsedIn(d),
+                    action: function () { uncollapse(d); }});
+            } else if (d.parent && d.parent.parent) {
                 // "Switch to ..." matches the desktop's wording for this action.
                 items.push({separator: true});
                 items.push({label: 'Switch to Subtree', action: function () { switchToSubtree(d); }});
@@ -10514,7 +10528,8 @@ function (root, d3, forester, phyloXml) {
     }
 
     function collapseToggle(d) {
-        if (!collapseAllowed() || !d.children || !d.parent || !d.parent.parent) {
+        // a subtree view's root is never folded, as the whole tree's is not
+        if (!collapseAllowed() || !d.children || !d.parent || !d.parent.parent || isViewRoot(d)) {
             return;
         }
         d.collapsed = !d.collapsed;
@@ -11030,7 +11045,9 @@ function (root, d3, forester, phyloXml) {
         if (Array.isArray(s.collapsed) && s.collapsed.length > 0) {
             let ids = new Set(s.collapsed);
             forester.preOrderTraversalAll(_root_const, function (n) {
-                if (n.children && n.parent && n.parent.parent && ids.has(n.viewId)) {
+                // a subtree view's root is never folded (a link made before
+                // 2026-12-16 may name it): the view shows what the clade holds
+                if (n.children && n.parent && n.parent.parent && ids.has(n.viewId) && !isViewRoot(n)) {
                     n.collapsed = true;
                 }
             });
@@ -16093,6 +16110,22 @@ function (root, d3, forester, phyloXml) {
         }
     }
 
+    // The node a subtree view is rooted at (its fake root's one child).
+    function isViewRoot(d) {
+        return _in_subtree && !!_root && !!_root.children && _root.children[0] === d;
+    }
+
+    // Whether "one level up" from the subtree view is the whole tree: the
+    // view's root hangs off the tree's root, as returnToSupertreeButtonByOnePressed
+    // decides it. False outside a subtree view.
+    function upOneLevelIsWholeTree() {
+        if (!_in_subtree || !_root || !_root.children) {
+            return false;
+        }
+        let up = _root.children[0].parent;
+        return !up || up === _root_const || !up.parent || up.parent === _root_const;
+    }
+
     function returnToSupertreeButtonPressed() {
         if (_in_subtree) {
             _root = _root_const;
@@ -16127,6 +16160,7 @@ function (root, d3, forester, phyloXml) {
                     _in_subtree = false;
                     _root = _root_const;
                 } else {
+                    found.collapsed = false;   // a subtree view shows what the clade holds, as switchToSubtree has it
                     const fakeNode = {};
                     fakeNode.children = [found];
                     fakeNode.x = 0;
@@ -21273,12 +21307,13 @@ function (root, d3, forester, phyloXml) {
 
             c0.insertAdjacentHTML('beforeend',makeGeneControls());
 
-            c0.insertAdjacentHTML('beforeend',makeRankControls());
-
             c0.insertAdjacentHTML('beforeend',makeHeatmapControls());
 
             c0.insertAdjacentHTML('beforeend',makeZoomControl());
 
+            // below View & Tools (Christian, 2026-12-16); the track sections
+            // above stay under Display Data, where their switches are
+            c0.insertAdjacentHTML('beforeend',makeRankControls());
 
             c0.insertAdjacentHTML('beforeend',makeSliders());
 

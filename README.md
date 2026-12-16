@@ -338,6 +338,16 @@ of any kind, real or stub: there the root is a point of the fan, not the end
 of a branch from nowhere. The root itself wears a circle only for the reasons
 any node does — an event, a search hit, a selection, a visualization.
 
+**Subtree views.** The node menu's **Switch to Subtree** shows only the clade
+under a node, as a tree of its own (for a tip, its parent's clade). On the
+root of a subtree view the menu offers the two ways back instead:
+**Return to Whole Tree**, and **Move Up One Level**, to the clade one node
+further toward the root (left out where that is the whole tree) — what the
+whole-tree and up-one-level buttons of **View & Tools** do (**Esc** goes
+further: back to the opening state, the whole tree included). A view's root
+is never collapsed, as the whole tree's is not: Collapse/Uncollapse is not
+offered there, and a clade a view opens on is opened.
+
 **Collapsing a clade.** The node menu's **Collapse/Uncollapse** folds an
 internal node's whole clade into a wedge and opens it again; **Uncollapse
 Subtree** opens everything below a node; the tool row's uncollapse-all button

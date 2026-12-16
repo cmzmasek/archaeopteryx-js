@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8"><title>aptx: the node menu at a subtree view's root</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// Christian, 2026-12-16: on the root of a subtree view the node menu offers
+// the two ways back of View & Tools, "Return to Whole Tree" and "Move Up One
+// Level", in the place of "Switch to Subtree" (which re-entered the view on
+// show); where one level up is the whole tree, only the first. No
+// Collapse/Uncollapse there (it folded the whole view into one wedge), as at
+// the whole tree's root. Any other node keeps its entries. Tree:
+// root(ABC(AB(A(a1, a2), B(b1, b2)), C(c1, c2)), D(d1, d2)), walked as a
+// user walks it: into A from A's menu, up one level at a time from each
+// view's root, and back to the whole tree.
+//
+// A view's root is never folded: not from a link, not when Move Up One
+// Level opens on a collapsed clade.
+//
+// Also the panel's order (his word the same day): Clades by rank below View &
+// Tools, above Sizes.
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const finish = () => { window.__benchResult = {report: out, failures: failures}; window.__benchDone = true; };
+    try {
+        const trees = archaeopteryx.parseTrees('t.nwk', '((((a1,a2)A,(b1,b2)B)AB,(c1,c2)C)ABC,(d1,d2)D)root;');
+        const tree = trees[0];
+        const viewer = archaeopteryx.launch('#p', trees, {});
+        await viewer.ready; await sleep(1500);
+        const named = (n) => { let h = null; forester.preOrderTraversalAll(tree, (x) => { if (x.name === n) { h = x; } }); return h; };
+        const tipsShown = () => [...document.querySelectorAll('#p g.node')].filter((g) => g.__data__ && !g.__data__.children
+            && g.querySelector('text') && g.querySelector('text').textContent.trim() !== '').map((g) => g.__data__.name).sort().join(',');
+        // the node's menu, opened by a click at its point (an internal node
+        // has no element of its own): its entries, "(off) " before a greyed one
+        const openMenu = async (node) => {
+            document.body.click(); await sleep(150);
+            const anyG = [...document.querySelectorAll('#p g.node')].find((g) => g.__data__);
+            const at = new DOMPoint(node.y, node.x).matrixTransform(anyG.parentNode.getScreenCTM());
+            const ev = {clientX: at.x, clientY: at.y, bubbles: true, cancelable: true, view: window};
+            anyG.ownerSVGElement.dispatchEvent(new MouseEvent('mousemove', ev));
+            anyG.ownerSVGElement.dispatchEvent(new MouseEvent('click', ev));
+            await sleep(300);
+            return [...document.querySelectorAll('.aptx-node-menu button')];
+        };
+        const labels = (buttons) => buttons.map((b) => (b.disabled ? '(off) ' : '') + b.textContent);
+        const has = (buttons, l) => buttons.some((b) => b.textContent === l && !b.disabled);
+        const lacks = (buttons, l) => !buttons.some((b) => b.textContent === l);
+        const choose = async (buttons, l) => { const b = buttons.find((x) => x.textContent === l); if (b) { b.click(); } await sleep(1500); return !!b; };
+
+        // the panel's order
+        const legendOf = (t) => [...document.querySelectorAll('#p legend')].find((l) => l.textContent.trim() === t);
+        const view = legendOf('View & Tools'); const sizes = legendOf('Sizes');
+        const rank = document.getElementById('rank_controls');
+        const after = (a, b) => !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+        check('the panel: Clades by rank stands below View & Tools and above Sizes', after(view, rank) && after(rank, sizes),
+            [view, rank, sizes].map((e) => !!e).join(','));
+
+        let m = await openMenu(named('root'));
+        check('whole tree, at the root: no way back, no Switch to Subtree, no Collapse/Uncollapse (as before)',
+            ['Return to Whole Tree', 'Move Up One Level', 'Switch to Subtree', 'Collapse/Uncollapse'].every((l) => lacks(m, l)), labels(m).join(' | '));
+
+        m = await openMenu(named('A'));
+        check('whole tree, at A: Switch to Subtree', has(m, 'Switch to Subtree'), labels(m).join(' | '));
+        await choose(m, 'Switch to Subtree');
+        check('the view of A: a1, a2', tipsShown() === 'a1,a2', tipsShown());
+
+        m = await openMenu(named('A'));
+        check('view of A, at its root: Return to Whole Tree and Move Up One Level; no Switch to Subtree, no Collapse/Uncollapse; Uncollapse Subtree kept',
+            has(m, 'Return to Whole Tree') && has(m, 'Move Up One Level') && lacks(m, 'Switch to Subtree') && lacks(m, 'Collapse/Uncollapse')
+            && m.some((b) => b.textContent === 'Uncollapse Subtree'), labels(m).join(' | '));
+        const order = m.map((b) => b.textContent).filter((t) => /Return to Whole Tree|Move Up One Level|Uncollapse Subtree/.test(t));
+        check('view of A: the ways back where Switch to Subtree stood, whole tree first', order.join(' | ') === 'Return to Whole Tree | Move Up One Level | Uncollapse Subtree',
+            order.join(' | '));
+        await choose(m, 'Move Up One Level');
+        check('Move Up One Level from A: the view of AB', tipsShown() === 'a1,a2,b1,b2', tipsShown());
+
+        m = await openMenu(named('B'));
+        check('view of AB, at B (not its root): Switch to Subtree and Collapse/Uncollapse as anywhere',
+            has(m, 'Switch to Subtree') && has(m, 'Collapse/Uncollapse') && lacks(m, 'Return to Whole Tree'), labels(m).join(' | '));
+        m = await openMenu(named('AB'));
+        check('view of AB, at its root: both ways back (one level up is ABC)', has(m, 'Return to Whole Tree') && has(m, 'Move Up One Level'),
+            labels(m).join(' | '));
+        await choose(m, 'Move Up One Level');
+        check('Move Up One Level from AB: the view of ABC', tipsShown() === 'a1,a2,b1,b2,c1,c2', tipsShown());
+
+        m = await openMenu(named('ABC'));
+        check('view of ABC, at its root: only Return to Whole Tree (one level up IS the whole tree)',
+            has(m, 'Return to Whole Tree') && lacks(m, 'Move Up One Level') && lacks(m, 'Switch to Subtree') && lacks(m, 'Collapse/Uncollapse'),
+            labels(m).join(' | '));
+        await choose(m, 'Return to Whole Tree');
+        check('Return to Whole Tree from ABC: the whole tree', tipsShown() === 'a1,a2,b1,b2,c1,c2,d1,d2', tipsShown());
+
+        // all the way back from deep down in one step
+        m = await openMenu(named('B'));
+        await choose(m, 'Switch to Subtree');
+        m = await openMenu(named('B'));
+        await choose(m, 'Return to Whole Tree');
+        check('Return to Whole Tree from B (two levels down): the whole tree', tipsShown() === 'a1,a2,b1,b2,c1,c2,d1,d2', tipsShown());
+        m = await openMenu(named('ABC'));
+        check('back on the whole tree, at ABC: Switch to Subtree and Collapse/Uncollapse again',
+            has(m, 'Switch to Subtree') && has(m, 'Collapse/Uncollapse') && lacks(m, 'Return to Whole Tree'), labels(m).join(' | '));
+
+        // a view's root is never folded: a link that names it (made before
+        // this rule) opens the view unfolded; and a clade Move Up One Level
+        // opens on is opened, as Switch to Subtree has it
+        const wedges = () => document.querySelectorAll('#p path.aptx-collapsed').length;
+        viewer.applyViewState(Object.assign({}, viewer.getViewState(),
+            {subtree: named('AB').viewId, collapsed: [named('AB').viewId, named('ABC').viewId]}));
+        await sleep(1500);
+        check('a link to the view of AB naming AB and ABC as collapsed: the view is not one wedge', wedges() === 0 && tipsShown() === 'a1,a2,b1,b2',
+            wedges() + ' wedges, ' + tipsShown());
+        m = await openMenu(named('AB'));
+        await choose(m, 'Move Up One Level');
+        check('Move Up One Level onto the collapsed ABC: the view of ABC, opened', wedges() === 0 && tipsShown() === 'a1,a2,b1,b2,c1,c2',
+            wedges() + ' wedges, ' + tipsShown());
+    } catch (e) {
+        check('threw', false, e && e.stack ? e.stack : String(e));
+    }
+    finish();
+})();
+</script>

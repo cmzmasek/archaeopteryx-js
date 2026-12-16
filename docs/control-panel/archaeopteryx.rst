@@ -347,24 +347,6 @@ Genome regions
    * - Labels
      - where the gene symbols go: on the arrows (rectangular layout only), in a legend of the families, or nowhere
 
-Clades by rank
---------------
-
-.. list-table::
-   :header-rows: 1
-   :widths: 28 72
-
-   * - Control
-     - What it does
-   * - Rank
-     - the taxonomic rank the clades are cut at, with how many taxa the tree names there and how many tips it places: by a tip's own taxonomy at that rank, a field named for the rank (Genus, family...), or the nearest ancestor annotated at it. A tip the file does not place does not vote
-   * - Colorize subtrees
-     - to paint the branches of every clade of one taxon at the chosen rank in that taxon's colour (a tip the file does not place keeps its branch grey); the colours are listed in a legend
-   * - Annotate clades
-     - to mark every clade of one taxon at the chosen rank with its taxon's name and a bar beside the tips or a shaded box over the clade (the Marks choice below)
-   * - Marks
-     - how Annotate clades marks a clade: a bar beside the tips (an arc in the circular layout, a swatch at the mouth of the wedge in the unrooted one), or a shaded box under the tree from the clade's root to the tips (a sector in the radial layouts)
-
 Heat Map
 --------
 
@@ -430,6 +412,24 @@ View & Tools
        This tree is marked as not re-rootable (rerootable="false").
    * - |representatives|
      - select representative tips: one per group of close tips
+
+Clades by rank
+--------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 72
+
+   * - Control
+     - What it does
+   * - Rank
+     - the taxonomic rank the clades are cut at, with how many taxa the tree names there and how many tips it places: by a tip's own taxonomy at that rank, a field named for the rank (Genus, family...), or the nearest ancestor annotated at it. A tip the file does not place does not vote
+   * - Colorize subtrees
+     - to paint the branches of every clade of one taxon at the chosen rank in that taxon's colour (a tip the file does not place keeps its branch grey); the colours are listed in a legend
+   * - Annotate clades
+     - to mark every clade of one taxon at the chosen rank with its taxon's name and a bar beside the tips or a shaded box over the clade (the Marks choice below)
+   * - Marks
+     - how Annotate clades marks a clade: a bar beside the tips (an arc in the circular layout, a swatch at the mouth of the wedge in the unrooted one), or a shaded box under the tree from the clade's root to the tips (a sector in the radial layouts)
 
 Sizes
 -----
@@ -660,6 +660,10 @@ an entry the tree does not allow is greyed, with a tooltip that says why.
      - show only the clade under this node, as a tree of its own (for a tip, its parent's clade); the whole-tree button of View & Tools, or Esc, returns to the whole tree
    * - Collapse/Uncollapse
      - fold the clade under this node into a wedge, or open it again; greyed for a tip and in the unrooted layout
+   * - Return to Whole Tree
+     - on the root of a subtree view, in the place of Switch to Subtree: show the whole tree again, as the whole-tree button of View & Tools does
+   * - Move Up One Level
+     - on the root of a subtree view: show the clade one node further toward the root, as the up-one-level button of View & Tools does; not offered where that is the whole tree
    * - Uncollapse Subtree
      - open every collapsed clade under this node; greyed when nothing below it is collapsed
    * - Swap Descendants

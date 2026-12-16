@@ -27,7 +27,8 @@
 // row) as it is drawn on this machine; on each tree the Download button's
 // menu (each format says what it keeps: those words, under the menu's own
 // headings); and on each tree the node menu as it opens on a few nodes: a
-// tip, a tip with an accession, an internal node, a child of the root. The
+// tip, a tip with an accession, an internal node, a child of the root, and
+// the root of a subtree view (two levels below the root, and one). The
 // node menu's entries carry no tooltip (a greyed one its reason), so only
 // their labels are read; the generator has the words.
 //
@@ -248,6 +249,7 @@
         }
         return {at: what, node: describeNode(d), title: title ? title.textContent.trim() : '', entries: entries};
     }
+    const viewMenusRead = new Set();   // each subtree-view menu is read once, on the first tree that has the node
     async function readMenus() {
         const svg = document.querySelector('#phylogram1 svg.aptx-tree');
         const groups = Array.from(document.querySelectorAll('#phylogram1 g.node')).filter((g) => g.__data__);
@@ -287,6 +289,42 @@
             if (!d || done.has(d)) { continue; }
             done.add(d);
             menus.push(await menuAt(d, svg, treeGroup, what));
+        }
+        // the root of a subtree view, where the ways back stand in the place
+        // of Switch to Subtree: a view two levels or more below the root
+        // (both ways back), and one a level below it (one level up is the
+        // whole tree: one entry). Entered as a user does, from the node's
+        // menu; left by the whole-tree button of View & Tools. Once each:
+        // the entries are every tree's.
+        const viewPicks = [
+            ['the root of a subtree view', nodes.find((d) => d.children && d.children.length > 1 && deep(d))],
+            ['the root of a subtree view one level below the root',
+                nodes.find((d) => d.children && d.parent && d.parent.parent && !d.parent.parent.parent)]
+        ];
+        for (const [what, d] of viewPicks) {
+            if (!d || viewMenusRead.has(what)) { continue; }
+            const p = new DOMPoint(d.y, d.x).matrixTransform(treeGroup.getScreenCTM());
+            svg.dispatchEvent(new MouseEvent('click', {clientX: p.x, clientY: p.y, bubbles: true, cancelable: true, view: window}));
+            await sleep(300);
+            const item = Array.from(document.querySelectorAll('.aptx-node-menu button')).find((b) => b.textContent === 'Switch to Subtree');
+            if (!item) {
+                menus.push({at: what, node: describeNode(d), problem: 'no Switch to Subtree on the ' + describeNode(d)});
+                document.body.click();
+                await sleep(200);
+                continue;
+            }
+            const drawn = () => Array.from(document.querySelectorAll('#phylogram1 g.node')).filter((g) => g.__data__);
+            const before = drawn().length;
+            item.click();
+            await sleep(1500);
+            if (drawn().length >= before) {   // no view entered: reading the menu would record the whole tree's
+                menus.push({at: what, node: describeNode(d), problem: 'Switch to Subtree on the ' + describeNode(d) + ' entered no view'});
+                continue;
+            }
+            menus.push(await menuAt(d, svg, drawn()[0].parentElement, what));
+            viewMenusRead.add(what);   // read: not again on a later tree
+            document.getElementById('ret_b').click();
+            await sleep(1500);
         }
         return {menus: menus};
     }

@@ -97,6 +97,7 @@ const CASES = {
     'heatmap_borders': ['', '?many=1', '?radial=1'],
     'heatmap_subtree': ['', '?clustered=1', '?manual=1', '?radial=1'],
     'collapse_rule': ['', '?numeric=1', '?repeat=1', '?domains=1', '?genes=1', '?msa=1'],
+    'subtree_root_menu': [''],
     'label_properties': ['', '?figure=1', '?config=1', '?nodeLabels=1'],
     'branch_scale_subtree': ['', '?clock=1', '?refused=1', '?delete=1', '?delete=gain', '?opensdiv=1', '?view=1'],
     'genes': ['', '?config=1', '?radial=1', '?domains=1', '?crowded=1', '?figure=1', '?desktop=1'],
