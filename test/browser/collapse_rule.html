@@ -1,0 +1,329 @@
+<!doctype html>
+<meta charset="utf-8"><title>aptx: collapsing a clade changes only the drawing</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// The joint collapse rule (Christian, 2026-12-16, "i approve", both programs):
+// collapsing a clade changes only the drawing. Counts, ranges, colours,
+// consensus and legend order are over ALL tips of the tree shown, hidden ones
+// included; a value only hidden tips carry keeps its row, dimmed, with its
+// full count and the hover "only in collapsed clades", still clickable to
+// recolour; a legend stays even if all its rows are dimmed. A subtree view
+// still recomputes over its own tips. With it (his "yes, build it"): a
+// clades card is drawn only with a taxon row.
+//
+//   (no query)    Color-by Host and the genus clades card. X: a1-a4 h1 (a2 no
+//                 genus, placed by X's Alpha); Y: b1-b4 Beta h2 and W (w1, w2:
+//                 nothing); Z: z1-z3 nothing. X collapsed from its NODE MENU
+//                 (the fold-only path), then X, Y, Z all collapsed; unrooted
+//                 (nothing collapses there); the views W and Y
+//   ?numeric=1    a numeric Color-by (13 values, a gradient): a fold holding
+//                 the lowest values keeps the range and every visible colour
+//   ?repeat=1     every tip names its own genus: one card (the clades card
+//                 repeats the Color-by's), and still one with a fold
+//   ?domains=1    apaf.xml, Protein domains legend: the clade holding the one
+//                 Collagen tip collapsed
+//   ?genes=1      genome-regions-synthetic.xml, Gene families legend: the
+//                 clade holding the one genome with a family of its own
+//   ?msa=1        alignment_nt.xml: a 4-tip clade collapsed; consensus and
+//                 logo over all 16 tips, the caption says so
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const byId = (id) => document.getElementById(id);
+    const q = (s) => document.querySelector('#p ' + s);
+    const qa = (s) => [...document.querySelectorAll('#p ' + s)];
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const finish = () => { window.__benchResult = {report: out, failures: failures}; window.__benchDone = true; };
+    const params = new URLSearchParams(location.search);
+    const own = (t) => (t.firstChild && t.firstChild.nodeType === 3) ? t.firstChild.nodeValue : t.textContent;
+    const dimmed = (e) => parseFloat(e.style.fillOpacity || '1') < 0.5;
+    // a Color-by / Shape-by / clades card: its rows as "name count" with a "~"
+    // before a dimmed one; null without the card
+    const card = (cls) => {
+        const g = q('g.' + cls);
+        if (!g) { return null; }
+        const texts = [...g.querySelectorAll('text')].slice(1).filter((t) => !own(t).startsWith('['));
+        const labels = texts.filter((t) => t.style.textAnchor !== 'end');
+        const counts = texts.filter((t) => t.style.textAnchor === 'end');
+        return labels.map((t, i) => (dimmed(t) ? '~' : '') + own(t) + ' ' + (counts[i] ? own(counts[i]) : '?')
+            + (counts[i] && dimmed(counts[i]) !== dimmed(t) ? '(count dim differs)' : ''));
+    };
+    // a track legend (domains, genes): its rows, "~" before a dimmed one
+    const track = (cls) => {
+        const g = q('g.' + cls);
+        return g ? [...g.querySelectorAll('text')].slice(1).map((t) => (dimmed(t) ? '~' : '') + own(t)) : null;
+    };
+    const snapshot = () => JSON.stringify([card('legendLabelColor'), card('legendRank'), track('legendDomains'), track('legendGenes'),
+        qa('g.aptx-msa-strip text').map((t) => t.textContent).join('')]);
+    const settle = async () => { let a; let b = snapshot(); do { a = b; await sleep(900); b = snapshot(); } while (a !== b); };
+    const nodeNamed = (tree, name) => { let hit = null; forester.preOrderTraversalAll(tree, (n) => { if (n.name === name) { hit = n; } }); return hit; };
+    const prop = (ref, v) => '<property ref="' + ref + '" datatype="xsd:string" applies_to="node">' + v + '</property>';
+    const num = (ref, v) => '<property ref="' + ref + '" datatype="xsd:decimal" applies_to="node">' + v + '</property>';
+    const tip = (name, props) => '<clade><name>' + name + '</name><branch_length>0.1</branch_length>' + (props || '') + '</clade>';
+    const node = (name, kids, props) => '<clade><name>' + name + '</name><branch_length>0.2</branch_length>' + (props || '') + kids + '</clade>';
+    const doc = (body) => '<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade><name>root</name>' + body + '</clade></phylogeny></phyloxml>';
+    const fetchText = async (path) => (await fetch(path)).text();
+    // drag a card by its frame as a mouse does (d3.drag: down on the card,
+    // moves and up on the window): where its frame is after, or null
+    const dragCard = async (cls, dx, dy) => {
+        const frame = () => q('g.' + cls + ' > rect');
+        if (!frame()) { return null; }
+        const r = frame().getBoundingClientRect();
+        const at = (k) => ({clientX: r.x + 6 + dx * k, clientY: r.y + 6 + dy * k, bubbles: true, cancelable: true, view: window, button: 0});
+        frame().dispatchEvent(new MouseEvent('mousedown', at(0)));
+        for (let k = 1; k <= 4; ++k) { window.dispatchEvent(new MouseEvent('mousemove', at(k / 4))); await sleep(30); }
+        window.dispatchEvent(new MouseEvent('mouseup', at(1)));
+        await sleep(300);
+        return frame() ? frame().getBoundingClientRect() : null;
+    };
+    const moved = (r0, r1, dx, dy) => !!r0 && !!r1 && Math.abs(r1.x - r0.x - dx) < 3 && Math.abs(r1.y - r0.y - dy) < 3;
+    // the smallest clade holding every tip `want` picks, not the root's
+    const smallestHolding = (tree, want) => {
+        const all = forester.getAllExternalNodes(tree).filter(want);
+        let best = null; let k = Infinity;
+        forester.preOrderTraversalAll(tree, (n) => {
+            if (!n.children || !n.parent || !n.parent.parent) { return; }
+            const ts = forester.getAllExternalNodes(n);
+            if (ts.length >= 2 && ts.length < k && all.every((t) => ts.indexOf(t) >= 0)) { k = ts.length; best = n; }
+        });
+        return best;
+    };
+    try {
+        const part = params.get('numeric') ? 'numeric' : params.get('repeat') ? 'repeat' : params.get('domains') ? 'domains'
+            : params.get('genes') ? 'genes' : params.get('msa') ? 'msa' : 'main';
+
+        if (part === 'main') {
+            const xml = doc(
+                node('X', tip('a1', prop('vipr:Genus', 'Alpha') + prop('vipr:Host', 'h1')) + tip('a2', prop('vipr:Host', 'h1'))
+                    + tip('a3', prop('vipr:Genus', 'Alpha') + prop('vipr:Host', 'h1')) + tip('a4', prop('vipr:Genus', 'Alpha') + prop('vipr:Host', 'h1')),
+                prop('vipr:Genus', 'Alpha'))
+                + node('Y', tip('b1', prop('vipr:Genus', 'Beta') + prop('vipr:Host', 'h2')) + tip('b2', prop('vipr:Genus', 'Beta') + prop('vipr:Host', 'h2'))
+                    + tip('b3', prop('vipr:Genus', 'Beta') + prop('vipr:Host', 'h2')) + tip('b4', prop('vipr:Genus', 'Beta') + prop('vipr:Host', 'h2'))
+                    + node('W', tip('w1') + tip('w2')))
+                + node('Z', tip('z1') + tip('z2') + tip('z3')));
+            const trees = archaeopteryx.parseTrees('folds.xml', xml);
+            const tree = trees[0];
+            const viewer = archaeopteryx.launch('#p', trees, {initialVisualization: 'Host', cladeRank: 'genus', colorizeByRank: true, annotateByRank: true});
+            await viewer.ready; await settle();
+            const whole = viewer.getViewState();
+            const WHOLE_COLOR = 'H1 4|H2 4|no value 5';
+            const WHOLE_RANK = 'Alpha 4|Beta 4|no value 5';
+            const j = (rows) => rows ? rows.join('|') : '(no card)';
+            check('whole tree: Host H1 4, H2 4, no value 5; genus clades Alpha 4, Beta 4, no value 5; nothing dimmed',
+                j(card('legendLabelColor')) === WHOLE_COLOR && j(card('legendRank')) === WHOLE_RANK,
+                j(card('legendLabelColor')) + ' / ' + j(card('legendRank')));
+
+            // X collapsed the way a user does it: X's node menu, Collapse/Uncollapse
+            const X = nodeNamed(tree, 'X');
+            const tipG = qa('g.node').find((g) => g.__data__ && g.__data__.name === 'a1');
+            const ctm = tipG.parentNode.getScreenCTM();
+            const at = new DOMPoint(X.y, X.x).matrixTransform(ctm);
+            const ev = {clientX: at.x, clientY: at.y, bubbles: true, cancelable: true, view: window};
+            tipG.ownerSVGElement.dispatchEvent(new MouseEvent('mousemove', ev));
+            tipG.ownerSVGElement.dispatchEvent(new MouseEvent('click', ev));
+            await sleep(300);
+            const item = [...document.querySelectorAll('.aptx-node-menu button')].find((b) => b.textContent === 'Collapse/Uncollapse');
+            check('X: the node menu offers Collapse/Uncollapse', !!item && !item.disabled);
+            if (item) { item.click(); }
+            await settle();
+            check('X collapsed: a wedge drawn', qa('path.aptx-collapsed').length === 1, qa('path.aptx-collapsed').length);
+            check('X collapsed: Host rows, counts and order unchanged; H1 (only in X) dimmed, count and all',
+                j(card('legendLabelColor')) === '~H1 4|H2 4|no value 5', j(card('legendLabelColor')));
+            check('X collapsed: clades Alpha dimmed (a2 placed by X counts), counts unchanged',
+                j(card('legendRank')) === '~Alpha 4|Beta 4|no value 5', j(card('legendRank')));
+            const hit = [...q('g.legendLabelColor').querySelectorAll('rect')].find((r) => r.querySelector('title')
+                && /"H1"/.test(r.querySelector('title').textContent));
+            check('X collapsed: the dimmed H1 row says "only in collapsed clades" on hover',
+                !!hit && hit.querySelector('title').textContent.startsWith('only in collapsed clades'), hit ? hit.querySelector('title').textContent : 'no hit area');
+            if (hit) { hit.dispatchEvent(new MouseEvent('click', {bubbles: true})); }
+            await sleep(400);
+            check('X collapsed: the dimmed H1 row still opens the colour picker', !!document.querySelector('.aptx-cp-sv'));
+            document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+            await sleep(300);
+
+            // nothing collapses in the unrooted layout: nothing is dimmed there
+            byId('layout_unrooted_b').click(); await settle();
+            check('unrooted (X still flagged): nothing dimmed, counts unchanged',
+                j(card('legendLabelColor')) === WHOLE_COLOR && j(card('legendRank')) === WHOLE_RANK,
+                j(card('legendLabelColor')) + ' / ' + j(card('legendRank')));
+            byId('layout_rect_b').click(); await settle();
+            check('back to rectangular: H1 and Alpha dimmed again',
+                j(card('legendLabelColor')) === '~H1 4|H2 4|no value 5' && j(card('legendRank')) === '~Alpha 4|Beta 4|no value 5',
+                j(card('legendLabelColor')) + ' / ' + j(card('legendRank')));
+
+            // every clade collapsed: both cards stay, every row dimmed
+            viewer.applyViewState(Object.assign({}, whole, {collapsed: ['X', 'Y', 'Z'].map((n) => nodeNamed(tree, n).viewId)}));
+            await settle();
+            check('X, Y, Z collapsed: both cards stay, every row dimmed, counts unchanged',
+                j(card('legendLabelColor')) === '~H1 4|~H2 4|~no value 5' && j(card('legendRank')) === '~Alpha 4|~Beta 4|~no value 5',
+                j(card('legendLabelColor')) + ' / ' + j(card('legendRank')));
+
+            // a subtree view still recomputes over its own tips
+            viewer.applyViewState(Object.assign({}, whole, {subtree: nodeNamed(tree, 'W').viewId})); await settle();
+            check('a view of W (no tip placed at genus, both swept into Beta by the marks): no clades card; Host "no value 2"',
+                card('legendRank') === null && j(card('legendLabelColor')) === 'no value 2',
+                j(card('legendRank')) + ' / ' + j(card('legendLabelColor')));
+            viewer.applyViewState(Object.assign({}, whole, {subtree: nodeNamed(tree, 'Y').viewId, collapsed: [nodeNamed(tree, 'W').viewId]}));
+            await settle();
+            check('a view of Y, W collapsed: Beta 4 and a dimmed "no value 2" on both cards',
+                j(card('legendRank')) === 'Beta 4|~no value 2' && j(card('legendLabelColor')) === 'H2 4|~no value 2',
+                j(card('legendRank')) + ' / ' + j(card('legendLabelColor')));
+            finish();
+            return;
+        }
+
+        if (part === 'numeric') {
+            const lows = [1, 2, 3];
+            const xml = doc(node('X', lows.map((v, i) => tip('x' + i, num('lab:score', v))).join('') + tip('x9'))
+                + node('Y', [40, 45, 50, 55, 60, 65].map((v, i) => tip('y' + i, num('lab:score', v))).join(''))
+                + node('Z', [95, 100, 105, 110].map((v, i) => tip('z' + i, num('lab:score', v))).join('')));
+            const trees = archaeopteryx.parseTrees('numeric.xml', xml);
+            const tree = trees[0];
+            const viewer = archaeopteryx.launch('#p', trees, {initialVisualization: 'Score'});
+            await viewer.ready; await settle();
+            const ends = () => { const g = q('g.legendLabelColor'); return g ? [...g.querySelectorAll('text')].map(own).filter((t) => /^\d+$/.test(t)).slice(0, 2).join('-') : '(no card)'; };
+            const labelColour = (name) => { const g = qa('g.node').find((x) => x.__data__ && x.__data__.name === name); const t = g && g.querySelector('text'); return t ? d3.color(t.style.fill).formatHex() : '(none)'; };
+            const before = {ends: ends(), y0: labelColour('y0'), z3: labelColour('z3'), rows: j2(card('legendLabelColor'))};
+            function j2(r) { return r ? r.join('|') : '(no card)'; }
+            check('numeric, whole tree: a gradient 1 to 110 and "no value 1"', before.ends === '1-110' && /no value 1$/.test(before.rows), before.ends + ' / ' + before.rows);
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {collapsed: [nodeNamed(tree, 'X').viewId]})); await settle();
+            check('numeric, X (1 to 3 and the valueless x9) collapsed: still 1 to 110; "no value 1" dimmed', ends() === '1-110'
+                && j2(card('legendLabelColor')).endsWith('~no value 1'), ends() + ' / ' + j2(card('legendLabelColor')));
+            check('numeric, X collapsed: the tips still on screen keep their colours', labelColour('y0') === before.y0 && labelColour('z3') === before.z3,
+                before.y0 + '->' + labelColour('y0') + ', ' + before.z3 + '->' + labelColour('z3'));
+            finish();
+            return;
+        }
+
+        if (part === 'repeat') {
+            const g3 = (name, genus) => tip(name, prop('vipr:Genus', genus));
+            const xml = doc(node('X', g3('a1', 'Alpha') + g3('a2', 'Alpha') + g3('a3', 'Alpha'))
+                + node('Y', g3('b1', 'Beta') + g3('b2', 'Beta') + g3('b3', 'Beta')) + node('Z', g3('c1', 'Gamma') + g3('c2', 'Gamma')));
+            const trees = archaeopteryx.parseTrees('repeat.xml', xml);
+            const tree = trees[0];
+            const viewer = archaeopteryx.launch('#p', trees, {initialVisualization: 'Genus', cladeRank: 'genus', colorizeByRank: true});
+            await viewer.ready; await settle();
+            const j = (rows) => rows ? rows.join('|') : '(no card)';
+            check('repeat, whole tree: one card (the clades card would repeat the Color-by card)',
+                card('legendRank') === null && j(card('legendLabelColor')) === 'Alpha 3|Beta 3|Gamma 2', j(card('legendLabelColor')) + ' / ' + j(card('legendRank')));
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {collapsed: [nodeNamed(tree, 'X').viewId]})); await settle();
+            check('repeat, X collapsed: still one card, Alpha dimmed on it',
+                card('legendRank') === null && j(card('legendLabelColor')) === '~Alpha 3|Beta 3|Gamma 2', j(card('legendLabelColor')) + ' / ' + j(card('legendRank')));
+            finish();
+            return;
+        }
+
+        if (part === 'domains') {
+            const trees = archaeopteryx.parseTrees('apaf.xml', await fetchText('../../docs/data/apaf.xml'));
+            const tree = trees[0];
+            const viewer = archaeopteryx.launch('#p', trees, {showDomainArchitectures: true});
+            await viewer.ready; await sleep(1000);
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {domainLabels: 'legend'})); await settle();
+            const before = track('legendDomains');
+            const hasCollagen = (t) => forester.domainSummary([t], -3).names.indexOf('Collagen') >= 0;
+            const fold = smallestHolding(tree, hasCollagen);
+            check('domains, whole tree: the card lists Collagen (1), nothing dimmed', !!before && before.indexOf('Collagen (1)') >= 0
+                && before.every((r) => !r.startsWith('~')), before ? before.join('|') : '(no card)');
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {collapsed: [fold.viewId]})); await settle();
+            const after = track('legendDomains');
+            check('domains, the clade with the Collagen tip collapsed: the same rows in the same order, counts unchanged',
+                !!after && after.map((r) => r.replace(/^~/, '')).join('|') === before.join('|'), after ? after.join('|') : '(no card)');
+            check('domains, collapsed: Collagen dimmed, CARD and WD40 not', after.indexOf('~Collagen (1)') >= 0
+                && after.some((r) => /^CARD /.test(r)) && after.some((r) => /^WD40 /.test(r)), after.join('|'));
+            const d0 = q('g.legendDomains > rect').getBoundingClientRect();
+            const d1 = await dragCard('legendDomains', -60, -40);
+            check('domains, collapsed: dragged, the card moves and keeps its rows, counts and dimming',
+                moved(d0, d1, -60, -40) && JSON.stringify(track('legendDomains')) === JSON.stringify(after),
+                (d1 ? Math.round(d1.x - d0.x) + ',' + Math.round(d1.y - d0.y) : 'gone') + ' / ' + (track('legendDomains') || []).join('|'));
+            finish();
+            return;
+        }
+
+        if (part === 'genes') {
+            const trees = archaeopteryx.parseTrees('genes.xml', await fetchText('../../docs/data/genome-regions-synthetic.xml'));
+            const tree = trees[0];
+            const viewer = archaeopteryx.launch('#p', trees, {showGenes: true});
+            await viewer.ready; await sleep(1000);
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {geneLabels: 'legend'})); await settle();
+            const before = track('legendGenes');
+            // the genome with a family of its own (and the gene with none)
+            const fam = (t) => { const s = new Set(); (t.sequences || []).forEach((sq) => (sq.annotations || []).forEach((a) => { if (a.ref) { s.add(a.ref); } })); return s; };
+            const tips = forester.getAllExternalNodes(tree);
+            const count = {}; tips.forEach((t) => fam(t).forEach((f) => { count[f] = (count[f] || 0) + 1; }));
+            const rare = Object.keys(count).filter((f) => /^fam:/.test(f) && count[f] === 1);
+            const fold = smallestHolding(tree, (t) => rare.some((f) => fam(t).has(f)));
+            check('genes, whole tree: "unique to one genome" and "no family" rows, nothing dimmed', !!before
+                && before.some((r) => r.startsWith('unique to one genome')) && before.some((r) => r.startsWith('no family'))
+                && before.every((r) => !r.startsWith('~')), before ? before.join('|') : '(no card)');
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {collapsed: [fold.viewId]})); await settle();
+            const after = track('legendGenes');
+            check('genes, the clade with the one-genome family collapsed: the same rows in the same order, counts unchanged',
+                !!after && after.map((r) => r.replace(/^~/, '')).join('|') === before.join('|'), after ? after.join('|') : '(no card)');
+            check('genes, collapsed: "unique to one genome" and "no family" dimmed, the shared families not',
+                after.some((r) => r.startsWith('~unique to one genome')) && after.some((r) => r.startsWith('~no family'))
+                && after.filter((r) => !/unique to one genome|no family/.test(r)).every((r) => !r.startsWith('~')), after.join('|'));
+            const g0 = q('g.legendGenes > rect').getBoundingClientRect();
+            const g1 = await dragCard('legendGenes', -60, -40);
+            check('genes, collapsed: dragged, the card moves and keeps its rows, counts and dimming',
+                moved(g0, g1, -60, -40) && JSON.stringify(track('legendGenes')) === JSON.stringify(after),
+                (g1 ? Math.round(g1.x - g0.x) + ',' + Math.round(g1.y - g0.y) : 'gone') + ' / ' + (track('legendGenes') || []).join('|'));
+            finish();
+            return;
+        }
+
+        // msa
+        const text = await fetchText('../../docs/data/alignment_nt.xml');
+        for (const logo of [false, true]) {
+            const trees = archaeopteryx.parseTrees('nt.xml', text);
+            const tree = trees[0];
+            const viewer = archaeopteryx.launch('#p', trees, {showMsa: true, showMsaLogo: logo});
+            await viewer.ready; await settle();
+            const strip = () => qa('g.aptx-msa-strip text').map((t) => t.textContent);
+            const caption = () => strip().find((t) => /\(n = /.test(t)) || '(no caption)';
+            // the summary column by column, from the window's first column (a
+            // wedge's label can narrow the window, which then starts further
+            // right: compared by column, over the columns both windows show):
+            // the score bars' heights, and each column's letters with their
+            // stacking and size (a logo letter's translate x is its column)
+            const columns = () => {
+                const byX = new Map();
+                const add = (x, sig) => { const k = Math.round(x * 2) / 2; byX.set(k, (byX.get(k) || '') + sig + ';'); };
+                qa('g.aptx-msa-strip rect').filter((r) => r.style.fillOpacity === '0.7').forEach((r) => add(+r.getAttribute('x'), 'bar' + r.getAttribute('height')));
+                qa('g.aptx-msa-strip text').filter((t) => t.textContent.length === 1 && /monospace/.test(t.style.fontFamily)).forEach((t) => {
+                    const tr = /translate\(([-\d.e]+),([-\d.e]+)\)(.*)/.exec(t.getAttribute('transform') || '');
+                    if (tr) { add(+tr[1], t.textContent + '@' + tr[2] + tr[3]); } else { add(+t.getAttribute('x'), t.textContent + '@' + t.getAttribute('y')); }
+                });
+                const bars = [...byX.keys()].filter((k) => byX.get(k).startsWith('bar')).sort((p, r) => p - r).map((k) => byX.get(k));
+                const letters = [...byX.keys()].filter((k) => !byX.get(k).startsWith('bar')).sort((p, r) => p - r).map((k) => byX.get(k));
+                return {bars: bars, letters: letters};
+            };
+            const before = {cap: caption(), cols: columns()};
+            const fold = smallestHolding(tree, (t) => /Isolate_1[3-6]/.test(t.name));
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {collapsed: [fold.viewId]})); await settle();
+            const k = forester.getAllExternalNodes(fold).length;
+            const what = logo ? 'logo' : 'consensus';
+            check(what + ': before, "(n = 16)"; with a ' + k + '-tip clade collapsed, "(n = 16, ' + k + ' in collapsed clades)"',
+                /\(n = 16\)$/.test(before.cap) && caption().endsWith('(n = 16, ' + k + ' in collapsed clades)'), before.cap + ' -> ' + caption());
+            const now = columns();
+            const firstDiff = (p, r) => { const n = Math.min(p.length, r.length); for (let i = 0; i < n; ++i) { if (p[i] !== r[i]) { return i; } } return -1; };
+            const nb = Math.min(before.cols.bars.length, now.bars.length);
+            const nl = Math.min(before.cols.letters.length, now.letters.length);
+            const db = firstDiff(before.cols.bars, now.bars);
+            const dl = firstDiff(before.cols.letters, now.letters);
+            check(what + ': collapsed, the summary is unchanged in every column both windows show',
+                nl >= 50 && (logo || nb >= 50) && db < 0 && dl < 0,
+                nl + ' letter columns, ' + nb + ' bars compared' + (dl >= 0 ? '; letters differ at column ' + dl : '') + (db >= 0 ? '; bars differ at column ' + db : ''));
+        }
+    } catch (e) {
+        check('threw', false, e && e.stack ? e.stack : String(e));
+    }
+    finish();
+})();
+</script>

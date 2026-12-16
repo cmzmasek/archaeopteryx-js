@@ -20,11 +20,25 @@ users see a change only when a version is cut.
   colour picked on the clades' card other than the Color-by's, a tip the
   clades place by an ancestor's taxon where the Color-by finds no value. The
   desktop's rule since its 0.11.214.
-- **No clades card in a view without a clade.** A subtree view of tips the
-  chosen rank does not place used to show the clades card with a lone "no
-  value" row, keying nothing on screen; it now shows none. In a subtree
-  view only that subtree's annotations and clades are shown. A collapsed
-  clade, and a tip swept into a clade, still count as clades on screen.
+- **No clades card in a view without a clade.** A subtree view where the
+  chosen rank places no tip used to show the clades card with a lone "no
+  value" row; it now shows none, even where the view's tips sit inside a
+  clade's mark (the desktop draws none there either). In a subtree view
+  only that subtree's annotations and clades are shown.
+- **Collapsing a clade changes only the drawing** (the rule both programs
+  now follow). Every legend keeps its rows, counts, colours and order when
+  you collapse a clade: the Color-by and Shape-by cards, a numeric field's
+  range, the clades card, the Protein domains and Gene families cards. They
+  used to count only the tips still on screen, so a fold moved counts, lost
+  rows and could stretch a gradient. A value that only the collapsed
+  clades' tips carry keeps its row, dimmed, with its full count; hovering
+  it says "only in collapsed clades", and a click still changes its colour.
+  A card stays even when all its rows are dimmed. The alignment's
+  conservation bar, consensus and sequence logo are likewise taken over all
+  the tips of the tree or subtree shown, and the caption says how many are
+  collapsed (`n = 16, 4 in collapsed clades`); the alignment rows drawn are
+  still the tips on screen. A subtree view still describes its own tips
+  only.
 - **In a subtree view the heat map is the subtree's.** Only the columns its
   tips carry are drawn, on a scale over its own values, ordered and
   clustered over its tips; a column no tip of the subtree has a value in is

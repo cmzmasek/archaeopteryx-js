@@ -268,6 +268,13 @@ function (root, d3, forester, phyloXml) {
     const LEGEND_NODE_SHAPE = 'legendNodeShape';
     const LEGEND_DOMAINS = 'legendDomains';
     const LEGEND_GENES = 'legendGenes';
+    // A legend row whose value only tips in collapsed clades carry: kept, with
+    // its full count, its swatch and text at this opacity, and this hover.
+    // Opacity on each shape, never a blended colour: the export turns the dark
+    // theme's colours light by matching them, and files take a shape's own
+    // opacity as an attribute (paintAsAttributes); never on a group either.
+    const LEGEND_DIM_OPACITY = 0.35;
+    const LEGEND_HIDDEN_ONLY_TIP = 'only in collapsed clades';
     const LEGEND_RANK = 'legendRank';
     const NH_EXPORT_FORMAT = 'Newick';
     const NEXUS_EXPORT_FORMAT = 'Nexus';
@@ -762,6 +769,9 @@ function (root, d3, forester, phyloXml) {
     let _heatmapColOffset = 0;            // first shown column, while the matrix is windowed
     let _heatmapOffsetRoot = null;        // the view root _heatmapColOffset was scrolled in
     let _heatmapGeom = null;              // the last draw's geometry, for the hover readout
+    // ------ legends under a fold (the joint collapse rule, 2026-12-16) ------
+    let _foldGen = 0;                     // bumped on every view and fold change: what the dimmed rows are keyed on
+    let _legendShownCache = null;         // the values the visible tips carry, per legend, for the current _foldGen
     // ------ time axis (the desktop's geologic / calendar overlays) ------
     const TIME_GEO_RESERVE = 52;          // two ICS band rows + the Ma ruler
     const TIME_CAL_RESERVE = 26;          // the calendar year ruler
@@ -1978,9 +1988,10 @@ function (root, d3, forester, phyloXml) {
     // the only input, and candidacy is decided on the TREE -- at launch, and
     // again only after a permanent edit (a deletion). A VIEW -- the subtree
     // the user switched into -- never changes what is offered or chosen; it
-    // only re-summarizes each candidate over the tips on screen (legend rows
-    // and counts, the "no value" row, a numeric field's band and gradient
-    // range) through forester.visualizationSummary. Colour and shape
+    // only re-summarizes each candidate over the view's tips, collapsed ones
+    // included (legend rows and counts, the "no value" row, a numeric field's
+    // band and gradient range) through forester.visualizationSummary; a fold
+    // re-summarizes nothing (the joint collapse rule, 2026-12-16). Colour and shape
     // identities live in the memory maps below and so survive every view.
     // Until 2026-09-12 the classifier was re-run per view and its refusals
     // applied to the chosen field, which dropped the colouring in 61% of the
@@ -2512,15 +2523,20 @@ function (root, d3, forester, phyloXml) {
 
     // Re-summarizes every candidate over the tips under `root` and rebuilds
     // its scales from that: the whole tree at launch and after an edit, the
-    // displayed subtree on every view change.
+    // displayed subtree on every view change. Over EVERY tip of the view,
+    // the ones collapsed clades hide included: collapsing a clade changes
+    // only the drawing, never a count, a range, a colour or a row's place
+    // (the joint collapse rule, Christian 2026-12-16, "i approve"). Until
+    // then a fold left its tips out, so a numeric Color-by's range shrank
+    // and recoloured tips still on screen. A value only hidden tips carry
+    // keeps its row, dimmed (legendShownOf).
     function summarizeView(root) {
-        _vis.gen++;   // a new view: what depends on the values on screen is rebuilt (rankSharedColor)
-        // the tips on screen: the view's, minus what collapsed clades hide
+        _vis.gen++;   // a new view: what depends on the view's values is rebuilt (rankSharedColor)
         let tips = [];
         (function walk(n) {
             if (!n.children) {
                 tips.push(n);
-            } else if (!isCollapsed(n)) {
+            } else {
                 for (let i = 0; i < n.children.length; ++i) {
                     walk(n.children[i]);
                 }
@@ -2674,7 +2690,9 @@ function (root, d3, forester, phyloXml) {
     // and for numeric ranges a horizontal gradient bar with the min and max
     // beneath it. A long legend shows its 20 most frequent rows and a
     // [+N more] chip, like the desktop's. Rows, counts and the "no value"
-    // row describe the tips on SCREEN (the view's summary); the colours are
+    // row describe EVERY tip of the view (the view's summary), the ones
+    // collapsed clades hide included; a row only hidden tips carry is
+    // dimmed (the joint collapse rule, 2026-12-16). The colours are
     // launch-lifetime identities from the memory maps.
     //
     // The cards live in the tree's own svg, so they ride along into the PNG
@@ -2769,6 +2787,8 @@ function (root, d3, forester, phyloXml) {
         // is then just its "no value" row
         const isRange = kind === 'color' && colorModeOf(vis) === 'range' && vis.values.length > 0;
 
+        // a row only hidden tips carry is kept, dimmed (null: none is)
+        let shown = legendShownOf(vis);
         let rows = [];
         let hidden = 0;
         if (!isRange) {
@@ -2777,12 +2797,14 @@ function (root, d3, forester, phyloXml) {
             hidden = ordered.hidden;
             ordered.values.forEach(function (v) {
                 let text = v.length > ELLIPSIS_AT ? v.substring(0, ELLIPSIS_AT - 1) + '\u2026' : v;
-                rows.push({value: v, text: text, count: vis.counts[v] || 0, noValue: false});
+                rows.push({value: v, text: text, count: vis.counts[v] || 0, noValue: false,
+                    dim: shown !== null && !shown.values.has(v)});
             });
         }
         let missing = vis.total - vis.coverage;
         if (missing > 0) {
-            rows.push({value: null, text: 'no value', count: missing, noValue: true});
+            rows.push({value: null, text: 'no value', count: missing, noValue: true,
+                dim: shown !== null && !shown.missing});
         }
 
         // Title-row chips, drawn right-to-left like the desktop's. The sort
@@ -2933,6 +2955,7 @@ function (root, d3, forester, phyloXml) {
         rows.forEach(function (r) {
             baseline += ROW;
             let swY = baseline - SWATCH + 1;
+            let dimmed = r.dim ? LEGEND_DIM_OPACITY : 1;
             if (r.noValue) {
                 g.append('rect')
                     .attr('x', x + PAD).attr('y', swY)
@@ -2940,19 +2963,22 @@ function (root, d3, forester, phyloXml) {
                     .attr('rx', 2)
                     .style('fill', 'none')
                     .style('stroke', frame)
+                    .style('stroke-opacity', dimmed)
                     .style('stroke-dasharray', '2,2');
             } else if (kind === 'shape') {
                 g.append('path')
                     .attr('transform', 'translate(' + (x + PAD + SWATCH / 2) + ',' + (swY + SWATCH / 2) + ')')
                     .attr('d', d3.symbol().type(d3SymbolType(vis.shapeScale(r.value))).size(30)())
                     .style('fill', 'none')
-                    .style('stroke', frame);
+                    .style('stroke', frame)
+                    .style('stroke-opacity', dimmed);
             } else {
                 let sw = g.append('rect')
                     .attr('x', x + PAD).attr('y', swY)
                     .attr('width', SWATCH).attr('height', SWATCH)
                     .attr('rx', 2)
-                    .style('fill', vis.categoryScale(r.value));
+                    .style('fill', vis.categoryScale(r.value))
+                    .style('fill-opacity', dimmed);
                 if (kind === 'color') {
                     // A 9px square is a poor target, so the hit area is the
                     // swatch plus its label -- and it is a separate transparent
@@ -2977,22 +3003,26 @@ function (root, d3, forester, phyloXml) {
                             });
                         })
                         .append('title')
-                        .text('click to change the color for "' + r.text + '"');
+                        .text((r.dim ? LEGEND_HIDDEN_ONLY_TIP + ' \u2014 ' : '')
+                            + 'click to change the color for "' + r.text + '"');
                     sw.style('cursor', 'pointer');
                 }
             }
-            g.append('text')
+            let label = g.append('text')
                 .attr('x', x + PAD + SWATCH + GAP).attr('y', baseline)
                 .style('font', rowFont)
                 .style('fill', ink)
-                .style('fill-opacity', r.noValue ? 0.6 : 1)
+                .style('fill-opacity', r.dim ? LEGEND_DIM_OPACITY : (r.noValue ? 0.6 : 1))
                 .text(r.text);
+            if (r.dim && (r.noValue || kind !== 'color')) {
+                label.append('title').text(LEGEND_HIDDEN_ONLY_TIP);   // a colour row says it on its hit area
+            }
             g.append('text')
                 .attr('x', x + width - PAD).attr('y', baseline)
                 .style('text-anchor', 'end')
                 .style('font', rowFont)
                 .style('fill', ink)
-                .style('fill-opacity', 0.55)
+                .style('fill-opacity', r.dim ? LEGEND_DIM_OPACITY : 0.55)
                 .text(r.count);
         });
 
@@ -3051,9 +3081,9 @@ function (root, d3, forester, phyloXml) {
                 y += drawLegendCard(LEGEND_NODE_SHAPE, x, y, shapeVis, 'shape') + 10;
             }
         }
-        if (rankLegendShown()) {
+        if (rankLegendOn()) {
             let rv = rankVis();
-            if (!rankLegendRepeats(rv, colorVis)) {
+            if (rv && rv.values.length > 0 && !rankLegendRepeats(rv, colorVis)) {
                 drawLegendCard(LEGEND_RANK, x, y, rv, 'color');
             }
         }
@@ -7406,6 +7436,7 @@ function (root, d3, forester, phyloXml) {
         _heatmapColOffset = 0;
         _heatmapOffsetRoot = null;
         _heatmapModel = null;   // the columns and the scale belong to THIS tree
+        _legendShownCache = null;   // ... and the legends' dimmed rows
         _heatmapGeom = null;
         // ---- synchronous: the cheap setup ---------------------------------
         //
@@ -7627,15 +7658,13 @@ function (root, d3, forester, phyloXml) {
     function switchToTree(index, view) {
         rememberTreeView();
         // The tree being left goes back to the way it was PARSED: its collapsed
-        // clades live in the view just recorded, not on its nodes. Leaving the
-        // flags on the object would change the COLOURS it comes back with --
-        // the palette is dealt once per launch, over the values summarizeView
-        // can see, and a tree whose nodes still carried collapse would deal it
-        // over the reduced set and hand every value a different colour. A
-        // shared link into a collapsed view never does that: it opens a freshly
-        // parsed tree, deals over all of it, and collapses afterwards. A tree
-        // coming back must not either. (Measured on the flavivirus demo: the
-        // legend came back re-coloured until this line went in.)
+        // clades live in the view just recorded, not on its nodes, and are
+        // applied afresh when it comes back, as a shared link into a
+        // collapsed view does on a freshly parsed tree. (Before the joint
+        // collapse rule of 2026-12-16 summarizeView skipped folded tips, so
+        // flags left on the object dealt the palette over a reduced set and
+        // the legend came back re-coloured: measured on the flavivirus demo.
+        // A fold no longer reaches the summary; the flags are cleared still.)
         if (_trees[_treeIndex]) {
             clearCollapsedFlags(_trees[_treeIndex]);
         }
@@ -8169,7 +8198,8 @@ function (root, d3, forester, phyloXml) {
     // the refusal rules decide what is OFFERED, never what is already
     // chosen. Only a field with no value left anywhere falls back to default.
     // No checkbox moves either way, because a view change is not a user choice.
-    function refreshVisualizations(edited) {
+    function refreshVisualizations(edited, foldOnly) {
+        _foldGen++;   // what is hidden may have changed: the dimmed rows are worked out again
         if (edited && _domain) {
             _domain.palette = null;   // the tree changed: the domain names are dealt their colours again
         }
@@ -8191,7 +8221,11 @@ function (root, d3, forester, phyloXml) {
             _vis.colorId = (colorId && _vis.byId[colorId]) ? colorId : null;
             _vis.shapeId = (shapeId && _vis.byId[shapeId] && _vis.byId[shapeId].shape) ? shapeId : null;
         }
-        summarizeView(displayedRoot());
+        if (edited || !foldOnly) {
+            // a fold changes no number (summarizeView counts the hidden
+            // tips), so collapsing or expanding a clade skips this walk
+            summarizeView(displayedRoot());
+        }
         if (edited) {
             populateVisualizationMenus();
         }
@@ -8662,11 +8696,20 @@ function (root, d3, forester, phyloXml) {
 
         // Scored over the visible WINDOW only -- the whole alignment would
         // cost rows x total per redraw; indices below are window-relative.
-        // The rows are the tips ON SCREEN: enter a clade and the summary is
-        // that clade's, which is the whole point of putting it next to a tree.
-        let windowRows = tips.map(function (t) {
-            return msaRowSeq(t).slice(offset, offset + visible);
+        // The rows are EVERY tip of the view: enter a clade and the summary
+        // is that clade's, which is the whole point of putting it next to a
+        // tree; collapse one and it is not moved, since a fold changes only
+        // the drawing (the joint collapse rule, Christian 2026-12-16). The
+        // caption says how many of them collapsed clades hide.
+        let summaryTips = viewTipsInScreenOrder();
+        let inFolds = summaryTips.filter(function (e) {
+            return e.hidden;
+        }).length;
+        let windowRows = summaryTips.map(function (e) {
+            return msaRowSeq(e.tip).slice(offset, offset + visible);
         });
+        let rowsCounted = '(n = ' + summaryTips.length
+            + (inFolds > 0 ? ', ' + inFolds + ' in collapsed clades' : '') + ')';
         let logo = msaLogoShown() ? forester.msaLogo(windowRows, visible, isNuc) : null;
         let cons = logo ? null : forester.msaConservation(windowRows, visible, 'identity', isNuc);
         // A faint dashed guide from each tip -- from the end of its label, or
@@ -8771,7 +8814,7 @@ function (root, d3, forester, phyloXml) {
                 }
             }
             caption('Sequence logo \u2014 0 to ' + logo.maxBits.toFixed(1)
-                + ' bits (n = ' + n + ')', consTop + 8);
+                + ' bits ' + rowsCounted, consTop + 8);
         } else {
             strip.append('rect').attr('x', Math.round(originX)).attr('y', consTop)
                 .attr('width', trackW).attr('height', MSA_CONS_BAR_H)
@@ -8788,7 +8831,7 @@ function (root, d3, forester, phyloXml) {
                     .attr('width', Math.max(1, x1 - x0)).attr('height', bh)
                     .style('fill', ink).style('fill-opacity', 0.7);
             }
-            caption('Consensus identity (n = ' + n + ')', consTop + 9);
+            caption('Consensus identity ' + rowsCounted, consTop + 9);
             for (let i = 0; i < visible; ++i) {
                 let cc = cons.consensus[i];
                 if (!cc) {
@@ -10374,6 +10417,82 @@ function (root, d3, forester, phyloXml) {
         return out;
     }
 
+    // Every tip of the view, the ones collapsed clades hide included, in the
+    // order they stand on screen: a hidden tip at its wedge's place, a
+    // wedge's tips in their own order (the sort is stable). What a legend
+    // counts and lists under the joint collapse rule (Christian 2026-12-16):
+    // a fold changes only the drawing, never a number or a row's place.
+    // Each entry says whether its tip is hidden; none without a position.
+    function viewTipsInScreenOrder() {
+        let out = [];
+        if (!_root) {
+            return out;
+        }
+        (function walk(n, wedge) {
+            if (!n.children) {
+                let at = wedge ? wedge.x : n.x;
+                if (at !== undefined) {
+                    out.push({tip: n, hidden: wedge !== null, x: at});
+                }
+                return;
+            }
+            let w = wedge || (isCollapsed(n) ? n : null);
+            for (let i = 0; i < n.children.length; ++i) {
+                walk(n.children[i], w);
+            }
+        })(_root, null);
+        out.sort(function (p, q) {
+            return p.x - q.x;
+        });
+        return out;
+    }
+
+    // For a Color-by or Shape-by card: the values the VISIBLE tips carry and
+    // whether one of them carries none -- a row whose value only tips in
+    // collapsed clades carry is dimmed (and so is "no value" when only hidden
+    // tips lack one). Null while no fold hides a tip of the view: nothing is
+    // dimmed. The clades card brings its own (rankVis). Worked out once per
+    // view or fold change and layout's collapsing (_foldGen, collapseAllowed),
+    // not on every redraw: a legend drag redraws the legends on every move.
+    function legendShownOf(vis) {
+        if (!vis || !_root) {
+            return null;
+        }
+        if (vis.kind === 'rank') {
+            return vis.shown || null;
+        }
+        let key = _foldGen + '|' + collapseAllowed();
+        if (!_legendShownCache || _legendShownCache.key !== key) {
+            let folded = false;
+            forEachDisplayed(function (n) {
+                if (n.children && isCollapsed(n)) {
+                    folded = true;
+                }
+            });
+            _legendShownCache = {key: key, folded: folded, byId: Object.create(null)};
+        }
+        if (!_legendShownCache.folded) {
+            return null;
+        }
+        let hit = _legendShownCache.byId[vis.id];
+        if (hit === undefined) {
+            let values = new Set();
+            let missing = false;
+            forEachDisplayed(function (n) {
+                if (!n.children) {
+                    let v = forester.visualizationNodeValue(n, vis);
+                    if (v === null) {
+                        missing = true;
+                    } else {
+                        values.add(String(v));
+                    }
+                }
+            });
+            hit = _legendShownCache.byId[vis.id] = {values: values, missing: missing};
+        }
+        return hit;
+    }
+
     function displayedLeafCount() {
         let count = 0;
         forEachDisplayed(function (n) {
@@ -10400,7 +10519,7 @@ function (root, d3, forester, phyloXml) {
         }
         d.collapsed = !d.collapsed;
         calcMaxExtLabel();
-        refreshVisualizations(false);   // the legends describe the tips on screen
+        refreshVisualizations(false, true);   // no count moves; which rows are dimmed may
         scheduleUpdate(null, 0);
     }
 
@@ -10409,7 +10528,7 @@ function (root, d3, forester, phyloXml) {
             n.collapsed = false;
         });
         calcMaxExtLabel();
-        refreshVisualizations(false);
+        refreshVisualizations(false, true);
         scheduleUpdate(null, 0);
     }
 
@@ -13298,7 +13417,10 @@ function (root, d3, forester, phyloXml) {
     // row. Its home is the bottom-right corner; a drag keeps its place as a
     // fraction of the view, a double-click sends it home. Its own card, so
     // it neither follows nor crowds the Color-by legend.
-    function drawDomainLegend() {
+    // `prior`: the summaries this card was last drawn with, handed back by
+    // its own drag, which only moves it: a drag redraws the card on every
+    // move, and the summaries walk every tip of the view
+    function drawDomainLegend(prior) {
         if (!_baseSvg) {
             return;
         }
@@ -13308,13 +13430,22 @@ function (root, d3, forester, phyloXml) {
         }
         // rows in the order the tips are on screen -- top to bottom, or
         // clockwise -- not the data's order, which a ladderized display
-        // does not follow
-        let tips = displayedTips().filter(function (d) {
-            return d.x !== undefined;
-        }).sort(function (p, q) {
-            return p.x - q.x;
-        });
-        let summary = forester.domainSummary(tips, _state.domainEvalueExponent);
+        // does not follow. Every tip of the view counts, a collapsed clade's
+        // at its wedge's place; a domain only hidden tips carry is dimmed
+        // (the joint collapse rule, 2026-12-16).
+        let summary, shownNames;
+        if (prior) {
+            summary = prior.summary;
+            shownNames = prior.shownNames;
+        } else {
+            let all = viewTipsInScreenOrder();
+            summary = forester.domainSummary(all.map(function (e) {
+                return e.tip;
+            }), _state.domainEvalueExponent);
+            shownNames = legendShownNames(all, function (tips) {
+                return forester.domainSummary(tips, _state.domainEvalueExponent).names;
+            });
+        }
         let size = svgSize();
         if (summary.legend.length === 0 || !size) {
             return;
@@ -13327,7 +13458,8 @@ function (root, d3, forester, phyloXml) {
         let rows = summary.legend.map(function (r) {
             return {
                 text: clipTextToWidth(r.name + ' (' + r.count + ')', rowFont, DOMAIN_LEGEND_ROW_MAX_PX),
-                color: domainColor(r.name)
+                color: domainColor(r.name),
+                dim: shownNames !== null && !shownNames.has(r.name)
             };
         });
         let width = legendTextWidth(title, titleFont);
@@ -13359,7 +13491,7 @@ function (root, d3, forester, phyloXml) {
                     x += event.dx;
                     y += event.dy;
                     _domain.legendFrac = {fx: x / size.w, fy: y / size.h};
-                    drawDomainLegend();
+                    drawDomainLegend({summary: summary, shownNames: shownNames});
                 }))
             .on('dblclick', function (event) {
                 event.stopPropagation();
@@ -13381,19 +13513,46 @@ function (root, d3, forester, phyloXml) {
             .style('font', titleFont)
             .style('fill', ink)
             .text(title);
+        drawTrackLegendRows(g, rows, x, baseline, m, SWATCH);
+    }
+
+    // The rows of the Protein domains and Gene families cards: a swatch and
+    // its text, a row only hidden tips carry dimmed and saying so on hover.
+    function drawTrackLegendRows(g, rows, x, baseline, m, swatch) {
         rows.forEach(function (r) {
-            baseline += ROW;
-            g.append('rect')
-                .attr('x', x + PAD).attr('y', baseline - SWATCH + 1)
-                .attr('width', SWATCH).attr('height', SWATCH)
+            baseline += m.row;
+            let sw = g.append('rect')
+                .attr('x', x + m.pad).attr('y', baseline - swatch + 1)
+                .attr('width', swatch).attr('height', swatch)
                 .attr('rx', 2)
-                .style('fill', r.color);
-            g.append('text')
-                .attr('x', x + PAD + SWATCH + GAP).attr('y', baseline)
-                .style('font', rowFont)
-                .style('fill', ink)
+                .style('fill', r.color)
+                .style('fill-opacity', r.dim ? LEGEND_DIM_OPACITY : 1);
+            let t = g.append('text')
+                .attr('x', x + m.pad + swatch + m.gap).attr('y', baseline)
+                .style('font', m.rowFont)
+                .style('fill', m.ink)
+                .style('fill-opacity', r.dim ? LEGEND_DIM_OPACITY : 1)
                 .text(r.text);
+            if (r.dim) {
+                sw.append('title').text(LEGEND_HIDDEN_ONLY_TIP);
+                t.append('title').text(LEGEND_HIDDEN_ONLY_TIP);
+            }
         });
+    }
+
+    // The names a track legend's VISIBLE tips give (namesOf over them), or
+    // null while no tip of the view is hidden: nothing is dimmed then.
+    function legendShownNames(all, namesOf) {
+        if (!all.some(function (e) {
+            return e.hidden;
+        })) {
+            return null;
+        }
+        return new Set(namesOf(all.filter(function (e) {
+            return !e.hidden;
+        }).map(function (e) {
+            return e.tip;
+        })));
     }
 
     // The controls follow the toggle: hidden without it, and while shown
@@ -14025,7 +14184,8 @@ function (root, d3, forester, phyloXml) {
     // grey rows for the families unique to one genome and the genes without
     // a family. Its own card with the domain legend's manners: home
     // bottom-right, a drag keeps its place, a double-click sends it home.
-    function drawGeneLegend() {
+    // `prior`: as for drawDomainLegend, the summaries handed back by a drag
+    function drawGeneLegend(prior) {
         if (!_baseSvg) {
             return;
         }
@@ -14033,13 +14193,29 @@ function (root, d3, forester, phyloXml) {
         if (!_root || !genesShown() || _state.geneLabels !== 'legend') {
             return;
         }
-        let tips = displayedTips().filter(function (d) {
-            return d.x !== undefined;
-        }).sort(function (p, q) {
-            return p.x - q.x;
-        });
+        // every tip of the view, a collapsed clade's at its wedge's place; a
+        // family only hidden genomes carry is dimmed (the joint collapse rule)
         let ns = geneFamilyNamespace();
-        let summary = forester.geneFamilySummary(tips.map(geneRegion), ns, new Set(Object.keys(genePalette())));
+        let summary;
+        let seen = null;   // what the visible genomes alone give, or null with nothing hidden
+        if (prior) {
+            summary = prior.summary;
+            seen = prior.seen;
+        } else {
+            let all = viewTipsInScreenOrder();
+            let shared = new Set(Object.keys(genePalette()));
+            let summaryOf = function (tips) {
+                return forester.geneFamilySummary(tips.map(geneRegion), ns, shared);
+            };
+            summary = summaryOf(all.map(function (e) {
+                return e.tip;
+            }));
+            legendShownNames(all, function (tips) {
+                seen = summaryOf(tips);
+                return seen.names;
+            });
+        }
+        let seenFamilies = seen ? new Set(seen.names) : null;
         let size = svgSize();
         if ((summary.legend.length === 0 && summary.singletons === 0 && summary.unfamilied === 0) || !size) {
             return;
@@ -14053,14 +14229,17 @@ function (root, d3, forester, phyloXml) {
             let what = r.product || r.symbol || r.family;
             return {
                 text: clipTextToWidth(what + ' (' + r.tips + ')', rowFont, DOMAIN_LEGEND_ROW_MAX_PX),
-                color: geneColor(r.family)
+                color: geneColor(r.family),
+                dim: seenFamilies !== null && !seenFamilies.has(r.family)
             };
         });
         if (summary.singletons > 0) {
-            rows.push({text: 'unique to one genome (' + summary.singletons + ')', color: forester.GENE_SINGLETON_COLOR});
+            rows.push({text: 'unique to one genome (' + summary.singletons + ')', color: forester.GENE_SINGLETON_COLOR,
+                dim: seen !== null && seen.singletons === 0});
         }
         if (summary.unfamilied > 0) {
-            rows.push({text: 'no family (' + summary.unfamilied + ')', color: forester.GENE_NO_FAMILY_COLOR});
+            rows.push({text: 'no family (' + summary.unfamilied + ')', color: forester.GENE_NO_FAMILY_COLOR,
+                dim: seen !== null && seen.unfamilied === 0});
         }
         let width = legendTextWidth(title, titleFont);
         rows.forEach(function (r) {
@@ -14091,7 +14270,7 @@ function (root, d3, forester, phyloXml) {
                     x += event.dx;
                     y += event.dy;
                     _gene.legendFrac = {fx: x / size.w, fy: y / size.h};
-                    drawGeneLegend();
+                    drawGeneLegend({summary: summary, seen: seen});
                 }))
             .on('dblclick', function (event) {
                 event.stopPropagation();
@@ -14113,19 +14292,7 @@ function (root, d3, forester, phyloXml) {
             .style('font', titleFont)
             .style('fill', ink)
             .text(title);
-        rows.forEach(function (r) {
-            baseline += ROW;
-            g.append('rect')
-                .attr('x', x + PAD).attr('y', baseline - SWATCH + 1)
-                .attr('width', SWATCH).attr('height', SWATCH)
-                .attr('rx', 2)
-                .style('fill', r.color);
-            g.append('text')
-                .attr('x', x + PAD + SWATCH + GAP).attr('y', baseline)
-                .style('font', rowFont)
-                .style('fill', ink)
-                .text(r.text);
-        });
+        drawTrackLegendRows(g, rows, x, baseline, m, SWATCH);
     }
 
     // ---- the controls follow the toggle: hidden without it; while shown the
@@ -14511,7 +14678,10 @@ function (root, d3, forester, phyloXml) {
 
     // The legend's view of the rank: the Color-by legend's shape of record
     // (drawLegendCard reads it as a categorical colour field), summarized
-    // over the tips on screen like summarizeView does.
+    // over every tip of the view like summarizeView does, the ones collapsed
+    // clades hide included; `shown` names the taxa a visible tip is placed
+    // in (and whether a visible tip is placed in none), so a row only
+    // hidden tips carry is dimmed -- null while nothing is hidden.
     function rankVis() {
         let model = rankClades();
         if (!model) {
@@ -14521,7 +14691,10 @@ function (root, d3, forester, phyloXml) {
         let counts = Object.create(null);
         let total = 0;
         let placed = 0;
-        (function walk(n) {
+        let shownTaxa = new Set();
+        let shownMissing = false;
+        let anyHidden = false;
+        (function walk(n, hidden) {
             if (!n.children) {
                 total++;
                 let t = model.tipTaxon.get(n);
@@ -14529,12 +14702,20 @@ function (root, d3, forester, phyloXml) {
                     placed++;
                     counts[t] = (counts[t] || 0) + 1;
                 }
-            } else if (!isCollapsed(n)) {
-                for (let i = 0; i < n.children.length; ++i) {
-                    walk(n.children[i]);
+                if (hidden) {
+                    anyHidden = true;
+                } else if (t !== undefined) {
+                    shownTaxa.add(t);
+                } else {
+                    shownMissing = true;
                 }
+                return;
             }
-        })(_root);
+            let below = hidden || isCollapsed(n);
+            for (let i = 0; i < n.children.length; ++i) {
+                walk(n.children[i], below);
+            }
+        })(_root, false);
         let rank = rankLabel(model.rank);
         let vis = {
             id: rankVisId(), kind: 'rank', ref: null,
@@ -14545,7 +14726,8 @@ function (root, d3, forester, phyloXml) {
             }).filter(function (name) {
                 return counts[name] > 0;
             }),
-            counts: counts, total: total, coverage: placed
+            counts: counts, total: total, coverage: placed,
+            shown: anyHidden ? {values: shownTaxa, missing: shownMissing} : null
         };
         // the legend wears what the marks wear (a shared name the Color-by's
         // colour): its scale reads rankColorOf, never the Color-by's palette
@@ -14554,29 +14736,17 @@ function (root, d3, forester, phyloXml) {
         return vis;
     }
 
-    function rankLegendShown() {
-        let model = rankClades();
-        return (rankColorizeOn() || rankMarksOn()) && model !== null && model.clades.length > 0
-            && rankCladeOnScreen(model);
-    }
-
-    // Whether a row on screen -- a tip, or a collapsed clade standing for its
-    // tips -- lies in one of the rank's clades: something the clades card
-    // keys. Where none does (a view of tips no clade holds) the card is left
-    // out; it used to be a lone "no value" row here. Christian, 2026-12-15:
+    // Whether the clades card is asked for: a switch on, and clades at the
+    // rank. It is DRAWN (addLegends) only with a taxon row: a tip of the view
+    // placed at the rank, a collapsed one included. Christian, 2026-12-15:
     // "when we are in a subtree, only annotations and clades for that
-    // subtree should be shown". (Built on the desktop's word that it drew
-    // none there, read off its code; run, it draws the WHOLE tree's rank
-    // legend in every view, which he called "NOT good".)
-    // A tip swept into a clade counts, as it does for the marks. An internal
-    // node in a clade answers for every row below it (a clade is a subtree).
-    function rankCladeOnScreen(model) {
-        return !!_root && (function walk(n) {
-            if (model.cladeOf.has(n)) {
-                return true;
-            }
-            return !!n.children && !isCollapsed(n) && n.children.some(walk);
-        })(_root);
+    // subtree should be shown"; a view whose tips no taxon places gets no
+    // card, where it used to get a lone "no value" row, keying nothing --
+    // also where its tips are swept into a clade by the marks (the desktop's
+    // rule; his "yes, build it" 2026-12-16, with the joint collapse rule).
+    function rankLegendOn() {
+        let model = rankClades();
+        return (rankColorizeOn() || rankMarksOn()) && model !== null && model.clades.length > 0;
     }
 
     // Whether the rank card (rank) would only REPEAT the Color-by card drawn
@@ -14588,8 +14758,10 @@ function (root, d3, forester, phyloXml) {
     // too. Anything different keeps both cards: another field, a gradient, a
     // colour picked on the rank card other than the Color-by's, a tip placed
     // by its ancestor's taxon where the Color-by finds no value (the counts
-    // differ), a taxon spelt otherwise; a rank card without a taxon row (on
-    // screen only tips swept into a clade, none placed) is never a repeat.
+    // differ), a taxon spelt otherwise; a rank card without a taxon row is
+    // never a repeat. Both cards count every tip of the view, hidden ones
+    // included, so a fold changes neither; a row dimmed on one card and not
+    // on the other (only hidden tips carry it there) keeps both.
     // Like the desktop, the cards' rows are compared, not tip by tip, and a
     // pick is judged by the colour drawn. The desktop's rule since its
     // 0.11.214 (Christian, 2026-12-15: "adopt their rule").
@@ -14605,9 +14777,21 @@ function (root, d3, forester, phyloXml) {
             let cb = b ? d3.color(b) : null;
             return (ca && cb) ? ca.formatRgb() === cb.formatRgb() : a === b;
         };
+        let rs = rank.shown || null;
+        let cs = legendShownOf(color);
+        let dimIn = function (sh, v) {
+            return sh !== null && !sh.values.has(v);
+        };
+        let missingDim = function (sh) {
+            return sh !== null && !sh.missing;
+        };
+        if ((rank.total - rank.coverage) > 0 && missingDim(rs) !== missingDim(cs)) {
+            return false;
+        }
         return rank.values.every(function (v) {
             return theirs.has(v) && (rank.counts[v] || 0) === (color.counts[v] || 0)
-                && sameColor(rank.categoryScale(v), color.categoryScale(v));
+                && sameColor(rank.categoryScale(v), color.categoryScale(v))
+                && dimIn(rs, v) === dimIn(cs, v);
         });
     }
 

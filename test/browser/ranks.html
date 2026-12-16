@@ -177,21 +177,21 @@
             check('ancestor, a view of Z (no clade on screen), Color-by Host: no clades card; the Host card is there',
                 !legend() && textsOf(colorCard())[0] === 'Host' && rowCount(textsOf(colorCard()), 'no value') === '3',
                 legendTexts().join(' | ') + ' // ' + textsOf(colorCard()).join(' | '));
-            // inside W the two tips are swept into the Beta clade, none
-            // placed: a clade is on screen, so the card stays, its only row
-            // "no value"; with no host there either, each card is a lone
-            // "no value 2", and a card without a taxon row is never a repeat
+            // inside W the two tips are swept into the Beta clade by the
+            // marks, none placed: no taxon row, so no clades card (the
+            // desktop's rule; his "yes, build it" 2026-12-16; it used to be a
+            // lone "no value 2"); the Host card is a lone "no value 2"
             viewer.applyViewState(Object.assign({}, viewer.getViewState(), {subtree: nodeNamed(tree, 'W').viewId})); await settle();
-            check('ancestor, a view of W (swept into Beta, none placed), Color-by Host: both cards stay, each a lone "no value 2"',
-                legendTexts()[0] === 'Genus clades' && rowCount(legendTexts(), 'no value') === '2' && !legendTexts().includes('Beta')
-                && textsOf(colorCard())[0] === 'Host' && rowCount(textsOf(colorCard()), 'no value') === '2',
+            check('ancestor, a view of W (swept into Beta, none placed), Color-by Host: no clades card; the Host card a lone "no value 2"',
+                !legend() && textsOf(colorCard())[0] === 'Host' && rowCount(textsOf(colorCard()), 'no value') === '2',
                 legendTexts().join(' | ') + ' // ' + textsOf(colorCard()).join(' | '));
-            // the whole tree with X and Y folded: the rows on screen are the
-            // two collapsed clades and Z's tips; a collapsed clade is a row
-            // in a clade, as for the marks, so the card stays
+            // the whole tree with X and Y folded: a fold changes only the
+            // drawing (the joint collapse rule, 2026-12-16), so the card
+            // stays with the whole tree's counts, its two taxa dimmed
             viewer.applyViewState(Object.assign({}, whole, {collapsed: [nodeNamed(tree, 'X').viewId, nodeNamed(tree, 'Y').viewId]})); await settle();
-            check('ancestor, X and Y collapsed: the folded clades are rows in clades, the clades card stays',
-                legendTexts()[0] === 'Genus clades' && qa('path.aptx-collapsed').length === 2,
+            check('ancestor, X and Y collapsed: the clades card stays, counts unchanged (Alpha 4, Beta 4, no value 5)',
+                legendTexts()[0] === 'Genus clades' && qa('path.aptx-collapsed').length === 2 && rowCount(legendTexts(), 'Alpha') === '4'
+                && rowCount(legendTexts(), 'Beta') === '4' && rowCount(legendTexts(), 'no value') === '5',
                 legendTexts().join(' | ') + ' / ' + qa('path.aptx-collapsed').length + ' wedges');
 
             document.body.insertAdjacentHTML('beforeend', '<div id="p2" style="position:absolute;inset:0;background:#fff"></div>');

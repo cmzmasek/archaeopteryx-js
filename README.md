@@ -202,12 +202,16 @@ and decides by itself what is worth showing. There is nothing to configure.
   legends show the top 20 with a `[+N more]` chip. Legends are part of PNG,
   PDF
   and SVG exports (exports always come out light).
-* **Switch into a subtree** and the legend re-describes what is on screen —
+* **Switch into a subtree** and the legend re-describes the subtree —
   rows, counts, the **no value** row, and a numeric field's colours-or-gradient
   band — while the menus and your Color / Shape choice stand exactly as they
   were: colouring by Genus and entering a one-genus clade shows a one-row
   legend, not a grey tree. A category value keeps its colour for the whole
-  session; a gradient re-spans the values on screen. **Deleting** part of the
+  session; a gradient re-spans the subtree's values. **Collapsing** a clade
+  changes only the drawing: every count, range, colour and row stays where it
+  was, and a value only the collapsed clades' tips carry keeps its row,
+  dimmed, with its full count (hover it: "only in collapsed clades"; a click
+  still recolours it). A card stays even when every row is dimmed. **Deleting** part of the
   tree re-derives the menus from what is left, and keeps your choice as long
   as its field still has a value somewhere.
 * The **Visualizations** checkbox hides the chosen colours/shapes; the
@@ -242,15 +246,16 @@ and two switches, both off until asked for:
   wedge from its root. The names stand where the bars' do.
 
 Either switch brings up a legend card of the Color-by's kind — a count per
-taxon over the tips on screen, a **no value** row for the tips the file does
+taxon over the tips of the tree or subtree shown (collapsed clades' tips
+included, a taxon only they carry dimmed), a **no value** row for the tips the file does
 not place, a swatch you click to change a colour, `[reset colors]` — unless
 it would only repeat the Color-by card: the same taxa, each in the same
 colour with the same count, and the same **no value** row, as when the
 Color-by and the clades are on one rank. Then it is left out, on screen and
 in a download, and the Color-by card keys the clades as well (the desktop's
 rule since its 0.11.214); a colour picked there recolours them too. A view
-with no clade on screen (a subtree of tips the rank does not place) shows
-no clades card: in a subtree view only that subtree's annotations and
+where the rank places no tip shows no clades card, even where its tips sit
+inside a clade's mark: in a subtree view only that subtree's annotations and
 clades are shown. The
 colours are the marks' own: a palette of ten, the desktop's, apart from the
 Color-by's and dealt over the rank's taxa in name order, so a genus box and
@@ -348,9 +353,12 @@ they wore, even when no tip on screen shares their value), grows gently taller w
 own name if it has one; else the one Color-by value nearly all its tips share,
 so a clade reads "Bovine · 12 tips" while you look at hosts; else the tips'
 common name prefix; always with the tip count, and with `[found/total]` while
-a search hits inside it. Legends, alignment rows and domain tracks describe
-the tips on screen, so a collapsed clade's tips leave them,
-and the counts follow every clade you fold or open. A clade holding search
+a search hits inside it. Collapsing changes only the drawing: the alignment
+rows, domain and gene tracks are drawn for the tips on screen, but every
+legend (counts, ranges, colours, the order of its rows) and the alignment's
+consensus and logo describe all the tips of the tree or subtree shown, the
+collapsed clades' included; a value only they carry keeps its legend row,
+dimmed (the rule both programs follow). A clade holding search
 hits is one dot in the overview and one stop for the hit navigator; one
 holding selected tips is outlined in the selection colour, and filled when
 all its tips are selected. Re-rooting opens any collapsed clade whose tips it
@@ -851,8 +859,9 @@ glance.
 A long alignment shows a scrollable **window** (at most ~60% of the display):
 drag the slider at the window bottom, or roll the mouse wheel over the track;
 the tree itself never moves. Under the rows sit a **conservation** bar per
-column with the consensus residue beneath it (scored over the tips currently
-displayed), and a 1-based **column ruler**. **Hover any residue** for its
+column with the consensus residue beneath it (scored over the tips of the
+tree or subtree shown, collapsed clades' tips included; the caption says how
+many, e.g. `n = 16, 4 in collapsed clades`), and a 1-based **column ruler**. **Hover any residue** for its
 alignment column, its position within that sequence's own ungapped residues,
 its full name, class, and Kyte-Doolittle hydropathy. The **Alignment**
 checkbox under Display Data toggles the whole track.
@@ -866,9 +875,10 @@ on top — the display the MEME Suite and WebLogo draw. A conserved column is on
 tall letter, a variable one a short pile, and the caption gives the scale
 (0 to 2 bits for nucleotides, 0 to 4.3 for amino acids).
 
-It summarises **the tips currently on screen**, so entering a clade gives that
-clade's motif rather than the file's, and the caption names how many tips that
-is (`n = 12`). Two consequences worth knowing: gaps are not a letter —
+It summarises **the tips of the tree or subtree shown**, so entering a clade
+gives that clade's motif rather than the file's, and the caption names how many
+tips that is (`n = 12`); collapsing a clade changes nothing in it, and the
+caption then adds how many are collapsed (`n = 16, 4 in collapsed clades`). Two consequences worth knowing: gaps are not a letter —
 frequencies are taken over the residues present, and the stack is then scaled
 by the column's occupancy, so a column held up by two sequences out of fifty
 draws short rather than perfectly conserved and an all-gap column draws
@@ -1848,7 +1858,7 @@ copy-pastable JSON.
 | `showMsa` | `false` | Open with the alignment track shown. Default: as the file's figure says (`show.SHOW_MSA=`), else off; an explicit `true`/`false` overrides both. The Alignment checkbox is offered whenever the tree carries an aligned `mol_seq`, whatever this says. Through 3.28.0 the default was on for such a tree. A `showMsaLogo: true` opens the track too. |
 | `showProperties` | tree-derived | Open with the nodes' metadata (their phyloXML properties) in their labels — the **Metadata** checkbox. Default: off, unless the file's figure setting (`show.SHOW_PROPERTIES=true`) says on. See [Metadata in the label](#metadata-in-the-label). |
 | `labelProperties` | tree-derived | Which metadata fields the label shows, in order, as an array of refs (`['BVBRC:species', 'BVBRC:host_name']`). Default: the figure setting's `labelprops`, else `null` — every property but the heat map's columns. |
-| `showMsaLogo` | `false` | Open with the alignment summarised as a sequence logo instead of a conservation bar: a stack of letters per column, as tall as its information content, over the tips currently on screen. Only drawn while the alignment track is shown: asking for it opens the track as well, unless `showMsa` is `false`. |
+| `showMsaLogo` | `false` | Open with the alignment summarised as a sequence logo instead of a conservation bar: a stack of letters per column, as tall as its information content, over the tips of the tree or subtree shown. Only drawn while the alignment track is shown: asking for it opens the track as well, unless `showMsa` is `false`. |
 | `showHeatmap` | tree-derived | Open with the heat map shown. Offered whenever the tree carries two or more numeric per-tip fields, but off unless asked for — almost any annotated tree has such fields, so turning it on by itself would be an opinion about the tree rather than a service — or unless the file's own figure setting (`aptx:figure`, see [Heat maps](#heat-maps)) draws them as a matrix. |
 | `heatmapColumnOrder` | tree-derived | How the heat map's columns are ordered: `'document'` (as the file lists them), `'clustered'` (Euclidean), `'clustered-presence'` (Bray–Curtis), `'alphabetical'`, `'frequency'`. The clustered modes also draw the dendrogram. Default: a **clustered** order, with the distance chosen from the values — Bray–Curtis where the matrix has zeros to ignore and nothing negative, Euclidean otherwise. An explicit value always wins and is never re-derived. |
 | `heatmapManualOrder` | `null` | The heat map's columns in your own order, as an array of property refs (`['meta:recA', 'meta:gyrA', …]`). Only read while `heatmapColumnOrder` is `'manual'`. A ref the tree has not got is ignored, and a column the list does not name follows the ones it does. |
@@ -2311,6 +2321,27 @@ mousedown so they do not start a drag; per-legend chip state lives in
 `_vis.legendSortById / colorModeById / legendExpandedById` (keyed by field
 id, surviving view changes, cleared by Esc).
 
+### Legends under a fold (the joint collapse rule)
+
+Christian, 2026-12-16, for both programs ("i approve"): collapsing a clade
+changes only the drawing. `summarizeView(displayedRoot())` counts every tip of
+the view, the ones collapsed clades hide included, so a fold moves no count,
+range, colour or row; `refreshVisualizations(edited, foldOnly)` skips it for
+a fold (`collapseToggle`, `uncollapse`), and bumps `_foldGen` on every call.
+A row whose value only hidden tips carry is kept and dimmed: swatch, text and
+count at `LEGEND_DIM_OPACITY` (opacity on each shape, never a blended colour,
+which the dark theme's export rewrite would not recognise, and never on a
+group), with the hover `LEGEND_HIDDEN_ONLY_TIP` ("only in collapsed clades")
+and still clickable. Which values the visible tips carry comes from
+`legendShownOf(vis)` (cached per `_foldGen` and `collapseAllowed()`, null with
+nothing hidden), `rankVis().shown` for the clades card, and for the Protein
+domains and Gene families cards a second summary over the visible tips
+(`legendShownNames`); those two take `viewTipsInScreenOrder()`, every tip of
+the view in screen order with a hidden tip at its wedge's place. The
+alignment's consensus and logo score every tip of the view and caption it
+(`n = 16, 4 in collapsed clades`); its rows are still the tips on screen. The
+heat map already ignored folds. Harness `collapse_rule` (six cases).
+
 ### State and code map
 
 All viewer state is one object, `_vis`, reset per launch:
@@ -2756,17 +2787,18 @@ for a node in `cladeOf`, null for a tip not in `tipTaxon`; read first in
 `makeNodeStrokeColor` after the Color-by and a style, in `hoverGlowColor`
 before the file's colour, and by `collapsedColor` when no Color-by paints
 the wedge. Legend: `rankVis()` builds a candidate-shaped record (`kind:
-'rank'`, `label: '<Rank> clades'`, values = the taxa with a placed tip on
-screen, counts over the displayed, uncollapsed tips, `total` / `coverage`)
-and `addLegends` draws it with `drawLegendCard` under the colour and shape
-cards, outside their Visualizations gate, while `rankLegendShown()` (a
-switch on, the rank has clades, and `rankCladeOnScreen`: a displayed tip or
-collapsed clade, or an expanded internal node, is in `cladeOf`), unless
+'rank'`, `label: '<Rank> clades'`, values = the taxa with a placed tip in
+the view, counts over every tip of the view, collapsed ones included, `total`
+/ `coverage`, and `shown`: the taxa a VISIBLE tip is placed in and whether a
+visible tip is unplaced, null while nothing is hidden) and `addLegends` draws
+it with `drawLegendCard` under the colour and shape cards, outside their
+Visualizations gate, while `rankLegendOn()` (a switch on, the rank has
+clades) and the card has a taxon row, unless
 `rankLegendRepeats(rankVis, colorVis)` finds it would only repeat the
 Color-by card drawn above (a
-categorical Color-by, the same values on screen, each with the same count
-and the same colour after `d3.color` normalising, the same "no value" count;
-a rank card without a taxon row never repeats); class `legendRank`, in
+categorical Color-by, the same values, each with the same count, the same
+colour after `d3.color` normalising and the same dimming, the same "no value"
+count and dimming; a rank card without a taxon row never repeats); class `legendRank`, in
 `WINDOW_LEGEND_CLASSES` so the full-size export stacks it. Marks
 (`drawRankMarks`, a `g.aptx-rankmarks` [marks, names] at the end of the
 tree group): the rows on screen (tips and collapsed clades) grouped by

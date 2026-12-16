@@ -2874,8 +2874,9 @@
     // colour. A numeric candidate also gets the view's colour-mode band
     // (see visNumericModes); a category keeps its mode.
     // `root` is a node, walked in preorder, or an array of the tips to
-    // describe (the viewer passes what is on screen, which a collapsed clade
-    // shortens).
+    // describe (the viewer passes every tip of the view, the ones collapsed
+    // clades hide included: a fold changes only the drawing, the joint
+    // collapse rule of 2026-12-16).
     forester.visualizationSummary = function (candidate, root) {
         let counts = Object.create(null);
         let total = 0;
