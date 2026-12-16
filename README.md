@@ -339,7 +339,8 @@ of a branch from nowhere. The root itself wears a circle only for the reasons
 any node does — an event, a search hit, a selection, a visualization.
 
 **Subtree views.** The node menu's **Switch to Subtree** shows only the clade
-under a node, as a tree of its own (for a tip, its parent's clade). On the
+under a node, as a tree of its own (for a tip, its parent's clade; greyed for
+a tip straight under the root shown, whose parent's clade is on view). On the
 root of a subtree view the menu offers the two ways back instead:
 **Return to Whole Tree**, and **Move Up One Level**, to the clade one node
 further toward the root (left out where that is the whole tree) — what the

@@ -15,7 +15,9 @@ users see a change only when a version is cut.
   Tools. They take the place of "Switch to Subtree", which there only
   re-entered the view already shown, and "Collapse/Uncollapse" is no longer
   offered there: it folded the whole view into one wedge. The whole tree's
-  root offers neither, as before.
+  root offers neither, as before. On a tip straight under the root shown,
+  a view's or the whole tree's, "Switch to Subtree" is greyed: it showed
+  the clade already on view, or did nothing (the desktop greys it too).
 - **Clades by rank moved below View & Tools** in the control panel.
 - **One legend where the clades' card would only repeat the Color-by's.**
   With Colorize subtrees or the clade marks on, the "Genus clades" card (or

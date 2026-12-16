@@ -8085,7 +8085,11 @@ function (root, d3, forester, phyloXml) {
             } else if (d.parent && d.parent.parent) {
                 // "Switch to ..." matches the desktop's wording for this action.
                 items.push({separator: true});
-                items.push({label: 'Switch to Subtree', action: function () { switchToSubtree(d); }});
+                // greyed for a tip straight under the root shown, a view's or
+                // the whole tree's: its parent's clade is already what is
+                // shown (Christian, 2026-12-16; the desktop greys it too)
+                items.push({label: 'Switch to Subtree', disabled: !d.children && isShownRoot(d.parent),
+                    action: function () { switchToSubtree(d); }});
                 // the desktop's two collapse entries, with its enabling rules:
                 // the toggle for an internal node that is not the root and not
                 // in the unrooted layout; the subtree uncollapse only when
@@ -16129,6 +16133,15 @@ function (root, d3, forester, phyloXml) {
     // The node a subtree view is rooted at (its fake root's one child).
     function isViewRoot(d) {
         return _in_subtree && !!_root && !!_root.children && _root.children[0] === d;
+    }
+
+    // The root the display starts from: a subtree view's root, or on the
+    // whole tree its root clade (the one under the tree's own top node).
+    function isShownRoot(n) {
+        if (!n) {
+            return false;
+        }
+        return _in_subtree ? isViewRoot(n) : !!n.parent && !n.parent.parent;
     }
 
     // Whether "one level up" from the subtree view is the whole tree: the

@@ -21,6 +21,9 @@
 // A view's root is never folded: not from a link, not when Move Up One
 // Level opens on a collapsed clade.
 //
+// A tip straight under the root shown (a view's or the whole tree's) has
+// Switch to Subtree greyed: its parent's clade is what is shown already.
+//
 // Also the panel's order (his word the same day): Clades by rank below View &
 // Tools, above Sizes.
 (async function () {
@@ -66,6 +69,12 @@
         check('whole tree, at the root: no way back, no Switch to Subtree, no Collapse/Uncollapse (as before)',
             ['Return to Whole Tree', 'Move Up One Level', 'Switch to Subtree', 'Collapse/Uncollapse'].every((l) => lacks(m, l)), labels(m).join(' | '));
 
+        // a tip straight under the root shown: Switch to Subtree greyed (it
+        // would show the clade already shown); any other tip keeps it
+        const greyed = (buttons, l) => buttons.some((b) => b.textContent === l && b.disabled);
+        m = await openMenu(named('d1'));
+        check('whole tree, at d1 (its parent D is not the root): Switch to Subtree', has(m, 'Switch to Subtree'), labels(m).join(' | '));
+
         m = await openMenu(named('A'));
         check('whole tree, at A: Switch to Subtree', has(m, 'Switch to Subtree'), labels(m).join(' | '));
         await choose(m, 'Switch to Subtree');
@@ -78,8 +87,13 @@
         const order = m.map((b) => b.textContent).filter((t) => /Return to Whole Tree|Move Up One Level|Uncollapse Subtree/.test(t));
         check('view of A: the ways back where Switch to Subtree stood, whole tree first', order.join(' | ') === 'Return to Whole Tree | Move Up One Level | Uncollapse Subtree',
             order.join(' | '));
+        m = await openMenu(named('a1'));
+        check('view of A, at its tip a1 (straight under the view\'s root): Switch to Subtree greyed', greyed(m, 'Switch to Subtree'), labels(m).join(' | '));
+        m = await openMenu(named('A'));
         await choose(m, 'Move Up One Level');
         check('Move Up One Level from A: the view of AB', tipsShown() === 'a1,a2,b1,b2', tipsShown());
+        m = await openMenu(named('a1'));
+        check('view of AB, at a1 (under A, not the view\'s root): Switch to Subtree', has(m, 'Switch to Subtree'), labels(m).join(' | '));
 
         m = await openMenu(named('B'));
         check('view of AB, at B (not its root): Switch to Subtree and Collapse/Uncollapse as anywhere',
@@ -120,6 +134,17 @@
         await choose(m, 'Move Up One Level');
         check('Move Up One Level onto the collapsed ABC: the view of ABC, opened', wedges() === 0 && tipsShown() === 'a1,a2,b1,b2,c1,c2',
             wedges() + ' wedges, ' + tipsShown());
+
+        // last, on a tree of its own: a tip straight under the whole tree's root
+        const rootTip = archaeopteryx.parseTrees('t2.nwk', '((x1,x2)X,y)root;');
+        const v2 = archaeopteryx.launch('#p', rootTip, {});
+        await v2.ready; await sleep(1200);
+        let y = null; forester.preOrderTraversalAll(rootTip[0], (n) => { if (n.name === 'y') { y = n; } });
+        let x1 = null; forester.preOrderTraversalAll(rootTip[0], (n) => { if (n.name === 'x1') { x1 = n; } });
+        m = await openMenu(y);
+        check('whole tree, at a tip straight under the root: Switch to Subtree greyed', greyed(m, 'Switch to Subtree'), labels(m).join(' | '));
+        m = await openMenu(x1);
+        check('whole tree, at x1 (under X): Switch to Subtree', has(m, 'Switch to Subtree'), labels(m).join(' | '));
     } catch (e) {
         check('threw', false, e && e.stack ? e.stack : String(e));
     }
