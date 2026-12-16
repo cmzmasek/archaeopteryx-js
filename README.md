@@ -250,7 +250,8 @@ Color-by and the clades are on one rank. Then it is left out, on screen and
 in a download, and the Color-by card keys the clades as well (the desktop's
 rule since its 0.11.214); a colour picked there recolours them too. A view
 with no clade on screen (a subtree of tips the rank does not place) shows
-no clades card, as on the desktop. The
+no clades card: in a subtree view only that subtree's annotations and
+clades are shown. The
 colours are the marks' own: a palette of ten, the desktop's, apart from the
 Color-by's and dealt over the rank's taxa in name order, so a genus box and
 a host dot no longer come out in one and the same colour. A taxon the Color-by legend
@@ -908,8 +909,11 @@ fields.
 Every column is painted on **one shared scale**, so a colour means the same
 number wherever it appears — that is what makes a block of related columns
 readable as a block, and it is the point of a heat map rather than a row of
-independent stripes. The scale spans the whole tree, so entering a subtree
-narrows the rows and leaves the colours where they were. The columns that
+independent stripes. In a **subtree view** the heat map is the subtree's:
+only the columns its tips carry, on a scale over its own values, ordered and
+clustered over its tips — so a colour means the same number within a view,
+not across views, and a subtree's few values are not squeezed into one end
+of the whole tree's scale. A collapsed subtree changes neither. The columns that
 appear are the numeric fields the **Color by** menu offers, so the two agree
 about what the tree holds — plus a field with **one value on every tip**, which
 has nothing to colour by but is a column all the same (a single-copy core gene
@@ -1023,7 +1027,9 @@ and nothing re-sorts a manual order — a sorting mode that quietly undid your
 arrangement would make the arrangement pointless. *Automatic* in that dialog
 hands the order back to the data. A manual order rides in a shared view, so a
 link reproduces the figure exactly; a column it does not name — one added by an
-edit, or a table joined since — follows the ones it does.
+edit, or a table joined since — follows the ones it does. Arranged while a
+subtree is on view, the order covers that subtree's columns; the others keep
+their places in the whole tree's order.
 
 Whatever the mode, a blank is never read as 0, and
 the dendrogram is drawn only when it describes the columns actually on screen —
@@ -2898,9 +2904,36 @@ rules are inherited, except the one against a field with a single value, which
 suits colour-by and not a matrix — carried
 by at least one **tip**; an internal node has no row, so a ref only internal
 nodes hold is not a column and its values never reach the scale. `min`/`max`
-span every drawn cell of the whole tree. `forester.heatmapValue(node, ref)`
+span every cell of the whole tree. `forester.heatmapValue(node, ref)`
 returns the number or **null**: null for absent, blank and non-numeric alike,
 and for a ref a node carries twice, the first.
+
+That model decides what the tree OFFERS (`heatmapAvailable`, the automatic
+order mode `heatmapMode`, the label fields the matrix takes). What is DRAWN is
+the view's (his word, 2026-12-15: in a subtree, only that subtree's
+annotations): `heatmapView()` is the whole model in the whole tree and, in a
+subtree view, `forester.heatmapColumnsIn(subtreeRoot, model.refs)` (pure, in
+`test/heatmap_test.js`): the refs some tip under the node holds a value in (a
+column only blank there is none, as a ref with no value is no column of a
+tree), in the order given, with `min`/`max` over those tips' cells; no
+candidacy is decided again. It is kept on the whole model (`m._view`, one view
+at a time), so whatever drops the model drops it, and the view's own order
+(`_order`, `forester.heatmapOrder` over the subtree's root), input-order
+agreement (`_agreement`, the "as in the input" tooltip) and colour scale
+(`heatmapScale()`, `_scale`) are cached on it in turn. Where the view's cells
+all hold one value the scale is the whole tree's, so that value keeps its
+colour (a subtree of 1s on a presence/absence matrix stays "present", not the
+ramp's middle), and the legend's ends say so. `heatmapOnView()` (shown, and
+the view has a column) gates the track, the rings, the reserves and the
+dendrogram: a subtree whose tips hold no value draws nothing and keeps no room.
+The panel's heat-map controls follow the view without help: every render
+syncs them (`update` → `updateButtonEnabledState` → `syncZoomRowButtons` →
+`syncHeatmapControls`). A new view root resets the column scroll.
+Every tip under the view's root counts, folded or not (what a fold should
+change is undecided). A manual order applied in a subtree view goes through
+`heatmapManualMerged`: the view's columns take the places they held in the
+whole tree's order (`heatmapOrderedWhole`), the others keep theirs. Harness
+`heatmap_subtree` (four cases).
 
 Column order is a **consensus** (`forester.heatmapConsensusOrder`), because
 phyloXML gives every node its own property list: tips can list the same columns

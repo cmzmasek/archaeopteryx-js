@@ -1,0 +1,190 @@
+<!doctype html>
+<meta charset="utf-8"><title>aptx: in a subtree view the heat map is the subtree's</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// Christian, 2026-12-15: "when we are in a subtree, only annotations and
+// clades for that subtree should be shown". The heat map was the one display
+// that kept the whole tree's columns and scale in a subtree view. Now, in a
+// subtree view: the columns some tip of the subtree carries, a scale over the
+// subtree's own cells, the order and the clustering over its tips. What the
+// tree offers (the Heat Map switch) stays the whole tree's.
+//
+//   (no query)     rectangular, document order. A: a1-a3 carry alphaOne 1-3,
+//                  alphaTwo 2-4, shared 1-3; B: b1-b3 betaOne 10-30, betaTwo
+//                  15-35, shared 21-23; C: c1, c2 carry nothing. Whole: five
+//                  columns, 1-35; A: three, 1-4; B: three, 10-35; C: no
+//                  matrix at all; D: d1, d2 hold shared 35 and d1 a blank
+//                  alphaOne: one column (the blank one is none), one value, so
+//                  the whole tree's colour for it and its ends; the reorder
+//                  button off there, on again in the whole tree; back to the
+//                  whole tree: five, 1-35
+//   ?clustered=1   a tree whose clustering differs in a subtree: the whole
+//                  tree orders p,q,r,s, the subtree A q,s,p,r
+//   ?manual=1      an order arranged in the reorder dialog while A is on view:
+//                  the B columns keep their places in the whole tree's order
+//   ?radial=1      circular: the rings' card, its column count and its ends
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const byId = (id) => document.getElementById(id);
+    const q = (s) => document.querySelector('#p ' + s);
+    const qa = (s) => [...document.querySelectorAll('#p ' + s)];
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const finish = () => { window.__benchResult = {report: out, failures: failures}; window.__benchDone = true; };
+    const params = new URLSearchParams(location.search);
+    const settle = async () => { let a; let b = snapshot(); do { a = b; await sleep(900); b = snapshot(); } while (a !== b); };
+    const prop = (ref, v) => '<property ref="lab:' + ref + '" datatype="xsd:decimal" applies_to="node">' + v + '</property>';
+    const tip = (name, props) => '<clade><name>' + name + '</name><branch_length>0.1</branch_length>' + props + '</clade>';
+    const node = (name, kids) => '<clade><name>' + name + '</name><branch_length>0.2</branch_length>' + kids + '</clade>';
+    const doc = (body) => '<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade><name>root</name>' + body + '</clade></phylogeny></phyloxml>';
+    // the matrix as drawn: the turned column names left to right, and the
+    // scale's two ends (the first two unturned texts of the strip)
+    const turned = (t) => /rotate\(-90\)/.test(t.getAttribute('transform') || '');
+    const columns = () => qa('g.aptx-heatmap-strip text').filter(turned)
+        .map((t) => ({x: +/translate\(([-\d.e]+)/.exec(t.getAttribute('transform'))[1], name: t.textContent}))
+        .sort((p, r) => p.x - r.x).map((c) => c.name);
+    const ends = () => qa('g.aptx-heatmap-strip text').filter((t) => !turned(t)).slice(0, 2).map((t) => t.textContent);
+    const cellFills = () => qa('g.aptx-heatmap > rect, g.aptx-heatmap > path')
+        .filter((e) => e.getAttribute('vector-effect') === 'non-scaling-stroke').map((e) => e.style.fill)
+        .filter((f) => f && f !== 'none' && f !== 'transparent');
+    const snapshot = () => columns().join(',') + '|' + ends().join(',') + '|' + qa('g.aptx-heatmap-ringlegend text').map((t) => t.textContent).join(',');
+    const nodeNamed = (tree, name) => { let hit = null; forester.preOrderTraversalAll(tree, (n) => { if (n.name === name) { hit = n; } }); return hit; };
+    const ABC = doc(
+        node('A', tip('a1', prop('alphaOne', 1) + prop('alphaTwo', 2) + prop('shared', 1))
+            + tip('a2', prop('alphaOne', 2) + prop('alphaTwo', 3) + prop('shared', 2))
+            + tip('a3', prop('alphaOne', 3) + prop('alphaTwo', 4) + prop('shared', 3)))
+        + node('B', tip('b1', prop('betaOne', 10) + prop('betaTwo', 15) + prop('shared', 21))
+            + tip('b2', prop('betaOne', 20) + prop('betaTwo', 25) + prop('shared', 22))
+            + tip('b3', prop('betaOne', 30) + prop('betaTwo', 35) + prop('shared', 23)))
+        + node('C', tip('c1', '') + tip('c2', ''))
+        // d1 lists alphaOne before shared, as A's tips do, so the input order the tips agree on stays theirs
+        + node('D', tip('d1', '<property ref="lab:alphaOne" datatype="xsd:decimal" applies_to="node"> </property>' + prop('shared', 35))
+            + tip('d2', prop('shared', 35))));
+    try {
+        if (params.get('clustered')) {
+            // A: p ~ r and q apart; B: p ~ q on large values, r apart. Over the
+            // whole tree B's values dominate the distances, over A they are gone.
+            const A = [[1, 9, 1, 5], [2, 8, 2, 5], [1, 9, 2, 4], [2, 8, 1, 4]];
+            const B = [[50, 50, 0, 20], [60, 60, 0, 25], [55, 55, 1, 20], [65, 65, 0, 22]];
+            const row = (r) => ['p', 'q', 'r', 's'].map((c, i) => prop(c, r[i])).join('');
+            const xml = doc(node('A', A.map((r, i) => tip('a' + i, row(r))).join('')) + node('B', B.map((r, i) => tip('b' + i, row(r))).join('')));
+            const trees = archaeopteryx.parseTrees('clustered.xml', xml);
+            const tree = trees[0];
+            const viewer = archaeopteryx.launch('#p', trees, {showHeatmap: true, heatmapColumnOrder: 'clustered'});
+            await viewer.ready; await settle();
+            const merges = () => qa('path.aptx-heatmap-dendro').reduce((n, p) => n + (p.getAttribute('d').match(/M/g) || []).length, 0);
+            check('clustered, whole tree: the order is p, q, r, s, with a dendrogram of 3 merges', columns().join(',') === 'P,Q,R,S' && merges() === 3,
+                columns().join(',') + ' / ' + merges() + ' merges');
+            const a = nodeNamed(tree, 'A');
+            const want = forester.heatmapOrder(a, forester.heatmapColumnsIn(a, forester.heatmapColumns(tree).refs).refs, 'clustered')
+                .columns.map((c) => c.label.toUpperCase()).join(',');
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {subtree: a.viewId})); await settle();
+            check('clustered, a view of A: clustered over A\'s tips (q, s, p, r), not the whole tree\'s order; a dendrogram of 3 merges',
+                columns().join(',') === 'Q,S,P,R' && columns().join(',') === want && merges() === 3, columns().join(',') + ' vs ' + want + ' / ' + merges() + ' merges');
+            finish();
+            return;
+        }
+        const radial = !!params.get('radial');
+        const trees = archaeopteryx.parseTrees('abc.xml', ABC);
+        const tree = trees[0];
+        const viewer = archaeopteryx.launch('#p', trees, radial ? {showHeatmap: true, heatmapColumnOrder: 'document', layout: 'circular'}
+            : {showHeatmap: true, heatmapColumnOrder: 'document'});
+        await viewer.ready; await settle();
+        const whole = viewer.getViewState();
+        const view = async (name) => { viewer.applyViewState(Object.assign({}, whole, {subtree: nodeNamed(tree, name).viewId})); await settle(); };
+        if (radial) {
+            const card = () => qa('g.aptx-heatmap-ringlegend text').map((t) => t.textContent);
+            // the whole tree has blank cells (A's tips in the Beta columns, C's in all): the key says so
+            check('circular, whole tree: five columns, 1 to 35, and the blank cell\'s key', card().join(' | ') === '1 | 35 | not assessed | 5 columns, one scale', card().join(' | '));
+            await view('A');
+            check('circular, a view of A: three columns, 1 to 4, no blank cell so no key', card().join(' | ') === '1 | 4 | 3 columns, one scale', card().join(' | '));
+            await view('C');
+            check('circular, a view of C: no rings and no card', card().length === 0 && !q('g.aptx-heatmap'), card().join(' | '));
+            await view('D');
+            check('circular, a view of D: "1 column", the whole tree\'s ends for its single value', card().join(' | ') === '1 | 35 | 1 column, one scale', card().join(' | '));
+            finish();
+            return;
+        }
+        if (params.get('manual')) {
+            check('manual, whole tree: document order', columns().join(',') === 'Alpha One,Beta One,Alpha Two,Beta Two,Shared'
+                || columns().join(',') === 'Alpha One,Alpha Two,Beta One,Beta Two,Shared', columns().join(','));
+            const before = columns();
+            await view('A');
+            byId('heatmap_reorder').click(); await sleep(400);
+            const dlg = byId('heatmap_reorder_dialog');
+            const names = () => [...dlg.querySelectorAll('.aptx-reorder-name')].map((s) => s.textContent);
+            check('manual, a view of A: the dialog lists A\'s three columns', names().join(',') === 'Alpha One,Alpha Two,Shared', names().join(','));
+            dlg.querySelector('.aptx-reorder-row .aptx-reorder-move:nth-of-type(2)').click();   // Alpha One down one
+            [...dlg.querySelectorAll('button')].find((b) => b.textContent === 'Apply').click();
+            await settle();
+            check('manual, a view of A: drawn as arranged', columns().join(',') === 'Alpha Two,Alpha One,Shared', columns().join(','));
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {subtree: null})); await settle();
+            // the B columns keep their slots; Alpha Two and Alpha One trade theirs
+            const wantWhole = before.map((c) => c === 'Alpha One' ? 'Alpha Two' : (c === 'Alpha Two' ? 'Alpha One' : c)).join(',');
+            check('manual, back to the whole tree: the B columns kept their places, A\'s took the arranged order',
+                columns().join(',') === wantWhole, columns().join(',') + ' vs ' + wantWhole);
+            finish();
+            return;
+        }
+        check('whole tree: five columns, the scale 1 to 35', columns().length === 5 && ends().join(',') === '1,35', columns().join(',') + ' / ' + ends().join(','));
+        await view('A');
+        check('a view of A: only A\'s columns, the scale over A\'s cells, 1 to 4',
+            columns().join(',') === 'Alpha One,Alpha Two,Shared' && ends().join(',') === '1,4', columns().join(',') + ' / ' + ends().join(','));
+        // on the whole tree's scale, 1 to 4 of 1 to 35, every cell of A would be near the dark end
+        const light = Math.max(...cellFills().map((f) => d3.hsl(f).l));
+        check('a view of A: the cells span the ramp (one reaches its light end)', light > 0.45, light.toFixed(2));
+        await view('B');
+        check('a view of B: only B\'s columns, 10 to 35', columns().join(',') === 'Beta One,Beta Two,Shared' && ends().join(',') === '10,35',
+            columns().join(',') + ' / ' + ends().join(','));
+        await view('C');
+        check('a view of C (no tip carries a column): no matrix, no strip; the Heat Map switch still offered',
+            !q('g.aptx-heatmap') && !q('g.aptx-heatmap-strip') && byId('heatmap_cb') && !byId('heatmap_cb').disabled,
+            !!q('g.aptx-heatmap') + ' ' + !!q('g.aptx-heatmap-strip'));
+        // ... and it keeps no room for one: laid out as with the heat map off
+        const at = (name) => { const g = qa('g.node').find((x) => x.__data__ && x.__data__.name === name); const m = g.getScreenCTM(); return [m.e, m.f]; };
+        const withMap = ['c1', 'c2'].map(at);
+        byId('heatmap_cb').click(); await settle();
+        const without = ['c1', 'c2'].map(at);
+        byId('heatmap_cb').click(); await settle();
+        check('a view of C: no room kept for a matrix (the tips sit where they do with the heat map off)',
+            withMap.every((p, i) => Math.abs(p[0] - without[i][0]) < 1 && Math.abs(p[1] - without[i][1]) < 1),
+            JSON.stringify(withMap.map((p) => p.map(Math.round))) + ' vs ' + JSON.stringify(without.map((p) => p.map(Math.round))));
+        // D is entered the way a user does, from the node menu, and left with
+        // the return button: neither goes through a view state, which syncs
+        // the panel on its own
+        viewer.applyViewState(Object.assign({}, whole)); await settle();
+        check('the whole tree: "Reorder columns" on', byId('heatmap_reorder').disabled === false, byId('heatmap_reorder').disabled);
+        // (a tip's Switch to Subtree enters its parent clade: d1's is D)
+        const dg = qa('g.node').find((x) => x.__data__ && x.__data__.name === 'd1');
+        const dm = dg.getScreenCTM();
+        const click = {clientX: dm.e, clientY: dm.f, bubbles: true, cancelable: true, view: window};
+        dg.ownerSVGElement.dispatchEvent(new MouseEvent('mousemove', click));
+        dg.ownerSVGElement.dispatchEvent(new MouseEvent('click', click));
+        await sleep(300);
+        const enter = [...document.querySelectorAll('.aptx-node-menu button')].find((b) => b.textContent === 'Switch to Subtree');
+        check('D: the node menu offers Switch to Subtree', !!enter);
+        if (enter) { enter.click(); }
+        await settle();
+        // (one column is too narrow for the caption beside the scale: ?radial=1 reads "1 column")
+        const fills = cellFills().map((f) => d3.color(f).formatHex());
+        check('a view of D: one column (Shared; the blank Alpha One is none), the whole tree\'s ends for a single value',
+            columns().join(',') === 'Shared' && ends().join(',') === '1,35', columns().join(',') + ' / ' + ends().join(','));
+        check('a view of D: 35 wears the whole scale\'s top colour, not the ramp\'s middle',
+            fills.length === 2 && fills.every((f) => f === '#fde725'), fills.join(' '));
+        check('a view of D: one column, so "Reorder columns" is off', byId('heatmap_reorder').disabled === true, byId('heatmap_reorder').disabled);
+        byId('ret_b').click(); await settle();
+        check('back to the whole tree by the return button: "Reorder columns" on again', byId('heatmap_reorder').disabled === false, byId('heatmap_reorder').disabled);
+        check('back to the whole tree: five columns, 1 to 35 again', columns().length === 5 && ends().join(',') === '1,35', columns().join(',') + ' / ' + ends().join(','));
+    } catch (e) {
+        check('threw', false, e && e.stack ? e.stack : String(e));
+    }
+    finish();
+})();
+</script>

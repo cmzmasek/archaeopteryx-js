@@ -518,6 +518,7 @@ runTest("a constant column is a column          : ", testConstantColumnKept);
 runTest("the desktop's figure: MATRIX refs      : ", testFigureMatrixRefs);
 runTest("the figure's label choices             : ", testFigureLabelChoices);
 runTest("properties as label text               : ", testLabelPropertiesText);
+runTest("a subtree's own columns and scale      : ", testColumnsInASubtree);
 
 // A single-copy core gene is a column of 1s. Colour-by has nothing to show in
 // it and still refuses it; the matrix keeps it.
@@ -624,6 +625,49 @@ function testLabelPropertiesText() {
         && forester.labelPropertiesText(tip, ['m:len', 'b:species', 'nope'], null) === '12 bp | Brucella suis'
         && forester.labelPropertiesText(tip, [], null) === ''
         && forester.labelPropertyRefs(tree).join(',') === 'pg:a,z:clade,a:first,m:len,b:species';
+}
+// In a subtree view the heat map is the subtree's (his word, 2026-12-15:
+// "when we are in a subtree, only annotations and clades for that subtree
+// should be shown"): of the tree's columns, the ones a tip under the node
+// holds a value in, in the order given, on a scale over those tips' cells. A
+// column only blank there is left out, as a ref with no value is no column of
+// a tree; the tree's own root gives the whole model's columns and scale.
+function testColumnsInASubtree() {
+    var phy = treeWith({
+        a: [['m:x', 1], ['m:y', 2]],
+        b: [['m:x', 3], ['m:y', 4]],
+        c: [['m:y', 20], ['m:z', 30]],
+        d: [['m:y', 21], ['m:z', 35]]
+    });
+    var tip = function (name) {
+        return forester.getAllExternalNodes(phy).filter(function (n) { return n.name === name; })[0];
+    };
+    // e lists m:x with nothing in it: a column of the tree, carried by e, blank
+    tip('e').properties = [{ref: 'm:x', value: ' ', datatype: 'xsd:integer', applies_to: 'node'}];
+    var whole = forester.heatmapColumns(phy);
+    var ab = tip('a').parent || phy.children[0];
+    var cd = tip('c').parent || phy.children[1];
+    var refs = function (m) { return labels(m); };
+    var inAB = forester.heatmapColumnsIn(ab, whole.refs);
+    var inCD = forester.heatmapColumnsIn(cd, whole.refs);
+    var inE = forester.heatmapColumnsIn(tip('e'), whole.refs);
+    var inRoot = forester.heatmapColumnsIn(phy, whole.refs);
+    var reversed = forester.heatmapColumnsIn(cd, whole.refs.slice().reverse());
+    var ok = true;
+    var say = function (cond, what) {
+        if (!cond) {
+            ok = false;
+            console.log('    ' + what);
+        }
+    };
+    say(refs(whole) === 'm:x,m:y,m:z' && whole.min === 1 && whole.max === 35, 'the whole model: ' + refs(whole) + ' ' + whole.min + '..' + whole.max);
+    say(refs(inAB) === 'm:x,m:y' && inAB.min === 1 && inAB.max === 4, '(a,b): ' + refs(inAB) + ' ' + inAB.min + '..' + inAB.max);
+    say(refs(inCD) === 'm:y,m:z' && inCD.min === 20 && inCD.max === 35, '(c,d): ' + refs(inCD) + ' ' + inCD.min + '..' + inCD.max);
+    say(refs(inE) === '' && inE.min === null && inE.max === null, 'e, a blank only: ' + refs(inE) + ' ' + inE.min + '..' + inE.max);
+    say(refs(inRoot) === refs(whole) && inRoot.min === whole.min && inRoot.max === whole.max, 'the root: ' + refs(inRoot));
+    say(refs(reversed) === 'm:z,m:y', 'the order given is kept: ' + refs(reversed));
+    say(forester.heatmapColumnsIn(null, whole.refs).refs.length === 0 && forester.heatmapColumnsIn(ab, null).refs.length === 0, 'nothing in, nothing out');
+    return ok;
 }
 console.log();
 

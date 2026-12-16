@@ -22,9 +22,20 @@ users see a change only when a version is cut.
   desktop's rule since its 0.11.214.
 - **No clades card in a view without a clade.** A subtree view of tips the
   chosen rank does not place used to show the clades card with a lone "no
-  value" row, keying nothing on screen; it now shows none, as the desktop.
-  A collapsed clade, and a tip swept into a clade, still count as clades on
-  screen.
+  value" row, keying nothing on screen; it now shows none. In a subtree
+  view only that subtree's annotations and clades are shown. A collapsed
+  clade, and a tip swept into a clade, still count as clades on screen.
+- **In a subtree view the heat map is the subtree's.** Only the columns its
+  tips carry are drawn, on a scale over its own values, ordered and
+  clustered over its tips; a column no tip of the subtree has a value in is
+  left out, where it used to stand as a column of empty boxes, and the scale
+  no longer spans the whole tree, where a subtree's few values all came out
+  near one end of it (a subtree whose cells all hold one value keeps the
+  whole tree's scale, so that value keeps its colour). A colour now means
+  the same number within a view, not across views. An order of your own arranged while a subtree is on view
+  keeps the other columns where they were in the whole tree. Whether the
+  heat map is offered is still decided on the whole tree, and a collapsed
+  subtree changes nothing.
 
 ## 3.29.0 — 2026-12-08
 

@@ -3048,6 +3048,54 @@
         };
     };
 
+    /**
+     * The heat map of a SUBTREE: of `columns` (a `heatmapColumns` result's refs,
+     * decided on the whole tree), the ones some tip under `node` holds a value
+     * in -- a column whose cells there are all blank is no annotation of the
+     * subtree, as a ref with no value is no column of a tree -- in the order
+     * given, and `min`/`max` over those tips' cells (`null` when there are
+     * none). Candidacy is not decided again here: a subtree only narrows what
+     * the tree offers. Every tip under `node` counts, folded or not. For the
+     * tree's own root it gives back the whole model's columns and scale.
+     *
+     * Christian, 2026-12-15: "when we are in a subtree, only annotations and
+     * clades for that subtree should be shown."
+     */
+    forester.heatmapColumnsIn = function (node, columns) {
+        let wanted = Object.create(null);
+        (columns || []).forEach(function (c) {
+            wanted[c.ref] = true;
+        });
+        let carried = Object.create(null);
+        let min = null;
+        let max = null;
+        if (node) {
+            forester.preOrderTraversalAll(node, function (n) {
+                if (n.children && n.children.length > 0) {
+                    return;
+                }
+                (n.properties || []).forEach(function (p) {
+                    if (!p || !wanted[p.ref]) {
+                        return;
+                    }
+                    let v = forester.heatmapValue(n, p.ref);
+                    if (v !== null) {
+                        carried[p.ref] = true;
+                        min = (min === null || v < min) ? v : min;
+                        max = (max === null || v > max) ? v : max;
+                    }
+                });
+            });
+        }
+        return {
+            refs: (columns || []).filter(function (c) {
+                return carried[c.ref] === true;
+            }),
+            min: min,
+            max: max
+        };
+    };
+
     // --------------------------------------------------------------
     // The desktop's figure setting (aptx:figure)
     // --------------------------------------------------------------

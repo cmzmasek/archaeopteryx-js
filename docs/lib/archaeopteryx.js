@@ -759,8 +759,8 @@ function (root, d3, forester, phyloXml) {
     let _heatmapBorderTimer = null;
     let _figureMatrix = null;             // the MATRIX refs the file's aptx:figure names, when it draws a matrix
     let _labelFields = null;              // forester.labelPropertyRefs of the tree, cached until an edit
-    let _heatmapColor = null;             // the one scale every column is painted on
     let _heatmapColOffset = 0;            // first shown column, while the matrix is windowed
+    let _heatmapOffsetRoot = null;        // the view root _heatmapColOffset was scrolled in
     let _heatmapGeom = null;              // the last draw's geometry, for the hover readout
     // ------ time axis (the desktop's geologic / calendar overlays) ------
     const TIME_GEO_RESERVE = 52;          // two ICS band rows + the Ma ruler
@@ -3207,8 +3207,8 @@ function (root, d3, forester, phyloXml) {
             // and so can give way without losing anything. Budgeting the
             // alignment first left an 18-column matrix a 60px sliver.
             _heatmapReserve = 0;
-            if (heatmapShown() && !radialDisplay()) {
-                let cols = heatmapModel().refs.length;
+            if (heatmapOnView() && !radialDisplay()) {
+                let cols = heatmapView().refs.length;
                 let vp0 = svgSize();
                 let vw0 = Math.min(_displayWidth, (vp0 && vp0.w) ? vp0.w : _displayWidth);
                 let hband = Math.max(HEATMAP_MIN_BAND_PX, Math.round(vw0 * HEATMAP_MAX_VIEWPORT_FRACTION));
@@ -7404,8 +7404,8 @@ function (root, d3, forester, phyloXml) {
         _radialLabelsHorizontal = false;
         _msaColOffset = 0;
         _heatmapColOffset = 0;
+        _heatmapOffsetRoot = null;
         _heatmapModel = null;   // the columns and the scale belong to THIS tree
-        _heatmapColor = null;
         _heatmapGeom = null;
         // ---- synchronous: the cheap setup ---------------------------------
         //
@@ -8179,7 +8179,6 @@ function (root, d3, forester, phyloXml) {
         if (edited) {
             _labelFields = null;      // the fields the labels can show, too
             _heatmapModel = null;     // ... and the heat map's columns and scale are derived from it again
-            _heatmapColor = null;
         }
         if (!_vis) {
             return;
@@ -9078,11 +9077,16 @@ function (root, d3, forester, phyloXml) {
     // ONE colour scale so that a cell can be read across columns -- the
     // matrix half of a clustergram.
     //
-    // Which refs are columns, the order they take and what the scale spans
-    // are forester.heatmapColumns, derived once over the WHOLE tree:
-    // candidacy is decided on the tree, never per view, so diving into a
-    // subtree narrows the rows and leaves the columns and the scale alone.
-    // A colour therefore means the same number in every view.
+    // Which refs CAN be columns is forester.heatmapColumns, derived once over
+    // the WHOLE tree: candidacy is decided on the tree, never per view, so
+    // whether the heat map is offered never moves with the view. What is
+    // DRAWN is the view's (Christian, 2026-12-15: "when we are in a subtree,
+    // only annotations and clades for that subtree should be shown"): in a
+    // subtree view, the columns some tip of the subtree carries, on a scale
+    // over the subtree's own cells, ordered and clustered over its tips
+    // (heatmapView). A colour is therefore the same number within a view,
+    // not across views. What a fold should change is undecided, so a fold
+    // changes nothing: every tip under the view's root counts.
     //
     // A cell nobody filled in is never painted as the scale's low end: on a
     // presence/absence matrix that would state the opposite of what the file
@@ -9098,6 +9102,39 @@ function (root, d3, forester, phyloXml) {
             _heatmapModel = forester.heatmapColumns(_treeData, _figureMatrix);
         }
         return _heatmapModel;
+    }
+
+    // The heat map of what is on view: the whole model in the whole tree; in
+    // a subtree view, forester.heatmapColumnsIn of the subtree. Kept ON the
+    // whole model, one view at a time, so whatever drops the model (an edit,
+    // another tree) drops this with it. The view's own order and scale are
+    // cached on it in turn (heatmapOrdered, heatmapColorOf).
+    function heatmapView() {
+        let m = heatmapModel();
+        let root = displayedRoot();
+        if (root !== _heatmapOffsetRoot) {
+            // another view, another column list: a scroll into the old one
+            // would index different columns in the new
+            _heatmapOffsetRoot = root;
+            _heatmapColOffset = 0;
+        }
+        if (!m || !root || root === _treeData) {
+            return m;
+        }
+        if (!m._view || m._view.root !== root) {
+            m._view = {root: root, model: forester.heatmapColumnsIn(root, m.refs)};
+        }
+        return m._view.model;
+    }
+
+    // Shown, and the view has something to draw: a subtree whose tips hold a
+    // value in none of the columns draws no matrix and keeps no room for one.
+    function heatmapOnView() {
+        if (!heatmapShown()) {
+            return false;
+        }
+        let v = heatmapView();
+        return !!v && v.refs.length > 0 && v.min !== null && v.max !== null;
     }
 
     // The file's MATRIX columns, when at least a heat map's worth of them are
@@ -9131,23 +9168,38 @@ function (root, d3, forester, phyloXml) {
         return _state.showHeatmap === true && _state.unrootedDisplay !== true && heatmapAvailable();
     }
 
-    // The one scale, spanning the whole tree's values. Built lazily and kept
-    // with the model, so every redraw and every view paints the same colours.
-    function heatmapColorOf(v) {
-        let m = heatmapModel();
-        if (!m || v === null) {
+    // The one scale the view is painted on, {min, max, color}: over the
+    // view's own cells. Where they all hold ONE value there is nothing to
+    // spread, and they keep the colour that value has on the whole tree's
+    // scale -- a subtree of 1s on a presence/absence matrix stays "present",
+    // not the ramp's middle. Built lazily and kept with its model, so every
+    // redraw of one view paints the same colours.
+    function heatmapScale() {
+        let v = heatmapView();
+        if (!v || v.min === null) {
             return null;
         }
-        if (!_heatmapColor) {
-            _heatmapColor = (m.max > m.min)
-                ? d3.scaleLinear().range(VIS_COLOR_RAMP).domain([m.min, (m.min + m.max) / 2, m.max])
-                : function () {
-                    // one value everywhere: a flat matrix, not a gradient
-                    // over a zero-width domain (which d3 maps to its last stop)
-                    return VIS_COLOR_RAMP[1];
-                };
+        let m = heatmapModel();
+        let s = (v.max > v.min || !m || m.min === null) ? v : m;
+        if (!s._scale) {
+            s._scale = {
+                min: s.min,
+                max: s.max,
+                color: (s.max > s.min)
+                    ? d3.scaleLinear().range(VIS_COLOR_RAMP).domain([s.min, (s.min + s.max) / 2, s.max])
+                    : function () {
+                        // one value everywhere: a flat matrix, not a gradient
+                        // over a zero-width domain (which d3 maps to its last stop)
+                        return VIS_COLOR_RAMP[1];
+                    }
+            };
         }
-        return _heatmapColor(v);
+        return s._scale;
+    }
+
+    function heatmapColorOf(v) {
+        let sc = heatmapScale();
+        return (!sc || v === null) ? null : sc.color(v);
     }
 
     // Enough digits to tell two cells apart, without a tail of noise on data
@@ -9166,7 +9218,7 @@ function (root, d3, forester, phyloXml) {
     // never thinner than is legible -- past that the matrix is windowed and
     // scrolled, as a long alignment is.
     function heatmapColWidth() {
-        let m = heatmapModel();
+        let m = heatmapView();
         if (!m || m.refs.length < 1) {
             return HEATMAP_PREF_COL_W;
         }
@@ -9191,7 +9243,7 @@ function (root, d3, forester, phyloXml) {
         }
         let font = heatmapLabelFont();
         let w = 0;
-        heatmapModel().refs.forEach(function (r) {
+        heatmapView().refs.forEach(function (r) {
             w = Math.max(w, legendTextWidth(r.label, font));
         });
         return Math.ceil(Math.min(w, HEATMAP_LABEL_MAX_PX));
@@ -9207,7 +9259,7 @@ function (root, d3, forester, phyloXml) {
     // when that bar is out the strip has to end above it -- as the alignment's
     // own strip does (MSA_NAV_RESERVE).
     function heatmapBottomReserve() {
-        if (!heatmapShown() || radialDisplay()) {
+        if (!heatmapOnView() || radialDisplay()) {
             return 0;   // the rings carry their own names and legend
         }
         return heatmapStripHeight() + (msaShown() ? MSA_NAV_RESERVE : 0);
@@ -9237,24 +9289,36 @@ function (root, d3, forester, phyloXml) {
         return m._autoMode;
     }
 
-    // How far this tree's own tips agree about the column order (cached with
-    // the model, since it is a fact about the same values).
+    // How far the tips on view agree about the column order (cached with
+    // the view's model, since it is a fact about the same values).
     function heatmapInputAgreement() {
-        let m = heatmapModel();
+        let m = heatmapView();
         if (!m) {
             return null;
         }
         if (!m._agreement) {
-            m._agreement = forester.heatmapInputOrderAgreement(_treeData, m.refs);
+            m._agreement = forester.heatmapInputOrderAgreement(displayedRoot(), m.refs);
         }
         return m._agreement;
     }
 
-    // The columns in the order the reader asked for, with the dendrogram
-    // behind that order when the order came from a clustering.
+    // The view's columns in the order the reader asked for, with the
+    // dendrogram behind that order when the order came from a clustering:
+    // in a subtree view ordered and clustered over the subtree's tips, so the
+    // dendrogram describes the cells drawn under it. The automatic MODE stays
+    // the tree's (heatmapMode): only the order it gives follows the view.
     function heatmapOrdered() {
-        let m = heatmapModel();
-        if (!m) {
+        return heatmapOrderedOf(heatmapView(), displayedRoot());
+    }
+
+    // ... and the whole tree's, whatever the view: what a manual order is
+    // kept against (heatmapManualMerged).
+    function heatmapOrderedWhole() {
+        return heatmapOrderedOf(heatmapModel(), _treeData);
+    }
+
+    function heatmapOrderedOf(m, root) {
+        if (!m || !root) {
             return null;
         }
         let mode = heatmapMode();
@@ -9271,17 +9335,40 @@ function (root, d3, forester, phyloXml) {
         // arrangement after every move
         let manual = _state.heatmapManualOrder;
         if (!m._order || m._order.mode !== mode || m._order.manual !== manual) {
-            let o = forester.heatmapOrder(_treeData, m.refs, mode, manual);
+            let o = forester.heatmapOrder(root, m.refs, mode, manual);
             m._order = {mode: mode, manual: manual, columns: o.columns, dendrogram: o.dendrogram};
         }
         return m._order;
+    }
+
+    // A manual order arranged in a subtree view names the view's columns
+    // only. The columns the view does not show keep their places in the
+    // whole tree's order, and the arranged ones fill, in their new order, the
+    // places the view's columns held there. In the whole tree it is the
+    // arrangement itself.
+    function heatmapManualMerged(arranged) {
+        let whole = heatmapOrderedWhole();
+        let mine = Object.create(null);
+        arranged.forEach(function (ref) {
+            mine[ref] = true;
+        });
+        let next = 0;
+        let out = (whole ? whole.columns : []).map(function (c) {
+            return mine[c.ref] ? arranged[next++] : c.ref;
+        });
+        arranged.forEach(function (ref) {
+            if (out.indexOf(ref) < 0) {
+                out.push(ref);   // not a column of the tree: kept last, as heatmapManualOrder would place it
+            }
+        });
+        return out;
     }
 
     // How many columns the band can hold: every column when they fit, a window
     // otherwise. Derived from the reserve, which update() sets before it asks
     // for either overlay reserve, so the draw and the layout agree.
     function heatmapVisibleColumns() {
-        let m = heatmapModel();
+        let m = heatmapView();
         if (!m || m.refs.length < 1) {
             return 0;
         }
@@ -9295,7 +9382,7 @@ function (root, d3, forester, phyloXml) {
     // reach columns that are not on screen -- a picture asserting a grouping
     // the reader cannot see.
     function heatmapDendrogram() {
-        if (!heatmapShown() || radialDisplay()) {
+        if (!heatmapOnView() || radialDisplay()) {
             return null;   // a dendrogram over a ring would have to bend; it earns nothing
         }
         let o = heatmapOrdered();
@@ -9386,7 +9473,7 @@ function (root, d3, forester, phyloXml) {
             _floatGroup.selectAll('g.aptx-heatmap-strip').remove();
             delete _floatStrips['aptx-heatmap-strip'];
         }
-        if (!heatmapShown() || !_root) {
+        if (!heatmapOnView() || !_root) {
             _heatmapGeom = null;
             return;
         }
@@ -9395,7 +9482,8 @@ function (root, d3, forester, phyloXml) {
             drawHeatmapRingLegend();
             return;
         }
-        let model = heatmapModel();
+        let model = heatmapView();
+        let scale = heatmapScale();   // heatmapOnView() has made sure there is one
         let ordered = heatmapOrdered();
         let columns = ordered ? ordered.columns : model.refs;
         let tips = displayedTips().filter(function (d) {
@@ -9649,16 +9737,16 @@ function (root, d3, forester, phyloXml) {
         strip.append('text').attr('x', Math.round(originX)).attr('y', numY)
             .style('text-anchor', 'start')
             .style('font-size', '9px').style('fill', ink)
-            .text(heatmapNum(model.min));
+            .text(heatmapNum(scale.min));
         strip.append('text').attr('x', Math.round(originX) + barW).attr('y', numY)
             .style('text-anchor', 'end')
             .style('font-size', '9px').style('fill', ink)
-            .text(heatmapNum(model.max));
+            .text(heatmapNum(scale.max));
         // the caption: what the matrix is showing, and -- when it is windowed
         // -- that there is more of it than this
         let caption = (visible < total)
             ? 'Columns ' + (offset + 1) + '–' + (offset + visible) + ' of ' + total + ', one scale (scroll over the matrix)'
-            : total + ' columns, one scale';
+            : total + (total === 1 ? ' column' : ' columns') + ', one scale';
         let capFont = '9px ' + FONT_DEFAULTS;
         let cursor = Math.round(originX) + barW + 10;
         let rightEdge = Math.round(originX) + trackW;
@@ -9708,7 +9796,7 @@ function (root, d3, forester, phyloXml) {
             });
         _heatmapGeom = {
             originX: originX, cw: cw, offset: offset, visible: visible, total: total,
-            bounds: bounds, tips: tips, refs: columns, min: model.min, max: model.max
+            bounds: bounds, tips: tips, refs: columns, min: scale.min, max: scale.max
         };
         placeFloatingOverlays();
     }
@@ -9730,14 +9818,14 @@ function (root, d3, forester, phyloXml) {
     // separate circularDisplay check here looked like a third lock and could
     // not fire -- sabotaging it away changed nothing anywhere.
     function heatmapCircular() {
-        return heatmapShown() && !!_radial;
+        return heatmapOnView() && !!_radial;
     }
 
     // A ring is as thick as the others, and the stack is capped against the
     // tree's own radius: a wide matrix must not turn the tree into a dot at
     // the middle of a dartboard.
     function heatmapRingWidth() {
-        let m = heatmapModel();
+        let m = heatmapView();
         if (!m || m.refs.length < 1 || !_radial) {
             return HEATMAP_PREF_COL_W;
         }
@@ -9751,7 +9839,7 @@ function (root, d3, forester, phyloXml) {
         if (!heatmapCircular()) {
             return 0;
         }
-        return HEATMAP_RADIAL_GAP + (heatmapModel().refs.length * heatmapRingWidth())
+        return HEATMAP_RADIAL_GAP + (heatmapView().refs.length * heatmapRingWidth())
             + HEATMAP_RADIAL_END_GAP;
     }
 
@@ -9770,7 +9858,8 @@ function (root, d3, forester, phyloXml) {
     }
 
     function drawHeatmapRings() {
-        let model = heatmapModel();
+        let model = heatmapView();
+        let scale = heatmapScale();   // heatmapOnView() has made sure there is one
         let ordered = heatmapOrdered();
         let columns = ordered ? ordered.columns : model.refs;
         let tips = displayedTips().filter(function (d) {
@@ -9905,7 +9994,7 @@ function (root, d3, forester, phyloXml) {
 
         _heatmapGeom = {
             circular: true, start: start, ringW: ringW, edge: edge, tips: tips,
-            refs: columns, min: model.min, max: model.max, blanks: blanks
+            refs: columns, min: scale.min, max: scale.max, blanks: blanks
         };
     }
 
@@ -9921,7 +10010,7 @@ function (root, d3, forester, phyloXml) {
         }
         _baseSvg.selectAll('g.aptx-heatmap-ringlegend').remove();
         let size = svgSize();
-        let m = heatmapModel();
+        let m = heatmapView();
         if (!heatmapCircular() || !size || !m) {
             return;
         }
@@ -9932,7 +10021,7 @@ function (root, d3, forester, phyloXml) {
         let frame = _state.branchColorDefault;
         let capFont = FS + 'px ' + FONT_DEFAULTS;
         let blanks = _heatmapGeom && _heatmapGeom.blanks > 0;
-        let caption = m.refs.length + ' columns, one scale';
+        let caption = m.refs.length + (m.refs.length === 1 ? ' column' : ' columns') + ', one scale';
         let width = (2 * PAD) + Math.max(BAR_W, legendTextWidth(caption, capFont),
             blanks ? (HEATMAP_SCALE_BAR_H + 4 + legendTextWidth(HEATMAP_NOT_ASSESSED, capFont)) : 0);
         let rows = 2 + (blanks ? 1 : 0);
@@ -9962,9 +10051,9 @@ function (root, d3, forester, phyloXml) {
             .style('stroke', frame).style('stroke-opacity', 0.5).style('stroke-width', 1);
         let line = barY + HEATMAP_SCALE_BAR_H + FS + 2;
         g.append('text').attr('x', x + PAD).attr('y', line).style('text-anchor', 'start')
-            .style('font', capFont).style('fill', ink).text(heatmapNum(m.min));
+            .style('font', capFont).style('fill', ink).text(heatmapNum(heatmapScale().min));
         g.append('text').attr('x', x + PAD + BAR_W).attr('y', line).style('text-anchor', 'end')
-            .style('font', capFont).style('fill', ink).text(heatmapNum(m.max));
+            .style('font', capFont).style('fill', ink).text(heatmapNum(heatmapScale().max));
         if (blanks) {
             line += FS + 4;
             g.append('rect').attr('x', x + PAD).attr('y', line - HEATMAP_SCALE_BAR_H)
@@ -10211,9 +10300,9 @@ function (root, d3, forester, phyloXml) {
             shell.dialog.close();
         });
         repsButton(actions, 'Apply', true, function () {
-            _state.heatmapManualOrder = working.map(function (c) {
+            _state.heatmapManualOrder = heatmapManualMerged(working.map(function (c) {
                 return c.ref;
-            });
+            }));
             _state.heatmapColumnOrder = 'manual';
             shell.dialog.close();
             syncHeatmapControls();
@@ -13350,7 +13439,7 @@ function (root, d3, forester, phyloXml) {
         if (reorder) {
             // two columns can only be in one order up to a flip, which the
             // arrows would make look like a choice
-            reorder.disabled = !heatmapShown() || heatmapModel().refs.length < 2;
+            reorder.disabled = !heatmapOnView() || heatmapView().refs.length < 2;
         }
         // phyloXML gives every node its own property list, so tips CAN list the
         // same columns in different orders -- and then "as in the input" is a
@@ -13377,11 +13466,12 @@ function (root, d3, forester, phyloXml) {
         if (v === 'manual' && !_state.heatmapManualOrder) {
             // Manual with nothing arranged yet freezes what is on screen. The
             // alternative -- an empty list, which means "no opinion" -- would
-            // silently re-derive the order the reader just asked to keep.
+            // silently re-derive the order the reader just asked to keep. In
+            // a subtree view the columns it does not show keep their places.
             let o = heatmapOrdered();
-            _state.heatmapManualOrder = o ? o.columns.map(function (c) {
+            _state.heatmapManualOrder = o ? heatmapManualMerged(o.columns.map(function (c) {
                 return c.ref;
-            }) : null;
+            })) : null;
         }
         _state.heatmapColumnOrder = v;
         _heatmapColOffset = 0;   // a different order: the old window means nothing
@@ -14473,8 +14563,11 @@ function (root, d3, forester, phyloXml) {
     // Whether a row on screen -- a tip, or a collapsed clade standing for its
     // tips -- lies in one of the rank's clades: something the clades card
     // keys. Where none does (a view of tips no clade holds) the card is left
-    // out: the desktop draws no rank legend without rows (Christian,
-    // 2026-12-15: "adopt theirs"); it used to be a lone "no value" row here.
+    // out; it used to be a lone "no value" row here. Christian, 2026-12-15:
+    // "when we are in a subtree, only annotations and clades for that
+    // subtree should be shown". (Built on the desktop's word that it drew
+    // none there, read off its code; run, it draws the WHOLE tree's rank
+    // legend in every view, which he called "NOT good".)
     // A tip swept into a clade counts, as it does for the marks. An internal
     // node in a clade answers for every row below it (a clade is a subtree).
     function rankCladeOnScreen(model) {
