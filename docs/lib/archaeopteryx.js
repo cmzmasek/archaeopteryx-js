@@ -14452,7 +14452,8 @@ function (root, d3, forester, phyloXml) {
     //     root's radius out to the arc's edge; in unrooted a sector of the
     //     clade's wedge from its root. The names stand where the bars' do.
     //   - One legend card for both, the Color-by's kind: a count per taxon
-    //     over the tips on screen, a "no value" row for the unplaced ones, a
+    //     over the tips of the view, collapsed ones included (a taxon only
+    //     they carry dimmed), a "no value" row for the unplaced ones, a
     //     colour changed by clicking its swatch. The colours are the marks'
     //     own palette (RANK_COLOR_PALETTE, the desktop's, dealt in name
     //     order), apart from the Color-by's, so a genus box and a host dot
@@ -21944,7 +21945,7 @@ function (root, d3, forester, phyloXml) {
             // labels -- they live here
             if (_basicTreeProperties.alignedMolSeqs && _basicTreeProperties.maxMolSeqLength > 0) {
                 opts.push(makeCheckboxItem('Alignment', MSA_CB, 'to show/hide the sequence alignment beside the tree (rectangular layout only)'));
-                opts.push(makeCheckboxItem('Sequence Logo', MSA_LOGO_CB, 'to summarize the alignment under it as a sequence logo: each column a stack of letters, as tall as that column\'s information content and shared out by residue frequency. Over the tips currently on screen, so entering a clade summarizes that clade'));
+                opts.push(makeCheckboxItem('Sequence Logo', MSA_LOGO_CB, 'to summarize the alignment under it as a sequence logo: each column a stack of letters, as tall as that column\'s information content and shared out by residue frequency. Over the tips of the tree or subtree shown, collapsed ones included, so entering a clade summarizes that clade'));
             }
             if (_basicTreeProperties.domainArchitectures) {
                 opts.push(makeCheckboxItem('Domain Architectures', DOMAINS_CB, 'to show/hide the protein domain architectures beside the tips', true));

@@ -1736,7 +1736,8 @@
     // Candidacy is decided on the TREE, once: at launch, and again only after
     // the user edits it (deletes a subtree). A VIEW -- the subtree the user
     // switches into -- never re-decides it; it only re-summarizes each
-    // candidate over the tips on screen (visualizationSummary). A clade is by
+    // candidate over the view's tips, collapsed ones included
+    // (visualizationSummary). A clade is by
     // nature a set of tips sharing a value, and one value is refused, so
     // re-classifying per view would (and until 2026-09-12 did) drop the
     // chosen colouring in most clades. The desktop works the same way.
