@@ -871,7 +871,8 @@ drag the slider at the window bottom, or roll the mouse wheel over the track;
 the tree itself never moves. Under the rows sit a **conservation** bar per
 column with the consensus residue beneath it (scored over the tips of the
 tree or subtree shown, collapsed clades' tips included; the caption says how
-many, e.g. `n = 16, 4 in collapsed clades`), and a 1-based **column ruler**. **Hover any residue** for its
+many, e.g. `n = 16, 4 in collapsed clades`, and on a band too narrow for that
+leaves out the collapsed part first, then the count), and a 1-based **column ruler**. **Hover any residue** for its
 alignment column, its position within that sequence's own ungapped residues,
 its full name, class, and Kyte-Doolittle hydropathy. The **Alignment**
 checkbox under Display Data toggles the whole track.
@@ -2349,7 +2350,9 @@ domains and Gene families cards a second summary over the visible tips
 (`legendShownNames`); those two take `viewTipsInScreenOrder()`, every tip of
 the view in screen order with a hidden tip at its wedge's place. The
 alignment's consensus and logo score every tip of the view and caption it
-(`n = 16, 4 in collapsed clades`); its rows are still the tips on screen. The
+(`n = 16, 4 in collapsed clades`; `caption(head, tails, y)` takes the first
+tail that keeps the caption inside its band: the collapsed part goes first,
+then the count, the desktop's order); its rows are still the tips on screen. The
 heat map already ignored folds. Harness `collapse_rule` (six cases).
 
 ### State and code map

@@ -8722,8 +8722,13 @@ function (root, d3, forester, phyloXml) {
         let windowRows = summaryTips.map(function (e) {
             return msaRowSeq(e.tip).slice(offset, offset + visible);
         });
-        let rowsCounted = '(n = ' + summaryTips.length
-            + (inFolds > 0 ? ', ' + inFolds + ' in collapsed clades' : '') + ')';
+        // the caption's count, longest first: where the band is too narrow
+        // for it, the collapsed part goes first, then the count (the
+        // desktop's order); the caption never reaches past the band
+        let rowsCounted = [' (n = ' + summaryTips.length + ', ' + inFolds + ' in collapsed clades)',
+            ' (n = ' + summaryTips.length + ')', ''].filter(function (c, i) {
+            return i > 0 || inFolds > 0;
+        });
         let logo = msaLogoShown() ? forester.msaLogo(windowRows, visible, isNuc) : null;
         let cons = logo ? null : forester.msaConservation(windowRows, visible, 'identity', isNuc);
         // A faint dashed guide from each tip -- from the end of its label, or
@@ -8769,13 +8774,25 @@ function (root, d3, forester, phyloXml) {
         let consTop = _clusterH + MSA_CONS_TOP_GAP;
         // A caption on the panel's own background, so it stays readable over
         // whatever the band happens to draw underneath it.
-        let caption = function (txt, y) {
+        // `head` and the first of `tails` that fits the band
+        let caption = function (head, tails, y) {
             if (trackW <= 170) {
                 return;
             }
             let font = '8px ' + FONT_DEFAULTS;
-            let w = legendTextWidth(txt, font) + 6;
             let xe = Math.round(originX) + trackW - 3;
+            let left = Math.round(originX) - 2;   // the band's own left edge
+            let txt = null;
+            let w = 0;
+            for (let i = 0; i < tails.length && txt === null; ++i) {
+                w = legendTextWidth(head + tails[i], font) + 6;
+                if (xe - w >= left) {
+                    txt = head + tails[i];
+                }
+            }
+            if (txt === null) {
+                return;
+            }
             strip.append('rect').attr('x', xe - w).attr('y', y - 8)
                 .attr('width', w).attr('height', 11)
                 .style('fill', _state.backgroundColorDefault).style('fill-opacity', 0.85);
@@ -8827,8 +8844,7 @@ function (root, d3, forester, phyloXml) {
                     y -= hpx;
                 }
             }
-            caption('Sequence logo \u2014 0 to ' + logo.maxBits.toFixed(1)
-                + ' bits ' + rowsCounted, consTop + 8);
+            caption('Sequence logo \u2014 0 to ' + logo.maxBits.toFixed(1) + ' bits', rowsCounted, consTop + 8);
         } else {
             strip.append('rect').attr('x', Math.round(originX)).attr('y', consTop)
                 .attr('width', trackW).attr('height', MSA_CONS_BAR_H)
@@ -8845,7 +8861,7 @@ function (root, d3, forester, phyloXml) {
                     .attr('width', Math.max(1, x1 - x0)).attr('height', bh)
                     .style('fill', ink).style('fill-opacity', 0.7);
             }
-            caption('Consensus identity ' + rowsCounted, consTop + 9);
+            caption('Consensus identity', rowsCounted, consTop + 9);
             for (let i = 0; i < visible; ++i) {
                 let cc = cons.consensus[i];
                 if (!cc) {

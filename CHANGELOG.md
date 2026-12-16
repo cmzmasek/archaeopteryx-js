@@ -45,8 +45,9 @@ users see a change only when a version is cut.
   A card stays even when all its rows are dimmed. The alignment's
   conservation bar, consensus and sequence logo are likewise taken over all
   the tips of the tree or subtree shown, and the caption says how many are
-  collapsed (`n = 16, 4 in collapsed clades`); the alignment rows drawn are
-  still the tips on screen. A subtree view still describes its own tips
+  collapsed (`n = 16, 4 in collapsed clades`; where the band is too narrow
+  for that, the collapsed part is left out first, then the count); the
+  alignment rows drawn are still the tips on screen. A subtree view still describes its own tips
   only.
 - **In a subtree view the heat map is the subtree's.** Only the columns its
   tips carry are drawn, on a scale over its own values, ordered and

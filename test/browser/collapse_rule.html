@@ -321,6 +321,33 @@
                 nl >= 50 && (logo || nb >= 50) && db < 0 && dl < 0,
                 nl + ' letter columns, ' + nb + ' bars compared' + (dl >= 0 ? '; letters differ at column ' + dl : '') + (db >= 0 ? '; bars differ at column ' + db : ''));
         }
+        // the caption never reaches past its band (it spilled over the tip
+        // labels on a narrow band): where the band is too narrow, the
+        // collapsed part goes first, then the count (the desktop's order).
+        // Over a range of widths, so a narrow band is met whatever the fonts.
+        const seen = []; const spilled = []; let shortened = 0;
+        for (const W of [820, 840, 860, 880, 900, 920, 940, 960, 980, 1000, 1040]) {
+            byId('p').style.cssText = 'position:absolute;top:0;bottom:0;left:0;width:' + W + 'px';
+            const trees = archaeopteryx.parseTrees('nt.xml', text);
+            const tree = trees[0];
+            const viewer = archaeopteryx.launch('#p', trees, {showMsa: true, showMsaLogo: true});
+            await viewer.ready; await settle();
+            const fold = smallestHolding(tree, (t) => /Isolate_1[3-6]/.test(t.name));
+            viewer.applyViewState(Object.assign({}, viewer.getViewState(), {collapsed: [fold.viewId]})); await settle();
+            const g = q('g.aptx-msa-strip');
+            if (!g) { continue; }
+            const band = g.querySelector('rect');
+            const cap = qa('g.aptx-msa-strip rect').find((r) => r.style.fillOpacity === '0.85');
+            const txt = qa('g.aptx-msa-strip text').map((t) => t.textContent).find((t) => /^Sequence logo/.test(t));
+            if (!cap || !txt) { continue; }
+            seen.push(W + ': ' + txt.replace(/^Sequence logo \u2014 0 to [\d.]+ bits/, '\u2026'));
+            if (+cap.getAttribute('x') < +band.getAttribute('x')) { spilled.push(W); }
+            if (!/collapsed clades/.test(txt)) { shortened++; }
+        }
+        check('logo, a narrow band: the caption stays inside it at every width, shortened where needed (collapsed part first)',
+            seen.length >= 3 && spilled.length === 0 && shortened >= 1 && seen.some((t) => /collapsed clades/.test(t))
+            && seen.some((t) => /\(n = 16\)$/.test(t)),
+            (spilled.length ? 'spills at ' + spilled.join(', ') + '; ' : '') + seen.join(' | '));
     } catch (e) {
         check('threw', false, e && e.stack ? e.stack : String(e));
     }
