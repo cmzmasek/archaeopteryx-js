@@ -503,6 +503,43 @@ Nextstrain dates, phyloXML `<date>`s): a new root would contradict the dates.
 For such a tree the re-root button and the node menu's Reroot are greyed,
 their tooltip saying why, and a shared view's root is ignored.
 
+**Best clock root** is a third way, offered on a tree whose [clock
+plot](#clock-plot) is the root-to-tip kind — the tips are dated and the
+branch lengths are divergence. It puts the root where that plot's own
+least-squares line fits the tips best: the least residual sum of squares, the
+criterion TempEst calls "residual mean squared". The line itself does not
+change; only the root moves. Three rules go with it:
+
+- **Only a root the line rises at counts.** Divergence falling with time is
+  no clock, so a branch whose best point falls is passed over, and where
+  every branch's best point falls the viewer says so and changes nothing.
+  This matters: the residual sum of squares alone is smallest where every tip
+  is the same distance from the root, and that root has a rate of zero and no
+  clock at all. Measured on 193 random dated trees, what the rule passes over
+  is that flat-line root every time (R² 0.000, a rate one to two hundred
+  times slower than the root chosen). One consequence is stated rather than
+  hidden: the root offered can have a larger residual sum than the root the
+  tree already has, so the present root is measured too and keeps its place
+  when it wins.
+- **Where the tree is at that root already it says so** and re-roots nothing,
+  so asking twice is harmless.
+- **A negative branch length, or a single branch above the first split,
+  refuses the search**, with the reason: the root would not end up where the
+  drawing puts it. The tree and its plot are left as they are.
+
+R² is deliberately not the criterion: it cannot tell a rising line from a
+falling one, and on this repo's dated trees it picks a different root on
+eleven of twelve and a falling one on three. Every branch is solved exactly —
+a tip's divergence is a straight line in where the root sits on a branch, so
+the sum of squares is a quadratic — in time proportional to the number of
+tips. A tie is settled by the side of the tree the branch cuts off (its tip
+count, then its first and last tip name), never by the order the nodes happen
+to be in, so the answer does not depend on how the tree is rooted now. A
+shared view remembers the choice and runs the search again when it is opened.
+The search is agreed with the desktop Archaeopteryx, which offers it in its
+Tools menu, greyed with the reason where it does not apply, where this viewer
+leaves the entry out.
+
 A re-root can take the meaning away from data on internal nodes: a node's
 name, taxonomy, sequence, events, distribution, date, references or node
 properties describe its clade, and a new root changes the clade of every
@@ -3294,6 +3331,26 @@ in the direction time runs) and `rootDate` (where the line reaches the view
 root's divergence; `null` unless the rate is positive). `fit` is `null` for a
 view with fewer than three tips or one date. `forester.calendarTickMonths`
 gives month ticks for a span too short for whole years.
+
+`forester.bestClockRoot(phy)` is the **best clock root** (above, under
+[Rooting](#rooting)). It never returns `null`: `{ok: false, reason}` where
+there is none — `'kind'` (no root-to-tip clock plot), `'negative'` (a
+negative branch length), `'stem'` (a single branch above the first split,
+which `forester.reRoot` cannot keep), `'lengths'` (no branch has a length) or
+`'rate'` (every branch fits best where the line does not rise) — and
+otherwise `{ok: true, node, distance, rate, r2, rss, current, alreadyBest,
+tips}`, where `node` and `distance` are what `forester.reRoot(phy, node,
+distance)` takes (the distance is from the node's own end, measured, not
+assumed), `current` is `{rate, r2, rss}` at the root the tree has now, and
+`alreadyBest` says the tree is there already. Each branch of the UNROOTED
+tree is solved exactly from sums gathered in two walks, so the search is
+O(n); the two branches either side of a two-child root are one branch and are
+scored once. The rule, and why it is not "the least residual sum among all
+rising points", is written out at the function: the sum alone is least where
+the divergences are flat, which is no clock. `CLOCK_ROOT_TIE` (1e-9 of the
+divergences' total sum of squares) is when two places count as tied; ties go
+by the side the branch cuts off, in two passes, since a tolerance comparison
+is not transitive.
 
 **Panel** (`archaeopteryx.js`, the "Clock plot" section). A modeless
 `makeDialogShell` dialog, dragged by its title, placed in the tree area's top

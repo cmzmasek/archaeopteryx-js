@@ -597,6 +597,290 @@ function testRootToTipNames() {
     return true;
 }
 
+// ---- the best clock root ---------------------------------------------------
+//
+// forester.bestClockRoot: where the root makes the clock plot's line fit best
+// (Christian, 2026-12-17; the rules are agreed with the desktop and written
+// out at the function). Each tree here is planted so the answer is known
+// before the code is asked, and the last test re-roots for real at a grid of
+// positions and checks that nothing beats the answer.
+
+// a tip's date as this suite's trees carry it
+function datedNexus(newick) {
+    return '#NEXUS\nBegin trees;\ntree T = [&R] ' + newick + '\nEnd;\n';
+}
+
+// THE PLANTED CLOCK. Unrooted, the tree is
+//   A --0.005-- X --0.015-- B,   X --0.015-- Y,   Y --0.02-- C,  Y --0.03-- D
+// and at 0.005 from X along X--Y every tip sits exactly 0.01 per year from
+// that point: A 2001 at 0.01, B 2002 at 0.02, C 2003 at 0.03, D 2004 at 0.04.
+// The file roots it 0.002 along A's branch instead, so the search has to find
+// the planted point, which is 0.010 from Y's own end.
+var PLANTED_CLOCK = datedNexus('(A[&num_date=2001]:0.002,(B[&num_date=2002]:0.015,'
+    + '(C[&num_date=2003]:0.02,D[&num_date=2004]:0.03)Y:0.015)X:0.003);');
+
+// A FLAT BRANCH. Two sampling dates with one clade each: on the branch between
+// the clades every position fits exactly as well as every other (the sum of
+// squares is FLAT along it) while the rate falls as the root moves toward the
+// newer clade, so there is no minimum to find and the rule takes the middle of
+// the part where the rate is still positive. Here the tips' own branches are
+// zero, which leaves that branch -- the two halves either side of the file's
+// root, which are ONE branch of the unrooted tree -- as the only one to score:
+// 0.10 long, the rate positive for s < 0.05, so s = 0.025, where the rate is
+// 0.005 and the line goes exactly through both clades' tips.
+//
+// MEASURED (2026-12-17, on every tree I could build): a flat branch is never
+// the best one on a tree whose tips' branches are real, since a root inside a
+// clade always fits better. The rule is a guard against the arithmetic having
+// no answer there (0/0), not a case a user meets.
+var FLAT_BRANCH = datedNexus('((A[&num_date=2000]:0,B[&num_date=2000]:0)X:0.05,'
+    + '(C[&num_date=2010]:0,D[&num_date=2010]:0)Y:0.05);');
+
+// NO ROOT MAKES THE CLOCK RISE: three old tips far apart and one new tip close
+// in. Wherever the root goes, the old tips are the divergent ones. (Also a
+// multifurcating root, so the branch list is not the two-child case.)
+var NO_RISING_ROOT = datedNexus('(A1[&num_date=2000]:1.0,A2[&num_date=2000]:1.0,'
+    + 'A3[&num_date=2000]:1.0,C[&num_date=2010]:0.001);');
+
+function testBestClockRootPlanted() {
+    var t = rootToTipTree(PLANTED_CLOCK);
+    var b = forester.bestClockRoot(t);
+    if (!b.ok) {
+        return fail('the planted clock was refused', b.reason);
+    }
+    if (b.node.name !== 'Y') {
+        return fail('the planted clock: the branch above Y', b.node.name);
+    }
+    if (!close(b.distance, 0.010, 1e-9)) {
+        return fail('the planted clock: 0.010 from Y', b.distance);
+    }
+    if (!close(b.rate, 0.01, 1e-9) || !close(b.r2, 1, 1e-9) || !(b.rss < 1e-15)) {
+        return fail('the planted clock: rate 0.01, R2 1, no residual', [b.rate, b.r2, b.rss]);
+    }
+    if (b.alreadyBest) {
+        return fail('the planted clock: the file roots it elsewhere', b.current);
+    }
+    // and there it stays: re-rooting at the answer and asking again
+    forester.reRoot(t, b.node, b.distance);
+    forester.addParents(t);
+    var again = forester.bestClockRoot(t);
+    if (!again.ok || !again.alreadyBest) {
+        return fail('the planted clock: asked again at the answer', [again.ok, again.alreadyBest, again.reason]);
+    }
+    var d = forester.clockPlotData(t, t);
+    if (!close(d.fit.rate, 0.01, 1e-9) || !close(d.fit.r2, 1, 1e-9)) {
+        return fail('the planted clock: the plot after the re-root', [d.fit.rate, d.fit.r2]);
+    }
+    return true;
+}
+
+function testBestClockRootFlat() {
+    var t = rootToTipTree(FLAT_BRANCH);
+    var b = forester.bestClockRoot(t);
+    if (!b.ok) {
+        return fail('the flat branch was refused', b.reason);
+    }
+    if (b.node.name !== 'X' || !close(b.distance, 0.025, 1e-9) || !close(b.rate, 0.005, 1e-9)) {
+        return fail('the flat branch: the middle of its rising part', [b.node.name, b.distance, b.rate]);
+    }
+    if (!(b.rss < 1e-15)) {
+        return fail('the flat branch: the line goes through the tips', b.rss);
+    }
+    return true;
+}
+
+// TIES. Two sampling dates with one PAIR each, the pair's own branches equal:
+// from any root outside a pair its two tips are the same distance away, so
+// the line goes exactly through both dates and the residual is zero at many
+// different places at once. Which one is returned must not depend on how the
+// file happens to be rooted, so the rule takes the side with the fewest tips,
+// then the first and last tip name on it: that is the root at X, the junction
+// of A and B, reported as the branch above A at its full 0.01 length.
+var TIED_PLACES = datedNexus('((A[&num_date=2000]:0.01,B[&num_date=2000]:0.01)X:0.05,'
+    + '(C[&num_date=2010]:0.02,D[&num_date=2010]:0.02)Y:0.05);');
+
+function testBestClockRootTies() {
+    var b = forester.bestClockRoot(rootToTipTree(TIED_PLACES));
+    if (!b.ok) {
+        return fail('tied places were refused', b.reason);
+    }
+    if (b.node.name !== 'A' || !close(b.distance, 0.01, 1e-9)) {
+        return fail('tied places: the fewest tips, then the first name', [b.node.name, b.distance]);
+    }
+    if (!close(b.rate, 0.011, 1e-9) || !(b.rss < 1e-15)) {
+        return fail('tied places: the line through both dates', [b.rate, b.rss]);
+    }
+    // and the same answer from a tree rooted somewhere else entirely
+    var other = datedNexus('(C[&num_date=2010]:0.01,(D[&num_date=2010]:0.02,'
+        + '(A[&num_date=2000]:0.01,B[&num_date=2000]:0.01)X:0.10)Y:0.01);');
+    var b2 = forester.bestClockRoot(rootToTipTree(other));
+    if (!b2.ok || b2.node.name !== 'A' || !close(b2.distance, 0.01, 1e-9)) {
+        return fail('tied places: a different rooting of the same tree answers differently',
+            [b2.ok, b2.node && b2.node.name, b2.distance]);
+    }
+    return true;
+}
+
+function testBestClockRootNoRise() {
+    var b = forester.bestClockRoot(rootToTipTree(NO_RISING_ROOT));
+    if (b.ok || b.reason !== 'rate') {
+        return fail('a tree where nothing rises', [b.ok, b.reason]);
+    }
+    if (!b.current || !(b.current.rate < 0)) {
+        return fail('a tree where nothing rises: its own root falls', b.current);
+    }
+    return true;
+}
+
+function testBestClockRootRefusals() {
+    var neg = forester.bestClockRoot(rootToTipTree(ROOT_TO_TIP_NEXUS.replace('B[&num_date=2001]:0.03', 'B[&num_date=2001]:-0.03')));
+    if (neg.ok || neg.reason !== 'negative') {
+        return fail('a negative branch length', [neg.ok, neg.reason]);
+    }
+    // a tree whose ancestors are dated states its own root: no search
+    var dated = forester.parseNexus('#NEXUS\nBegin trees;\ntree T = [&R] ((A[&rate=0.01,height=0]:2,B[&rate=0.01,height=1]:1)'
+        + '[&rate=0.01,height=2]:1,C[&rate=0.01,height=0]:3)[&rate=0.01,height=3];\nEnd;\n')[0];
+    forester.captureDivergence(dated);
+    forester.convertLoadedHeightsToDates([dated]);
+    var k = forester.bestClockRoot(dated);
+    if (k.ok || k.reason !== 'kind') {
+        return fail('a tree with dated ancestors', [k.ok, k.reason, forester.clockPlotKind(dated)]);
+    }
+    var plain = forester.parseNewHampshire('((A:1,B:2):1,(C:1,D:3):2);');
+    var p = forester.bestClockRoot(plain);
+    if (p.ok || p.reason !== 'kind') {
+        return fail('a tree with no dates at all', [p.ok, p.reason]);
+    }
+    // A single branch above the first split: re-rooting leaves the old root
+    // behind as a childless node and the tree loses its clock plot
+    // altogether, so the search says no instead (a code review found this,
+    // 2026-12-17; forester.midpointRoot refuses the same trees by failing to
+    // converge). The check is that it is refused AND that re-rooting it
+    // really would break it.
+    var stem = rootToTipTree(datedNexus('(((A[&num_date=2000]:0.10,B[&num_date=2001]:0.10)X:0.001,'
+        + '(C[&num_date=2008]:0.02,D[&num_date=2009]:0.02)Y:0.09)Z:0.3);'));
+    var st = forester.bestClockRoot(stem);
+    if (st.ok || st.reason !== 'stem') {
+        return fail('a tree whose root is a stem', [st.ok, st.reason]);
+    }
+    var broken = rootToTipTree(datedNexus('(((A[&num_date=2000]:0.10,B[&num_date=2001]:0.10)X:0.001,'
+        + '(C[&num_date=2008]:0.02,D[&num_date=2009]:0.02)Y:0.09)Z:0.3);'));
+    var a = null;
+    forester.preOrderTraversalAll(forester.getTreeRoot(broken), function (n) {
+        if (n.name === 'A') { a = n; }
+    });
+    forester.reRoot(broken, a, 0.0993);
+    forester.addParents(broken);
+    if (forester.clockPlotKind(broken) !== null) {
+        return fail('a stem tree: re-rooting one was expected to take the plot away', forester.clockPlotKind(broken));
+    }
+    // and a tree with no branch to put a root on says THAT, not "nothing rises"
+    var flatLengths = rootToTipTree(datedNexus('((A[&num_date=2000]:0,B[&num_date=2001]:0)X:0,'
+        + '(C[&num_date=2002]:0,D[&num_date=2003]:0)Y:0);'));
+    var fl = forester.bestClockRoot(flatLengths);
+    if (fl.ok || fl.reason !== 'lengths') {
+        return fail('a tree whose branches are all zero', [fl.ok, fl.reason]);
+    }
+    return true;
+}
+
+// The independent check the desktop asked for: re-root FOR REAL at a grid of
+// positions on every branch, read the fit off forester.clockPlotData, and see
+// that nothing with a rising line beats the answer -- and that re-rooting at
+// the answer gives the fit the search predicted. None of this uses the
+// search's own arithmetic.
+function testBestClockRootAgainstBruteForce() {
+    var trees = [ROOT_TO_TIP_NEXUS, PLANTED_CLOCK, FLAT_BRANCH];
+    for (var ti = 0; ti < trees.length; ++ti) {
+        var nexus = trees[ti];
+        var b = forester.bestClockRoot(rootToTipTree(nexus));
+        if (!b.ok) {
+            return fail('brute force: refused', [ti, b.reason]);
+        }
+        // what the search promises, measured after the real re-root
+        var at = rootToTipTree(nexus);
+        var pick = forester.bestClockRoot(at);
+        forester.reRoot(at, pick.node, pick.distance);
+        forester.addParents(at);
+        var got = fitOf(at);
+        if (!close(got.rate, b.rate, 1e-9) || !close(got.r2, b.r2, 1e-9)
+            || Math.abs(got.rss - b.rss) > (1e-6 * b.rss) + 1e-15) {
+            return fail('brute force: the re-root does not match the promise', [ti, got, [b.rate, b.r2, b.rss]]);
+        }
+        // Nothing that is its OWN BRANCH'S best point, with a rising line,
+        // fits better -- which is the rule (see forester.bestClockRoot).
+        // NOT "no rising point anywhere fits better": a review measured that
+        // one as false on 84 of 193 random trees, and in every case the point
+        // it means is the flat-line root (R2 0.000, a rate a hundred times
+        // slower) that the rule exists to pass over. Asserting it would be a
+        // test for a property the code deliberately does not have.
+        var names = [];
+        forester.preOrderTraversalAll(forester.getTreeRoot(rootToTipTree(nexus)), function (n) {
+            names.push(n.name);
+        });
+        for (var ni = 1; ni < names.length; ++ni) {
+            var onBranch = [];
+            for (var g = 0; g <= 40; ++g) {
+                var t2 = rootToTipTree(nexus);
+                var target = null;
+                forester.preOrderTraversalAll(forester.getTreeRoot(t2), function (n) {
+                    if (n.name === names[ni] && target === null) {
+                        target = n;
+                    }
+                });
+                if (!target || target === forester.getTreeRoot(t2)) {
+                    continue;
+                }
+                var L = target.branch_length;
+                if (!(L > 0)) {
+                    continue;
+                }
+                forester.reRoot(t2, target, L * g / 40);
+                forester.addParents(t2);
+                var f = fitOf(t2);
+                if (f !== null) {
+                    onBranch.push({s: L * g / 40, rss: f.rss, rate: f.rate});
+                }
+            }
+            if (onBranch.length === 0) {
+                continue;
+            }
+            // this branch's own best point, and whether the line rises there
+            var own = onBranch[0];
+            for (var k = 1; k < onBranch.length; ++k) {
+                if (onBranch[k].rss < own.rss) {
+                    own = onBranch[k];
+                }
+            }
+            if (!(own.rate > 0)) {
+                continue;                       // the branch is passed over, by the rule
+            }
+            // the grid is coarse, so allow it to miss the exact minimum by a
+            // little; what must not happen is a branch beating the answer
+            if (own.rss < b.rss * (1 - 1e-6) - 1e-15) {
+                return fail('brute force: a branch whose own best point rises fits better',
+                    [ti, names[ni], own.s, own.rss, b.rss]);
+            }
+        }
+    }
+    return true;
+}
+
+// the fit of the tree as it stands, from the public plot only
+function fitOf(t) {
+    var d = forester.clockPlotData(t, t);
+    if (!d || !d.fit) {
+        return null;
+    }
+    var rss = 0;
+    d.points.forEach(function (p) {
+        if (p.tip) {
+            rss += p.residual * p.residual;
+        }
+    });
+    return {rate: d.fit.rate, r2: d.fit.r2, rss: rss};
+}
+
 console.log('clock plot');
 runTest('which trees have one        : ', testRule);
 runTest('root-to-tip: which trees    : ', testRootToTipRule);
@@ -610,6 +894,12 @@ runTest('ages run the other way      : ', testAges);
 runTest('a falling line              : ', testNoSignal);
 runTest('least squares               : ', testRegression);
 runTest('month ticks                 : ', testMonthTicks);
+runTest('best clock root: planted    : ', testBestClockRootPlanted);
+runTest('best clock root: flat branch: ', testBestClockRootFlat);
+runTest('best clock root: ties        : ', testBestClockRootTies);
+runTest('best clock root: none rises : ', testBestClockRootNoRise);
+runTest('best clock root: refusals   : ', testBestClockRootRefusals);
+runTest('best clock root: brute force: ', testBestClockRootAgainstBruteForce);
 
 if (_testFailures > 0) {
     console.log('\n' + _testFailures + ' test(s) FAILED');

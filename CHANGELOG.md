@@ -7,6 +7,18 @@ users see a change only when a version is cut.
 
 ## Unreleased
 
+### Added
+- **Best clock root.** On a tree whose tips carry dates and whose branch
+  lengths are divergence — the tree a root-to-tip plot is run on before
+  dating — the re-root button offers **Best clock root**, which puts the root
+  where the clock plot's own least-squares line fits its tips best. Only a
+  root the line rises at counts, since a root where divergence falls with
+  time is no clock root; where the tree is at that root already the viewer
+  says so and changes nothing. Every branch is solved exactly, so the answer
+  does not depend on where the tree is rooted now, and the search takes time
+  proportional to the number of tips. Re-rooting stays barred in a subtree
+  view, as it always was.
+
 ### Changed
 - **Clade names readable at any font size.** The names that **Annotate
   clades** draws beside its bars, arcs and shaded boxes are now two pixels

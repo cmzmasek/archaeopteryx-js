@@ -7765,6 +7765,438 @@
         };
     };
 
+    // ---- the best clock root ------------------------------------------------
+    //
+    // Where to put the root so that the clock plot's own line fits best: the
+    // least residual sum of squares of the SAME ordinary least squares the
+    // panel draws (a tip's date against its divergence from the root, tips
+    // only). Minimising that sum is TempEst's first and default criterion.
+    // Maximising R-squared is NOT used: R-squared cannot tell a line that
+    // rises from one that falls, and measured on this repo's trees it picks a
+    // different root on 11 of 12 and a NEGATIVE-rate root on 3 of them.
+    //
+    // Only a root that makes the rate POSITIVE counts (Christian, 2026-12-17):
+    // a root where divergence falls with time is not a clock root, and
+    // offering it as "best" invites misreading.
+    //
+    // THE RULE EXACTLY, because it is subtler than it sounds and both
+    // programs must follow the same one: each branch's answer is the point on
+    // it where the sum of squares is least, and the branch counts only if the
+    // line RISES at that point. It is NOT "the lowest sum of squares among
+    // all rising points", which is a different and worse rule. The reason is
+    // that the sum of squares alone is smallest where every tip is the same
+    // distance from the root -- the divergences are then flat, so there is
+    // nothing left to explain -- and such a root has a rate of zero and no
+    // clock at all. Where a branch's best point is that flat one, the points
+    // on it that do rise are worse fits than their own branch's best, and the
+    // branch is passed over whole.
+    //
+    // MEASURED (2026-12-17, 193 random dated trees, every branch scanned at
+    // 41 positions by re-rooting for real): on 84 of them some rising point
+    // does fit better than the root this rule picks -- and in every case
+    // examined that point's R-squared is 0.000 and its rate is one to two
+    // hundred times slower than the chosen root's, which has an R-squared of
+    // 0.09 to 0.58. So what the rule passes over is the flat-line root, every
+    // time. On this repo's twelve real dated trees the rule changes the
+    // answer only on trees under 16 tips.
+    //
+    // A consequence worth knowing: the root this returns can have a LARGER
+    // sum of squares than the root the tree already has. That is why the
+    // present root is always measured too and wins any tie (alreadyBest).
+    //
+    // THE GEOMETRY. Take any branch of the UNROOTED tree, with the root placed
+    // at distance s from one end. Every tip below that end moves away by s and
+    // every other tip moves toward it by s, so each tip's divergence is linear
+    // in s, the sum of squares is a quadratic in s, and the rate is linear in
+    // s. Each branch therefore has an exact answer on the closed [0, L], and
+    // every branch is scored in constant time from sums gathered in two walks
+    // of the tree (down, then up), so the whole search is O(n).
+    //
+    // The quadratic's leading coefficient is the residual sum of squares of
+    // the below/above indicator regressed on date. It is ZERO when that
+    // indicator is a straight line in date -- two sampling dates with one
+    // clade each, say -- and then every position on the branch scores alike
+    // while the rate changes along it (the desktop found this case). Such a
+    // branch takes the middle of its positive-rate part.
+    //
+    // The search is agreed with the desktop (2026-12-17), which has no clock
+    // rooting of its own yet; the rules here are the ones both programs are to
+    // follow, so change them in both or in neither.
+
+    // a tie between two places, relative to the spread of the divergences:
+    // the same root found twice must not wander, and a perfect clock sits at
+    // the noise floor, where a RELATIVE change in the residual sum means
+    // nothing (measured: 2e-4 on an exact clock whose sum is 1.6e-15)
+    const CLOCK_ROOT_TIE = 1e-9;
+
+    /**
+     * Where the root would make the clock plot's line fit best.
+     *
+     * Only a tree with the 'root-to-tip' clock plot has one: a tree whose
+     * ancestors are dated states its own root, and re-rooting it would
+     * contradict those dates (both programs refuse it).
+     *
+     * @param phy the tree
+     * @returns {object} never null:
+     *   ok          whether a best root was found
+     *   reason      why not, where ok is false ('kind', 'negative', 'rate')
+     *   node        re-root on the branch above this node ...
+     *   distance    ... with the root this far from the node's own end, which
+     *               is what forester.reRoot takes (measured, not assumed)
+     *   rate, r2, rss   the line there
+     *   current     {rate, r2, rss} at the tree's present root
+     *   alreadyBest whether the present root is that place already
+     *   tips        how many tips the line is over
+     */
+    forester.bestClockRoot = function (phy) {
+        if (!phy || forester.clockPlotKind(phy) !== 'root-to-tip') {
+            return {ok: false, reason: 'kind'};
+        }
+        let data = forester.clockPlotData(phy, phy);
+        if (!data || !data.fit) {
+            return {ok: false, reason: 'kind'};
+        }
+        let treeRoot = forester.getTreeRoot(phy);
+        // the top of the unrooted tree: a stem of single children is no branch
+        // of it, since nothing hangs off the far side
+        let top = treeRoot;
+        while (top.children && top.children.length === 1) {
+            top = top.children[0];
+        }
+        // A tree whose root is such a stem is refused: re-rooting one leaves
+        // the old root behind as a childless node, which takes the clock plot
+        // away altogether (forester.midpointRoot refuses the same trees, by
+        // failing to converge). Found by a code review, 2026-12-17; the fault
+        // is in reRoot and is older than this search, so this says no rather
+        // than drawing a tree nobody asked for.
+        if (top !== treeRoot) {
+            return {ok: false, reason: 'stem'};
+        }
+        // ---- the tree as nodes, parents and tips, in one walk ---------------
+        let nodes = [];
+        let parentOf = new Map();
+        forester.preOrderTraversalAll(top, function (n) {
+            nodes.push(n);
+            if (n.children) {
+                for (let i = 0; i < n.children.length; ++i) {
+                    parentOf.set(n.children[i], n);
+                }
+            }
+        });
+        let lengthOf = function (n) {
+            let l = n.branch_length;
+            return (typeof l === 'number' && isFinite(l)) ? l : 0;
+        };
+        // A negative branch length would put the root outside its own branch
+        // and make the answer disagree with what a re-root then draws, so the
+        // SEARCH is refused while the tree and its plot stay as they are
+        // (agreed with the desktop, 2026-12-17).
+        for (let i = 1; i < nodes.length; ++i) {
+            if (lengthOf(nodes[i]) < 0) {
+                return {ok: false, reason: 'negative'};
+            }
+        }
+        // the tips' dates, centred: dates near 2020 against divergences near
+        // 0.01 lose digits in a raw sum of products (the desktop's point)
+        let xOf = new Map();
+        let sign = data.forward ? 1 : -1;      // x = sign x date, so the slope IS the rate
+        let sumX = 0;
+        let tips = 0;
+        data.points.forEach(function (p) {
+            if (p.tip) {
+                xOf.set(p.node, sign * p.date);
+                sumX += sign * p.date;
+                ++tips;
+            }
+        });
+        if (tips < CLOCK_PLOT_MIN_TIPS) {
+            return {ok: false, reason: 'kind'};
+        }
+        let meanX = sumX / tips;
+        let sxx = 0;
+        xOf.forEach(function (x, n) {
+            xOf.set(n, x - meanX);
+            sxx += (x - meanX) * (x - meanX);
+        });
+        if (!(sxx > 0)) {
+            return {ok: false, reason: 'kind'};       // every tip on one date
+        }
+        // ---- down: over the tips BELOW each node, measured from it ----------
+        // n (count), d (sum of distances), dd (sum of squares), x (sum of the
+        // centred dates), xd (sum of date x distance), and the first and last
+        // tip name, which name the side without naming a node
+        let below = new Map();
+        for (let i = nodes.length - 1; i >= 0; --i) {
+            let n = nodes[i];
+            let kids = n.children;
+            if (!kids || kids.length === 0) {
+                let x = xOf.get(n);
+                below.set(n, {n: 1, d: 0, dd: 0, x: (x === undefined ? 0 : x), xd: 0,
+                    lo: String(n.name === undefined || n.name === null ? '' : n.name),
+                    hi: String(n.name === undefined || n.name === null ? '' : n.name)});
+                continue;
+            }
+            let acc = {n: 0, d: 0, dd: 0, x: 0, xd: 0, lo: null, hi: null};
+            for (let k = 0; k < kids.length; ++k) {
+                let c = below.get(kids[k]);
+                let L = lengthOf(kids[k]);
+                // every tip under this child is L further from here
+                acc.n += c.n;
+                acc.d += c.d + (c.n * L);
+                acc.dd += c.dd + (2 * L * c.d) + (c.n * L * L);
+                acc.x += c.x;
+                acc.xd += c.xd + (L * c.x);
+                acc.lo = (acc.lo === null || c.lo < acc.lo) ? c.lo : acc.lo;
+                acc.hi = (acc.hi === null || c.hi > acc.hi) ? c.hi : acc.hi;
+            }
+            below.set(n, acc);
+        }
+        let all = below.get(top);
+        let N = all.n;
+        // ---- up: the same sums over EVERY tip, measured from each node ------
+        // (so the tips above a node are its totals less the tips below it),
+        // and the first and last tip name above it
+        let total = new Map();
+        total.set(top, {d: all.d, dd: all.dd, xd: all.xd});
+        let aboveName = new Map();
+        aboveName.set(top, {lo: null, hi: null});
+        for (let i = 0; i < nodes.length; ++i) {
+            let n = nodes[i];
+            let kids = n.children;
+            if (!kids || kids.length === 0) {
+                continue;
+            }
+            let tn = total.get(n);
+            let an = aboveName.get(n);
+            // the names on each child's far side: everything above n, and
+            // every sibling's subtree (prefix and suffix over the siblings)
+            let preLo = [], preHi = [], sufLo = [], sufHi = [];
+            let lo = an.lo, hi = an.hi;
+            for (let k = 0; k < kids.length; ++k) {
+                preLo.push(lo);
+                preHi.push(hi);
+                let c = below.get(kids[k]);
+                lo = (lo === null || c.lo < lo) ? c.lo : lo;
+                hi = (hi === null || c.hi > hi) ? c.hi : hi;
+            }
+            lo = null;
+            hi = null;
+            for (let k = kids.length - 1; k >= 0; --k) {
+                sufLo[k] = lo;
+                sufHi[k] = hi;
+                let c = below.get(kids[k]);
+                lo = (lo === null || c.lo < lo) ? c.lo : lo;
+                hi = (hi === null || c.hi > hi) ? c.hi : hi;
+            }
+            for (let k = 0; k < kids.length; ++k) {
+                let c = below.get(kids[k]);
+                let L = lengthOf(kids[k]);
+                // from n, the tips below this child are L further away;
+                // what is left is everything else, seen from n
+                let outN = N - c.n;
+                let outD = tn.d - (c.d + c.n * L);
+                let outDD = tn.dd - (c.dd + 2 * L * c.d + c.n * L * L);
+                let outXD = tn.xd - (c.xd + L * c.x);
+                let outX = all.x - c.x;
+                // and from the child they are L further still
+                total.set(kids[k], {
+                    d: c.d + outD + (outN * L),
+                    dd: c.dd + outDD + (2 * L * outD) + (outN * L * L),
+                    xd: c.xd + outXD + (L * outX)
+                });
+                let aLo = preLo[k], aHi = preHi[k];
+                aLo = (aLo === null || (sufLo[k] !== null && sufLo[k] < aLo)) ? sufLo[k] : aLo;
+                aHi = (aHi === null || (sufHi[k] !== null && sufHi[k] > aHi)) ? sufHi[k] : aHi;
+                aboveName.set(kids[k], {lo: aLo, hi: aHi});
+            }
+        }
+        // ---- every branch of the unrooted tree ------------------------------
+        // A node carries the branch above it, EXCEPT where that node is a child
+        // of a two-child top: those two branches are one branch of the unrooted
+        // tree, and are scored once, as the desktop does.
+        let merged = (top.children && top.children.length === 2) ? top.children : null;
+        let candidates = [];
+        let scoreBranch = function (node, L, fromMerged) {
+            let c = below.get(node);
+            let t = total.get(node);
+            let nBelow = c.n;
+            let nAbove = N - nBelow;
+            if (nBelow === 0 || nAbove === 0 || !(L > 0)) {
+                return;
+            }
+            // sums over every tip, as seen from this node: d is the distance
+            // with the root AT the node (s = 0), sigma is +1 below, -1 above
+            let sumD = t.d;
+            let sumDD = t.dd;
+            let sumXD = t.xd;
+            let sumS = nBelow - nAbove;
+            let sumXS = (2 * c.x) - all.x;          // the centred dates: sum below less sum above
+            let sumDS = (2 * c.d) - t.d;            // likewise for the distances
+            // the line, as a function of s:
+            //   sxy(s) = a0 + a1 s        syy(s) = b0 + b1 s + b2 s^2
+            let a0 = sumXD;                          // the dates are centred, so no mean term
+            let a1 = sumXS;
+            let b0 = sumDD - ((sumD * sumD) / N);
+            let b1 = 2 * (sumDS - ((sumD * sumS) / N));
+            let b2 = N - ((sumS * sumS) / N);
+            let rssAt = function (s) {
+                let sxy = a0 + (a1 * s);
+                return (b0 + (b1 * s) + (b2 * s * s)) - ((sxy * sxy) / sxx);
+            };
+            let rateAt = function (s) {
+                return (a0 + (a1 * s)) / sxx;
+            };
+            let r2At = function (s) {
+                let syy = b0 + (b1 * s) + (b2 * s * s);
+                let sxy = a0 + (a1 * s);
+                return syy > 0 ? ((sxy * sxy) / (sxx * syy)) : null;
+            };
+            // the quadratic in s, after the line is taken out
+            let q = b2 - ((a1 * a1) / sxx);
+            let p = b1 - ((2 * a0 * a1) / sxx);
+            let s;
+            if (q > 1e-12 * Math.max(b2, Number.MIN_VALUE)) {
+                s = Math.min(L, Math.max(0, -p / (2 * q)));
+            } else {
+                // flat: every position scores alike, so take the middle of the
+                // part where the rate is positive
+                let lo = 0;
+                let hi = L;
+                if (a1 > 0) {
+                    lo = Math.max(lo, -a0 / a1);
+                } else if (a1 < 0) {
+                    hi = Math.min(hi, -a0 / a1);
+                } else if (!(a0 > 0)) {
+                    return;                          // no rate is positive here
+                }
+                if (!(lo <= hi)) {
+                    return;
+                }
+                s = (lo + hi) / 2;
+            }
+            if (!isFinite(s) || !(rateAt(s) > 0)) {
+                return;                              // the closed interval's answer, or nothing
+            }
+            let small = nBelow <= nAbove;
+            let name = small ? c.lo : aboveName.get(node).lo;
+            let nameHi = small ? c.hi : aboveName.get(node).hi;
+            candidates.push({
+                node: node, distance: s, L: L, fromMerged: fromMerged,
+                rss: rssAt(s), rate: rateAt(s), r2: r2At(s),
+                side: Math.min(nBelow, nAbove),
+                lo: name === null ? '' : name,
+                hi: nameHi === null ? '' : nameHi
+            });
+        };
+        nodes.forEach(function (n) {
+            if (n === top || !parentOf.has(n)) {
+                return;
+            }
+            if (merged && (n === merged[0] || n === merged[1])) {
+                return;
+            }
+            scoreBranch(n, lengthOf(n), false);
+        });
+        if (merged) {
+            // one branch, measured from the first child's end: re-rooting on
+            // it shares the pair's whole length out again
+            scoreBranch(merged[0], lengthOf(merged[0]) + lengthOf(merged[1]), true);
+        }
+        // the line at the root the tree has now, from the same arithmetic
+        let cur = (function () {
+            let ys = [];
+            let xs = [];
+            let dist = rootToTipDistances(treeRoot);
+            xOf.forEach(function (x, n) {
+                xs.push(x);
+                ys.push(dist.get(n));
+            });
+            let sy = 0;
+            for (let i = 0; i < ys.length; ++i) {
+                sy += ys[i];
+            }
+            let my = sy / ys.length;
+            let syy = 0;
+            let sxy = 0;
+            for (let i = 0; i < ys.length; ++i) {
+                syy += (ys[i] - my) * (ys[i] - my);
+                sxy += xs[i] * (ys[i] - my);
+            }
+            return {
+                rate: sxy / sxx,
+                r2: syy > 0 ? ((sxy * sxy) / (sxx * syy)) : null,
+                rss: syy - ((sxy * sxy) / sxx),
+                syy: syy
+            };
+        }());
+        // a sum of squares is never negative: the aggregate sums cancel to a
+        // few 1e-18 below zero on a tree that fits exactly, and a reader of
+        // these numbers should not see that
+        let atLeastZero = function (x) {
+            return x > 0 ? x : 0;
+        };
+        cur.rss = atLeastZero(cur.rss);
+        if (candidates.length === 0) {
+            // two different answers: nothing to place a root ON, and nothing
+            // that rises where it fits best
+            let anyBranch = false;
+            nodes.forEach(function (n) {
+                if (n !== top && parentOf.has(n) && lengthOf(n) > 0) {
+                    anyBranch = true;
+                }
+            });
+            return {ok: false, reason: anyBranch ? 'rate' : 'lengths', current: cur, tips: N};
+        }
+        // The best, with ties broken by the SIDE the branch cuts off -- its
+        // tip count and its first and last tip name -- never by the order the
+        // nodes come in, which depends on the rooting the tree has now. At a
+        // node every branch meeting it describes the same place, so this is
+        // the common case, not a corner: both programs must land on one of
+        // them, and on the same one.
+        let tie = CLOCK_ROOT_TIE * Math.max(cur.syy, Number.MIN_VALUE);
+        // In TWO passes, deliberately: a "within a tolerance" comparison is
+        // not transitive (a ties b, b ties c, yet a beats c), so comparing
+        // pairs in a loop would let the order of the list -- which follows the
+        // rooting the tree has now -- decide the winner. So: the least sum of
+        // squares first, then the ONE canonical key among everything within
+        // the tolerance of it.
+        let least = candidates[0].rss;
+        for (let i = 1; i < candidates.length; ++i) {
+            if (candidates[i].rss < least) {
+                least = candidates[i].rss;
+            }
+        }
+        let keyBefore = function (a, b) {
+            if (a.side !== b.side) {
+                return a.side < b.side;
+            }
+            if (a.lo !== b.lo) {
+                return a.lo < b.lo;
+            }
+            if (a.hi !== b.hi) {
+                return a.hi < b.hi;
+            }
+            return a.distance < b.distance;
+        };
+        let best = null;
+        for (let i = 0; i < candidates.length; ++i) {
+            if (candidates[i].rss <= least + tie && (best === null || keyBefore(candidates[i], best))) {
+                best = candidates[i];
+            }
+        }
+        return {
+            ok: true,
+            node: best.node,
+            distance: best.distance,
+            rate: best.rate,
+            r2: best.r2,
+            rss: atLeastZero(best.rss),
+            current: cur,
+            alreadyBest: cur.rate > 0 && cur.rss <= atLeastZero(best.rss) + tie,
+            tips: N
+        };
+    };
+
     // A number that is not NaN. It used to test only for null, undefined and
     // NaN, and so answered TRUE for "hello", "", {}, [] and true -- which no
     // caller was hurt by, since all of them pass the result of parseFloat, but

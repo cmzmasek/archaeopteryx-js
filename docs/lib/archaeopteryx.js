@@ -11042,7 +11042,7 @@ function (root, d3, forester, phyloXml) {
             switchToTree(s.tree, s);   // the view given names another tree: it wins over what that tree remembers
             return;
         }
-        if ((s.root === 'midpoint' || s.root === 'mad') && _viewOps.root !== s.root
+        if ((s.root === 'midpoint' || s.root === 'mad' || s.root === 'clock') && _viewOps.root !== s.root
             && rerootingAllowed()) {
             rootTreeBy(s.root);
         }
@@ -16316,14 +16316,28 @@ function (root, d3, forester, phyloXml) {
             && _basicTreeProperties.externalNodesCount >= 3;
     }
 
-    // Roots the whole tree by 'mad' or 'midpoint', from the re-root menu or a
-    // shared view. MAD values rate the MAD rooting only, so any other rooting
-    // removes them.
+    // Roots the whole tree by 'mad', 'midpoint' or 'clock' (the best clock
+    // root), from the re-root menu or a shared view. MAD values rate the MAD
+    // rooting only, so any other rooting removes them.
     function rootTreeBy(method) {
         let rooted = true;
         rerootKeepingCollapse(function () {
             if (method === 'mad') {
                 rooted = forester.madRoot(_root_const);
+            } else if (method === 'clock') {
+                // the search decides again here, so a shared view replaying
+                // 'clock' lands where the person who shared it was
+                let best = forester.bestClockRoot(_root_const);
+                if (best.ok && !best.alreadyBest) {
+                    forester.removeMadConfidences(_root_const);
+                    forester.reRoot(_root_const, best.node, best.distance);
+                } else if (best.ok && best.alreadyBest) {
+                    // the tree is at that root already: nothing moves, but it
+                    // IS the clock root, so a shared view should say so
+                    rooted = true;
+                } else {
+                    rooted = false;    // not offered, or nothing to move to
+                }
             } else {
                 forester.removeMadConfidences(_root_const);
                 forester.midpointRoot(_root_const);
@@ -16360,6 +16374,59 @@ function (root, d3, forester, phyloXml) {
         ], anchor, 'Re-root tree');
     }
 
+    // ---- the best clock root ------------------------------------------------
+    //
+    // Christian, 2026-12-17: put the root where the clock plot's line fits
+    // best. The search is forester.bestClockRoot (its comment holds the rules,
+    // which are agreed with the desktop); this is only how it is asked for and
+    // how its answers are worded. Offered on a tree whose clock plot is the
+    // root-to-tip kind: a tree with dated ancestors states its own root, and
+    // neither program re-roots one.
+    const BEST_CLOCK_ROOT_TITLE = 'put the root where the clock plot\'s line fits best';
+
+    function bestClockRootOffered() {
+        return _clockPlotKind === 'root-to-tip' && rerootingAllowed();
+    }
+
+    // What came of the search, said where it was asked for. Nothing is
+    // re-rooted on a refusal or where the root is there already, so each of
+    // these is a note with one way out.
+    function sayAboutClockRoot(note, anchor) {
+        showNodeMenu([{note: note}, {label: 'Close', action: function () {
+        }}], anchor, 'Best clock root');
+    }
+
+    function bestClockRootChosen(ev) {
+        let best = forester.bestClockRoot(_root_const);
+        if (!best.ok) {
+            // each reason says what was actually found, never more: 'rate'
+            // means every branch fits best where the line does NOT rise, not
+            // that no rising root exists anywhere (a review found the old
+            // wording claiming the second, 2026-12-17)
+            let notes = {
+                negative: 'This tree has negative branch lengths, so a root placed by the clock would not be where the drawing puts it.',
+                lengths: 'This tree has no branch with a length to put a root on.',
+                stem: 'This tree has a single branch above its first split, which re-rooting cannot keep. Re-root it by hand first.',
+                rate: 'Wherever the line fits this tree best, the divergence does not grow with time, so there is no clock root to move to.',
+                kind: 'This tree has no root-to-tip clock plot to fit.'
+            };
+            sayAboutClockRoot(notes[best.reason] || notes.kind, ev);
+            return;
+        }
+        if (best.alreadyBest) {
+            // nothing moves, but the tree IS at the clock root, so a shared
+            // view says so rather than naming whatever rooted it before (a
+            // review found it keeping the old name, 2026-12-17)
+            _viewOps.root = 'clock';
+            sayAboutClockRoot('This is already the best root for the clock plot\'s line.', ev);
+            return;
+        }
+        confirmRerooting(_root_const, 'node', best.node, ev, function () {
+            rootTreeBy('clock');
+            zoomToFit();
+        });
+    }
+
     // Re-rooting rearranges the whole tree and its button is easy to hit by
     // accident, so it asks first -- through the same little popup the node
     // menu uses (click anywhere else or press Esc to cancel) -- and the popup
@@ -16376,6 +16443,13 @@ function (root, d3, forester, phyloXml) {
                 }
             }
             let items = [];
+            if (bestClockRootOffered()) {
+                items.push({
+                    label: 'Best clock root', title: BEST_CLOCK_ROOT_TITLE, action: function () {
+                        bestClockRootChosen(ev);
+                    }
+                });
+            }
             if (madRootingPossible()) {
                 items.push({
                     label: 'MAD re-root (Tria et al., 2017)', title: MAD_CITATION, action: function () {
@@ -22655,7 +22729,9 @@ function (root, d3, forester, phyloXml) {
         }
         if (rerootButton) {
             rerootButton.title = blocked
-                || (_in_subtree ? 'return to the whole tree to re-root it' : 're-root the tree: MAD or midpoint');
+                || (_in_subtree ? 'return to the whole tree to re-root it'
+                    : (bestClockRootOffered() ? 're-root the tree: MAD, midpoint or the best clock root'
+                        : 're-root the tree: MAD or midpoint'));
         }
         let repsButton = byId(REPRESENTATIVES_BUTTON);
         if (repsButton) {

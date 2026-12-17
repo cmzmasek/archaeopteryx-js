@@ -1,0 +1,256 @@
+<!doctype html>
+<meta charset="utf-8"><title>aptx: the best clock root</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// BEST CLOCK ROOT (Christian, 2026-12-17: "Yes, go with 'Best clock root',
+// positive rates only, and 'this is already the best root'"). The arithmetic
+// is forester.bestClockRoot and is held to hand-computed trees in
+// test/clock_test.js; this page is about what a user meets: the entry in the
+// re-root popup, what the tree and the clock plot do when it is chosen, and
+// the three answers that re-root nothing.
+//
+// The tree below is PLANTED so the answer is known before the viewer is asked.
+// Unrooted it is
+//     A --0.005-- X --0.015-- B,  X --0.015-- Y,  Y --0.02-- C,  Y --0.03-- D
+// and 0.005 from X along X--Y every tip sits exactly 0.01 per year away: A
+// 2001 at 0.01 ... D 2004 at 0.04. The file roots it 0.002 along A's branch
+// instead, so choosing the entry must move the root to that point (0.010 from
+// Y's own end), where the rate is 0.01 and R2 is 1.
+//
+// (default)  the entry stands in the re-root popup; choosing it re-roots to
+//            the planted point, the clock plot's Rate and R2 become the
+//            planted ones, and asking again says the root is there already.
+// ?refused=1 the three answers that change nothing: no root makes the
+//            divergence grow with time; a negative branch length; and a tree
+//            with no root-to-tip clock plot at all, where the entry is absent.
+// ?subtree=1 no re-rooting in a subtree view (his word, 2026-12-17): the
+//            button is disabled there and says why, and the node menu's
+//            Reroot is left out.
+// ?view=1    a shared view remembers the clock root: getViewState says
+//            root 'clock' and applyViewState puts it back on a fresh launch.
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const byId = (id) => document.getElementById(id);
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const near = (a, b, rel) => typeof a === 'number' && Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b), 1e-300) * (rel || 1e-6);
+    const finish = () => { window.__benchResult = {report: out, failures: failures}; window.__benchDone = true; };
+    const Q = location.search;
+
+    // the same tree, already AT the planted point: nothing to move, and the
+    // view must still say the rooting is the clock's
+    const AT_BEST = '#NEXUS\nBegin trees;\ntree T = [&R] ((A[&num_date=2001]:0.005,B[&num_date=2002]:0.015)X:0.005,'
+        + '(C[&num_date=2003]:0.02,D[&num_date=2004]:0.03)Y:0.010);\nEnd;\n';
+    // the planted clock, rooted 0.002 along A's branch
+    const PLANTED = '#NEXUS\nBegin trees;\ntree T = [&R] (A[&num_date=2001]:0.002,(B[&num_date=2002]:0.015,'
+        + '(C[&num_date=2003]:0.02,D[&num_date=2004]:0.03)Y:0.015)X:0.003);\nEnd;\n';
+    // three old tips far apart, one new tip close in: nothing rises
+    const NO_RISE = '#NEXUS\nBegin trees;\ntree T = [&R] (A1[&num_date=2000]:1.0,A2[&num_date=2000]:1.0,'
+        + 'A3[&num_date=2000]:1.0,C[&num_date=2010]:0.001);\nEnd;\n';
+    const NEGATIVE = PLANTED.replace('B[&num_date=2002]:0.015', 'B[&num_date=2002]:-0.015');
+
+    let _trees = null;                     // the very trees the viewer draws
+    const launch = async (name, text, config) => {
+        _trees = archaeopteryx.parseTrees(name, text);
+        const v = archaeopteryx.launch('#p', _trees, config || {});
+        await v.ready; await sleep(900);
+        return v;
+    };
+    const named = (n) => { let h = null;
+        forester.preOrderTraversalAll(_trees[0], (x) => { if (x.name === n) { h = x; } }); return h; };
+    const menuButtons = () => [...document.querySelectorAll('.aptx-node-menu button')];
+    const menuNote = () => {
+        const n = document.querySelector('.aptx-node-menu .aptx-dialog-note')
+            || [...document.querySelectorAll('.aptx-node-menu div')].find((d) => d.textContent.length > 20);
+        return n ? n.textContent.trim() : '';
+    };
+    // the re-root popup, opened at the button
+    const openRerootMenu = async () => {
+        document.body.click(); await sleep(120);
+        const b = byId('midpointr_b');
+        b.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, view: window}));
+        await sleep(260);
+        return menuButtons();
+    };
+    const pick = async (buttons, label) => {
+        const b = buttons.find((x) => x.textContent === label);
+        if (b) { b.click(); }
+        await sleep(900);
+        return !!b;
+    };
+    // what the clock plot's own readout says, by its key
+    const statRow = (key) => {
+        const l = [...document.querySelectorAll('#aptx_clock_plot .aptx-clock-stats .aptx-dialog-line')]
+            .find((x) => x.querySelector('.aptx-dialog-key') && x.querySelector('.aptx-dialog-key').textContent === key);
+        return l ? l.querySelector('.aptx-dialog-val').textContent : null;
+    };
+    const plotShown = () => { const d = byId('aptx_clock_plot');
+        return !!d && getComputedStyle(d).display !== 'none' && d.offsetParent !== null; };
+    // the panel, opened if it is not open: its button TOGGLES it
+    const openClockPlot = async () => {
+        if (!plotShown()) {
+            const b = byId('clock_plot_b');
+            if (b) { b.click(); }
+            await sleep(700);
+        }
+    };
+    // the panel is rebuilt after a re-root, so wait for its readout rather
+    // than for a fixed time (a geometry probe reads only once two readings
+    // agree; here the row simply has to be there)
+    const waitForRate = async () => {
+        for (let i = 0; i < 20; ++i) {
+            await openClockPlot();
+            if (statRow('Rate') !== null) { return statRow('Rate'); }
+            await sleep(250);
+        }
+        return null;
+    };
+    // how many nodes stand between a drawn tip and the top of the tree
+    const depthOf = (name) => {
+        let d = [...document.querySelectorAll('#p g.node')].map((g) => g.__data__)
+            .find((x) => x && x.name === name);
+        let n = 0;
+        while (d && d.parent) { d = d.parent; ++n; }
+        return n;
+    };
+
+    try {
+        if (Q.indexOf('refused=1') > -1) {
+            // 1. nothing rises: the entry is there, and says so
+            let v = await launch('no-rise.nex', NO_RISE);
+            let m = await openRerootMenu();
+            check('nothing rises: the entry is offered', m.some((b) => b.textContent === 'Best clock root'),
+                m.map((b) => b.textContent).join(' | '));
+            await pick(m, 'Best clock root');
+            check('nothing rises: it says where the line fits best nothing grows, and offers only a way out',
+                /the divergence does not grow with time/i.test(menuNote())
+                && menuButtons().length === 1, menuNote());
+            const depthBefore = depthOf('C');
+            await pick(menuButtons(), 'Close');
+            check('nothing rises: the tree is not re-rooted', depthOf('C') === depthBefore,
+                depthBefore + ' -> ' + depthOf('C'));
+
+            // 2. a negative branch length
+            v = await launch('negative.nex', NEGATIVE);
+            m = await openRerootMenu();
+            const hasEntry = m.some((b) => b.textContent === 'Best clock root');
+            await pick(m, 'Best clock root');
+            check('a negative branch length: it says so and re-roots nothing',
+                hasEntry && /negative branch lengths/i.test(menuNote()), menuNote());
+            await pick(menuButtons(), 'Close');
+
+            // 3. a tree with no clock plot of this kind: no entry at all
+            v = await launch('plain.nwk', '((A:1,B:2):1,(C:1,D:3):2);');
+            m = await openRerootMenu();
+            check('a tree with no dates: no entry, and the other two stand',
+                !m.some((b) => b.textContent === 'Best clock root')
+                && m.some((b) => b.textContent === 'Midpoint re-root'), m.map((b) => b.textContent).join(' | '));
+            finish();
+            return;
+        }
+
+        if (Q.indexOf('subtree=1') > -1) {
+            const v = await launch('planted.nex', PLANTED);
+            // into the clade of C and D, from its node menu (an internal node
+            // has no element of its own: click at its point)
+            const anyG = [...document.querySelectorAll('#p g.node')].find((g) => g.__data__);
+            const yNode = named('Y');
+            const at = new DOMPoint(yNode.y, yNode.x).matrixTransform(anyG.parentNode.getScreenCTM());
+            const ev = {clientX: at.x, clientY: at.y, bubbles: true, cancelable: true, view: window};
+            anyG.ownerSVGElement.dispatchEvent(new MouseEvent('mousemove', ev));
+            anyG.ownerSVGElement.dispatchEvent(new MouseEvent('click', ev));
+            await sleep(300);
+            const inMenu = menuButtons().map((b) => b.textContent);
+            check('the clade\'s node menu offers Switch to Subtree', inMenu.indexOf('Switch to Subtree') > -1, inMenu.join(' | '));
+            await pick(menuButtons(), 'Switch to Subtree');
+            const b = byId('midpointr_b');
+            check('in a subtree view the re-root button is disabled and says to return first',
+                !!b && b.disabled === true && /return to the whole tree/i.test(b.title || ''), (b && b.title) || 'no button');
+            // and the node menu there has no Reroot
+            const g2 = [...document.querySelectorAll('#p g.node')].find((g) => g.__data__ && g.__data__.name === 'C');
+            g2.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, view: window}));
+            await sleep(300);
+            check('in a subtree view the node menu leaves Reroot out',
+                menuButtons().every((x) => x.textContent !== 'Reroot'), menuButtons().map((x) => x.textContent).join(' | '));
+            finish();
+            return;
+        }
+
+        if (Q.indexOf('view=1') > -1) {
+            const v = await launch('planted.nex', PLANTED);
+            let m = await openRerootMenu();
+            await pick(m, 'Best clock root');
+            await pick(menuButtons(), 'Re-root');     // the data warning, where it comes
+            await sleep(600);
+            const st = v.getViewState();
+            check('a shared view remembers it as root "clock"', st.root === 'clock', JSON.stringify(st.root));
+            // a fresh launch of the same file, given that view, lands on the same root
+            const v2 = await launch('planted.nex', PLANTED);
+            v2.applyViewState(st);
+            await sleep(1200);
+            await waitForRate();
+            check('applying that view re-roots the fresh tree the same way',
+                statRow('Rate') === '0.01 per year' && statRow('R\u00b2') === '1',
+                statRow('Rate') + ' / ' + statRow('R\u00b2'));
+            // a tree whose own file already roots it there: nothing moves,
+            // and the view still says the rooting is the clock's, so sharing
+            // the link does not mislabel it
+            const v3 = await launch('at-best.nex', AT_BEST);
+            const before = JSON.stringify(v3.getViewState().root);
+            let m3 = await openRerootMenu();
+            await pick(m3, 'Best clock root');
+            check('a tree already at that root: it says so', /already the best root/i.test(menuNote()), menuNote());
+            await pick(menuButtons(), 'Close');
+            check('and the view says root "clock" though nothing moved',
+                v3.getViewState().root === 'clock', before + ' -> ' + JSON.stringify(v3.getViewState().root));
+            finish();
+            return;
+        }
+
+        // ---- the default case: the entry, the re-root, and asking again ----
+        const v = await launch('planted.nex', PLANTED);
+        await openClockPlot();
+        check('before: the clock plot is offered and its line is the file\'s root',
+            !!byId('clock_plot_b') && !!statRow('Rate'), statRow('Rate') + ' / R2 ' + statRow('R\u00b2'));
+        const rateBefore = statRow('Rate');
+        const depthBefore = depthOf('A');
+        let m = await openRerootMenu();
+        const labels = m.map((b) => b.textContent);
+        check('the re-root popup offers Best clock root, above the other two',
+            labels.indexOf('Best clock root') === 0 && labels.indexOf('Midpoint re-root') > 0, labels.join(' | '));
+        const entry = m.find((b) => b.textContent === 'Best clock root');
+        check('the entry says what it does', /fits best/.test(entry.title || ''), entry.title);
+        await pick(m, 'Best clock root');
+        // this tree carries no data on its internal nodes, so no warning comes
+        if (menuButtons().some((b) => b.textContent === 'Re-root')) {
+            await pick(menuButtons(), 'Re-root');
+        }
+        await sleep(900);
+        await waitForRate();
+        check('the rate is now the planted 0.01 and R2 is 1',
+            statRow('Rate') === '0.01 per year' && statRow('R\u00b2') === '1',
+            statRow('Rate') + ' / ' + statRow('R\u00b2') + '   (was ' + rateBefore + ')');
+        // the drawing moved: A hung straight off the root before (the file
+        // roots the tree inside A's branch) and now hangs off a clade with B
+        check('the tree really moved: A is one node further from the top than it was',
+            depthOf('A') === depthBefore + 1, depthBefore + ' -> ' + depthOf('A'));
+        // and asking again says it is there already
+        m = await openRerootMenu();
+        await pick(m, 'Best clock root');
+        check('asked again: "already the best root", and nothing to re-root',
+            /already the best root/i.test(menuNote()) && menuButtons().length === 1, menuNote());
+        await pick(menuButtons(), 'Close');
+        check('after being asked again the line is unchanged', (await waitForRate()) === '0.01 per year', statRow('Rate'));
+    } catch (e) {
+        check('threw', false, e && e.stack ? e.stack : String(e));
+    }
+    finish();
+})();
+</script>
