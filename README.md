@@ -236,14 +236,22 @@ and two switches, both off until asked for:
 * **Annotate clades** marks every such clade, in the style the **Marks**
   choice names. **Bars**: in the rectangular layout a bar just past the
   labels (past the domain and gene tracks when those are shown), with the
-  taxon's name where the clade is tall enough to carry it (a tooltip
-  otherwise); in the circular layout an arc just outside the labels, the
-  name riding the spoke; in the unrooted layout the name at the mouth of
-  the clade's wedge. **Shaded boxes** (the desktop's):
+  taxon's name beside it; in the circular layout an arc just outside the
+  labels, the name riding the spoke; in the unrooted layout the name at the
+  mouth of the clade's wedge. **Shaded boxes** (the desktop's):
   a translucent box under the tree from the clade's root out to where the
   bar would stand; in the circular layout a sector from the root's radius
   out to the arc's edge; in the unrooted layout a sector of the clade's
-  wedge from its root. The names stand where the bars' do.
+  wedge from its root. The names stand where the bars' do. A name is
+  drawn two pixels larger than the tip labels and never smaller than
+  11 px, and only where the clade gives it that much room: a bar that
+  tall, an arc or a wedge that wide where the name stands; in the unrooted
+  layout, where names stand at different distances, also only where it
+  lands on no other name and no swatch (the larger clade's first; tip
+  labels are not looked at). Elsewhere a bar, an arc or a swatch keeps the
+  name as its tooltip (a shaded box, under the tree, does not answer the
+  pointer: the legend keys its colour). So a small font no longer makes
+  the names unreadable, and a large one leaves fewer of them.
 
 Either switch brings up a legend card of the Color-by's kind — a count per
 taxon over the tips of the tree or subtree shown (collapsed clades' tips

@@ -703,6 +703,8 @@ function (root, d3, forester, phyloXml) {
     const RANK_BAR_GAP = 16;              // px from the last strip to the bar, rectangular
     const RANK_RADIAL_GAP = 6;            // px from the last ring to the arc, radial layouts
     const RANK_LABEL_GAP = 4;             // px from the bar to its name
+    const RANK_NAME_MIN_PX = 11;          // a clade's name is never drawn smaller (Christian, 2026-12-16)
+    const RANK_NAME_OVER_TIP_PX = 2;      // and stands this much larger than the tip labels
     const RANK_LABEL_MAX_PX = 240;        // a clade's name is clipped to this
     const RANK_BOX_OPACITY = 0.18;        // a shaded box's fill (the desktop's CLADE_BOX_ALPHA, 46 of 255)
     const RANK_MARK_STYLES = ['bars', 'boxes'];
@@ -14835,8 +14837,16 @@ function (root, d3, forester, phyloXml) {
 
     // ---- the marks ----
 
+    // A clade's name: two pixels larger than the tip labels and never under
+    // 11 px (Christian, 2026-12-16, for both programs): no use for a clade
+    // name too small to read. Where a clade has no room for it at that size
+    // its mark keeps the name as a tooltip.
+    function rankNameSize() {
+        return Math.max(RANK_NAME_MIN_PX, _state.externalNodeFontSize + RANK_NAME_OVER_TIP_PX);
+    }
+
     function rankMarkFont() {
-        return _state.externalNodeFontSize + 'px ' + _state.defaultFont;
+        return rankNameSize() + 'px ' + _state.defaultFont;
     }
 
     function rankMarkText(taxon) {
@@ -15039,6 +15049,11 @@ function (root, d3, forester, phyloXml) {
         }
         let markLayer = d3.select(g.children[0]);
         let nameLayer = d3.select(g.children[1]);
+        // a bar, an arc or a swatch answers the pointer, so its tooltip names
+        // a clade left without its name; a shaded box lies under the tree and
+        // would answer everywhere over it, so it does not (the group passes
+        // the pointer through to the tree)
+        markLayer.style('pointer-events', rankBoxes() ? 'none' : 'visiblePainted');
         markLayer.selectAll('*').remove();
         nameLayer.selectAll('*').remove();
         const font = rankMarkFont();
@@ -15100,7 +15115,7 @@ function (root, d3, forester, phyloXml) {
                         .style('fill', color);
                 }
                 bar.append('title').text(clade.taxon + ' (' + rows.length + (rows.length === 1 ? ' row)' : ' rows)'));
-                if (y1 - y0 >= FS) {
+                if (y1 - y0 >= rankNameSize()) {
                     name(nameLayer.append('text')
                         .attr('x', x + RANK_BAR_WIDTH + RANK_LABEL_GAP)
                         .attr('y', (y0 + y1) / 2)
@@ -15161,8 +15176,15 @@ function (root, d3, forester, phyloXml) {
                     .style('stroke-width', RANK_BAR_WIDTH)
                     .append('title').text(title);
             }
+            // the name rides the spoke: its height lies along the arc, so the
+            // arc at the name's radius must give it its size (a tooltip on the
+            // mark otherwise)
+            let rName = r + (RANK_BAR_WIDTH / 2) + RANK_LABEL_GAP;
+            if (rName * (a1 - a0) < rankNameSize()) {
+                return;
+            }
             let mid = (a0 + a1) / 2;
-            let p = polarXY(mid, r + (RANK_BAR_WIDTH / 2) + RANK_LABEL_GAP);
+            let p = polarXY(mid, rName);
             let deg = (mid - (Math.PI / 2)) * 180 / Math.PI;
             let m = (mid - (Math.PI / 2)) % (2 * Math.PI);
             if (m < 0) {
@@ -15197,6 +15219,8 @@ function (root, d3, forester, phyloXml) {
             return g ? _state.nodeLabelGap + g.w : 0;
         };
         let total = Math.max(1, displayedLeafCount());
+        let candidates = [];
+        let swatches = [];
         groups.forEach(function (rows, clade) {
             let origin = rankCladeOrigin(clade, top);
             if (origin.ux === undefined) {
@@ -15251,11 +15275,46 @@ function (root, d3, forester, phyloXml) {
                     .style('fill', color)
                     .append('title').text(title);
             }
+            if (!rankBoxes()) {
+                swatches.push({x0: right ? px : px - sw, x1: right ? px + sw : px, y0: py - (sw / 2), y1: py + (sw / 2)});
+            }
+            // the wedge at the name's distance must give the name its size (a
+            // tooltip on the mark otherwise). Its size, not its extent across
+            // the spoke: an upright name on a spoke running up or down reaches
+            // into the neighbouring wedges, and asking for its whole width
+            // there left one name of 90 on bcl2.xml's species, where most
+            // stood in clear space; the overlap test below keeps the names
+            // off each other and off the swatches.
+            if (share < 1 - 1e-9 && 2 * Math.PI * share * (far + reach) < rankNameSize()) {
+                return;
+            }
+            let w = legendTextWidth(rankMarkText(clade.taxon), rankMarkFont());
+            candidates.push({taxon: clade.taxon, rows: rows.length, right: right, y: py, w: w,
+                x: right ? px + sw + RANK_LABEL_GAP : px - sw - RANK_LABEL_GAP});
+        });
+        // The names stand at different distances from the root, so a wedge
+        // with room can still put its name on another's, or on another
+        // clade's swatch: the larger clade's name is placed first and a name
+        // that would land on a name already placed or on any swatch is left
+        // to its mark's tooltip. (Tip labels and branches are not looked at.)
+        let size = rankNameSize();
+        let placed = swatches.slice();
+        candidates.sort(function (p, q) {
+            return (q.rows - p.rows) || (p.taxon < q.taxon ? -1 : (p.taxon > q.taxon ? 1 : 0));
+        }).forEach(function (c) {
+            let box = {x0: c.right ? c.x : c.x - c.w, x1: c.right ? c.x + c.w : c.x, y0: c.y - (size / 2), y1: c.y + (size / 2)};
+            let hit = placed.some(function (b) {
+                return box.x0 < b.x1 && b.x0 < box.x1 && box.y0 < b.y1 && b.y0 < box.y1;
+            });
+            if (hit) {
+                return;
+            }
+            placed.push(box);
             name(nameLayer.append('text')
-                .attr('x', right ? px + sw + RANK_LABEL_GAP : px - sw - RANK_LABEL_GAP)
-                .attr('y', py)
-                .style('text-anchor', right ? 'start' : 'end')
-                .style('dominant-baseline', 'middle'), clade.taxon);
+                .attr('x', c.x)
+                .attr('y', c.y)
+                .style('text-anchor', c.right ? 'start' : 'end')
+                .style('dominant-baseline', 'middle'), c.taxon);
         });
     }
 

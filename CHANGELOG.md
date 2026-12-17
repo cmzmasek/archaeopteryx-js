@@ -8,6 +8,15 @@ users see a change only when a version is cut.
 ## Unreleased
 
 ### Changed
+- **Clade names readable at any font size.** The names that **Annotate
+  clades** draws beside its bars, arcs and shaded boxes are now two pixels
+  larger than the tip labels and never smaller than 11 px; they followed
+  the tip labels down to 2 px before. A name is drawn only where its clade
+  gives it room at that size, in every layout (only the rectangular bars
+  asked before; arcs and wedges put small neighbours' names on top of each
+  other), and in the unrooted layout never on another name or swatch;
+  elsewhere a bar, an arc or a swatch keeps the name as its tooltip.
+
 - **The way back from a subtree view, in the node menu.** On the root of a
   subtree view the node menu now offers **Return to Whole Tree** and **Move
   Up One Level** (to the clade one node further toward the root; left out
@@ -62,6 +71,12 @@ users see a change only when a version is cut.
   keeps the other columns where they were in the whole tree. Whether the
   heat map is offered is still decided on the whole tree, and a collapsed
   subtree changes nothing.
+
+### Fixed
+- **The clade marks' tooltips show.** A bar, arc or swatch of **Annotate
+  clades** carried its clade's name and row count as a tooltip that never
+  appeared: the marks let the pointer through to the tree. They answer it
+  now; a shaded box, which lies under the tree, still lets it through.
 
 ## 3.29.0 — 2026-12-08
 

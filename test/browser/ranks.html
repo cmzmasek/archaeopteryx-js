@@ -29,8 +29,13 @@
 //   ?repeat=1          the rank card left out only where it repeats the
 //                      Color-by card: counts that differ (a tip placed by its
 //                      ancestor, a taxonomy against a property), a view where
-//                      they agree; no card in a view without a clade, a card
-//                      in a view of tips swept into a clade
+//                      they agree; no card in a view without a clade, nor in
+//                      a view of tips only swept into a clade
+//   ?names=1           the clade names: max(11, tip size + 2) px; a name only
+//                      where its bar, arc or wedge gives it that size, never
+//                      on another name or a swatch (unrooted), the mark's
+//                      tooltip otherwise, a bar answering the pointer and a
+//                      shaded box not (Christian, 2026-12-16)
 //   ?shot=1            draw everything and stop (for a screenshot)
 (async function () {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -60,6 +65,105 @@
         const xml = await (await fetch('../../docs/data/Caliciviridae_100.xml')).text();
         const layout = params.get('layout') || 'rectangular';
         const trees = archaeopteryx.parseTrees('Caliciviridae_100.xml', xml);
+        if (params.get('names')) {
+            // what a name has room for, per layout, at three tip sizes
+            const viewer = archaeopteryx.launch('#p', trees, {layout: 'rectangular', annotateByRank: true});
+            await viewer.ready; await settle();
+            const nameTexts = () => marks() ? [...marks().children[1].children] : [];
+            const sizeOf = (t) => parseFloat(getComputedStyle(t).fontSize);
+            const sizesSeen = [];
+            for (const [tip, want] of [[11, 13], [4, 11], [20, 22]]) {
+                viewer.applyViewState(Object.assign({}, viewer.getViewState(), {font: tip}));
+                await settle();
+                const sz = [...new Set(nameTexts().map(sizeOf))];
+                sizesSeen.push(tip + ' -> ' + sz.join(','));
+                // a bar spans its rows; a name only on a bar at least its size tall, every bar keeping its tooltip
+                const tall = bars().filter((b) => +b.getAttribute('height') >= want).length;
+                check('rectangular, tips at ' + tip + ' px: every name at ' + want + ' px, one per bar at least that tall, every bar with its tooltip',
+                    sz.length === 1 && sz[0] === want && nameTexts().length === tall && bars().every((b) => !!b.querySelector('title')),
+                    sz.join(',') + ' px; ' + nameTexts().length + ' names, ' + tall + ' bars tall enough of ' + bars().length);
+            }
+            out.push('name sizes by tip size: ' + sizesSeen.join('; '));
+            // a bar left without its name answers the pointer, and its tooltip names the clade
+            const unnamed = bars().filter((b) => +b.getAttribute('height') < 13);
+            const hits = unnamed.map((b) => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b; });
+            check('rectangular: a bar left without its name is what the pointer finds there, its tooltip naming the clade',
+                unnamed.length >= 3 && hits.every((x) => x) && unnamed.every((b) => /^\S.* \(\d+ rows?\)$/.test(b.querySelector('title').textContent)),
+                unnamed.length + ' unnamed bars, ' + hits.filter((x) => x).length + ' found by the pointer; ' + (unnamed[0] ? unnamed[0].querySelector('title').textContent : ''));
+            // a shaded box lies under the tree: the pointer passes through it
+            const vb = archaeopteryx.launch('#p', trees, {layout: 'rectangular', annotateByRank: true, cladeMarkStyle: 'boxes'});
+            await vb.ready; await settle();
+            const boxProbe = bars().map((b) => { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + 3, r.top + r.height / 2); return !!e && !!e.closest('g.aptx-rankmarks'); });
+            check('boxes: the pointer passes through every shaded box', bars().length >= 10 && boxProbe.every((x) => !x),
+                boxProbe.filter((x) => x).length + ' of ' + bars().length + ' boxes catch the pointer');
+            // circular, on Adenoviridae.xml (genus): arcs both long and short
+            // enough at 13 px, so the test is met both ways
+            const adeno = archaeopteryx.parseTrees('Adenoviridae.xml', await (await fetch('../../docs/data/Adenoviridae.xml')).text());
+            const v2 = archaeopteryx.launch('#p', adeno, {layout: 'circular', cladeRank: 'genus', annotateByRank: true});
+            await v2.ready; await settle();
+            const arcSpan = (b) => {   // the arc's length at its radius, from its path (M x0,y0 A r,r 0 large,1 x1,y1)
+                if ((b.getAttribute('d').match(/A/g) || []).length > 1) { return Infinity; }   // a full circle: two half arcs
+                const m = /^M(-?[\d.e-]+),(-?[\d.e-]+)A(-?[\d.e-]+),[-\d.e]+ 0 (\d),1 (-?[\d.e-]+),(-?[\d.e-]+)/.exec(b.getAttribute('d'));
+                if (!m) { return Infinity; }   // a full circle
+                const r = +m[3]; const chord = Math.hypot(+m[5] - +m[1], +m[6] - +m[2]);
+                const a = 2 * Math.asin(Math.min(1, chord / (2 * r)));
+                return r * (+m[4] ? (2 * Math.PI) - a : a);
+            };
+            const spans = bars().map(arcSpan);
+            const sz = sizeOf(nameTexts()[0]);
+            // the name stands a little farther out than the arc (half the bar and the gap): an arc of exactly the size may name or not
+            const clear = spans.filter((x) => x >= sz * 1.1).length;
+            const short = spans.filter((x) => x < sz * 0.9).length;
+            check('circular (Adenoviridae, genus): a name for every arc with room at 13 px, none for an arc too short, both kinds met',
+                clear >= 3 && short >= 3 && nameTexts().length >= clear && nameTexts().length <= spans.length - short
+                && bars().every((b) => !!b.querySelector('title')),
+                nameTexts().length + ' names; ' + clear + ' arcs clearly long enough, ' + short + ' clearly too short, of ' + spans.length);
+            // unrooted, on bcl2.xml (species): wedges with room whose names,
+            // at different distances, would still land on each other
+            const bcl2 = archaeopteryx.parseTrees('bcl2.xml', await (await fetch('../../docs/data/bcl2.xml')).text());
+            const v3 = archaeopteryx.launch('#p', bcl2, {layout: 'unrooted', cladeRank: 'species', annotateByRank: true});
+            await v3.ready; await settle();
+            const boxes = nameTexts().map((t) => t.getBoundingClientRect());
+            let pairs = 0;
+            for (let i = 0; i < boxes.length; i++) {
+                for (let j = i + 1; j < boxes.length; j++) {
+                    const a = boxes[i]; const b = boxes[j];
+                    if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) { pairs++; }
+                }
+            }
+            const swatchBoxes = bars().map((b) => b.getBoundingClientRect());
+            let onSwatch = 0;
+            boxes.forEach((a) => swatchBoxes.forEach((b) => {
+                if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) { onSwatch++; }
+            }));
+            check('unrooted (bcl2, species): some names, none on another name or on a swatch, every swatch with its tooltip',
+                nameTexts().length >= 5 && pairs === 0 && onSwatch === 0
+                && bars().every((b) => !!b.querySelector('title')), nameTexts().length + ' names, ' + pairs + ' overlapping pairs, ' + onSwatch + ' on a swatch');
+            // every name has its room: its clade's wedge (its tips' share of
+            // the full turn, about the clade's root) at the name's distance is
+            // at least the name's size. The name's point is the swatch's edge
+            // (the text's x less the bar and the 4 px gap); a taxon may name
+            // several clades: one of them must give the room. A clade's tips
+            // over-count its rows only where it holds other taxa: lenient.
+            const bclTree = bcl2[0];
+            const total = forester.getAllExternalNodes(bclTree).length;
+            const sizeU = sizeOf(nameTexts()[0]);
+            const cladesU = forester.rankClades(bclTree, 'species').clades;
+            const cramped = nameTexts().filter((t) => {
+                const right = t.style.textAnchor !== 'end';
+                const px = +t.getAttribute('x') + (right ? -(9 + 4) : (9 + 4));
+                const py = +t.getAttribute('y');
+                return !cladesU.filter((c) => c.taxon === t.textContent && c.node.ux !== undefined).some((c) => {
+                    const share = forester.getAllExternalNodes(c.node).length / total;
+                    return share >= 1 || 2 * Math.PI * share * Math.hypot(px - c.node.ux, py - c.node.uy) >= sizeU * 0.95;
+                });
+            });
+            check('unrooted (bcl2, species): every name\'s wedge gives it its size where it stands', cramped.length === 0 && cladesU.length >= 50,
+                cramped.length + ' of ' + nameTexts().length + ' without room: ' + cramped.slice(0, 3).map((t) => t.textContent).join(', '));
+            out.push('unrooted: names ' + nameTexts().map((t) => t.textContent).join(', '));
+            finish();
+            return;
+        }
         if (params.get('shot')) {
             const viewer = archaeopteryx.launch('#p', trees, {layout: layout, colorizeByRank: !params.get('style'), annotateByRank: true,
                 cladeMarkStyle: params.get('style') || 'bars'});
@@ -679,7 +783,10 @@
             check('circular: every arc runs clockwise', sweep.every((x) => x === 1), sweep.join(''));
         }
         if (layout === 'unrooted') {
-            check('unrooted: a swatch and a name per clade, 17 each', bars().length === 17 && names().length === 17 && bars().every((b) => b.tagName === 'rect'), bars().length + ' ' + names().length);
+            // a name only where it has room and lands on no other name (the
+            // ?names=1 case measures that); a swatch for every clade
+            check('unrooted: a swatch per clade (17), names for some of them', bars().length === 17 && names().length >= 5 && names().length <= 17
+                && bars().every((b) => b.tagName === 'rect'), bars().length + ' ' + names().length);
             const texts = qa('g.aptx-rankmarks > g:nth-child(2) > text');
             check('unrooted: the names are upright', texts.every((t) => !t.getAttribute('transform')));
             // a name stands beyond its clade's tips: farther from the drawing's centre than the clade's farthest tip
@@ -697,7 +804,7 @@
                 if (dName > far) { beyond++; }
             });
             out.push('unrooted: ' + beyond + ' of ' + texts.length + ' names stand farther out than their clade\'s farthest tip');
-            check('unrooted: most names stand beyond their clades', beyond >= 12, beyond);
+            check('unrooted: most names stand beyond their clades', beyond >= Math.ceil(0.7 * texts.length), beyond + ' of ' + texts.length);
         }
         finish();
     } catch (e) {
