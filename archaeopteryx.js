@@ -16406,7 +16406,11 @@ function (root, d3, forester, phyloXml) {
             let notes = {
                 negative: 'This tree has negative branch lengths, so a root placed by the clock would not be where the drawing puts it.',
                 lengths: 'This tree has no branch with a length to put a root on.',
-                stem: 'This tree has a single branch above its first split, which re-rooting cannot keep. Re-root it by hand first.',
+                // No advice to re-root it by hand: MEASURED 2026-12-18 on the stem tree of
+                // testBestClockRootRefusals -- a hand re-root on any node of it leaves a nameless
+                // childless node behind and takes the clock plot away, so that advice would send
+                // the user to destroy the plot. Christian's word; the desktop's sentence is the same.
+                stem: 'This tree has a single branch above its first split, which re-rooting cannot keep.',
                 rate: 'Wherever the line fits this tree best, the divergence does not grow with time, so there is no clock root to move to.',
                 kind: 'This tree has no root-to-tip clock plot to fit.'
             };
