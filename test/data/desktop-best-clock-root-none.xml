@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true" branch_length_unit="substitutions/site" rerootable="true">
+  <name>Best clock root: none (demo)</name>
+  <description>A divergence tree (branch lengths in substitutions/site) whose 16 tips carry a sampling date, rooted on the branch of one tip, S-4. Its earliest tips are its most diverged: Tools &gt; Best Clock Root finds no root at which divergence grows with time, says so and changes nothing.</description>
+  <clade>
+    <clade>
+      <name>S-4</name>
+      <branch_length>0.002</branch_length>
+      <date unit="year">
+        <value>2024.5</value>
+      </date>
+    </clade>
+    <clade>
+      <name>S</name>
+      <branch_length>0.002</branch_length>
+      <clade>
+        <name>S-1</name>
+        <branch_length>0.0116</branch_length>
+        <date unit="year">
+          <value>2022.6</value>
+        </date>
+      </clade>
+      <clade>
+        <name>S-2</name>
+        <branch_length>0.0088</branch_length>
+        <date unit="year">
+          <value>2023.3</value>
+        </date>
+      </clade>
+      <clade>
+        <name>S-3</name>
+        <branch_length>0.006</branch_length>
+        <date unit="year">
+          <value>2024</value>
+        </date>
+      </clade>
+      <clade>
+        <branch_length>5.0E-4</branch_length>
+        <clade>
+          <name>P</name>
+          <branch_length>5.0E-4</branch_length>
+          <clade>
+            <name>P-1</name>
+            <branch_length>0.0236</branch_length>
+            <date unit="year">
+              <value>2019.6</value>
+            </date>
+          </clade>
+          <clade>
+            <name>P-2</name>
+            <branch_length>0.0208</branch_length>
+            <date unit="year">
+              <value>2020.3</value>
+            </date>
+          </clade>
+          <clade>
+            <name>PQ</name>
+            <branch_length>5.0E-4</branch_length>
+            <clade>
+              <name>P-3</name>
+              <branch_length>0.0176</branch_length>
+              <date unit="year">
+                <value>2021.1</value>
+              </date>
+            </clade>
+            <clade>
+              <name>P-4</name>
+              <branch_length>0.0148</branch_length>
+              <date unit="year">
+                <value>2021.8</value>
+              </date>
+            </clade>
+          </clade>
+        </clade>
+        <clade>
+          <name>Q</name>
+          <branch_length>5.0E-4</branch_length>
+          <clade>
+            <name>Q-1</name>
+            <branch_length>0.0224</branch_length>
+            <date unit="year">
+              <value>2019.9</value>
+            </date>
+          </clade>
+          <clade>
+            <name>Q-2</name>
+            <branch_length>0.0184</branch_length>
+            <date unit="year">
+              <value>2020.9</value>
+            </date>
+          </clade>
+          <clade>
+            <name>Q-3</name>
+            <branch_length>0.0124</branch_length>
+            <date unit="year">
+              <value>2022.4</value>
+            </date>
+          </clade>
+          <clade>
+            <name>Q-4</name>
+            <branch_length>0.0104</branch_length>
+            <date unit="year">
+              <value>2022.9</value>
+            </date>
+          </clade>
+        </clade>
+        <clade>
+          <name>R</name>
+          <branch_length>5.0E-4</branch_length>
+          <clade>
+            <name>R-1</name>
+            <branch_length>0.016</branch_length>
+            <date unit="year">
+              <value>2021.5</value>
+            </date>
+          </clade>
+          <clade>
+            <name>R-2</name>
+            <branch_length>0.014</branch_length>
+            <date unit="year">
+              <value>2022</value>
+            </date>
+          </clade>
+          <clade>
+            <name>RS</name>
+            <branch_length>5.0E-4</branch_length>
+            <clade>
+              <name>R-3</name>
+              <branch_length>0.0096</branch_length>
+              <date unit="year">
+                <value>2023.1</value>
+              </date>
+            </clade>
+            <clade>
+              <name>R-4</name>
+              <branch_length>0.0072</branch_length>
+              <date unit="year">
+                <value>2023.7</value>
+              </date>
+            </clade>
+          </clade>
+        </clade>
+      </clade>
+    </clade>
+  </clade>
+</phylogeny>
+</phyloxml>

@@ -47,7 +47,10 @@
 
 "use strict";
 
+var fs = require('fs');
+var pth = require('path');
 var forester = require('../forester').forester;
+var px = require('./lib/phyloxml').phyloXml;
 
 if (!forester) {
     throw new Error("no forester.js");
@@ -699,6 +702,75 @@ function testBestClockRootFlat() {
 var TIED_PLACES = datedNexus('((A[&num_date=2000]:0.01,B[&num_date=2000]:0.01)X:0.05,'
     + '(C[&num_date=2010]:0.02,D[&num_date=2010]:0.02)Y:0.05);');
 
+// THE DESKTOP'S OWN TWO DEMO TREES, byte-identical copies of
+// forester/demo/best-clock-root.xml and best-clock-root-none.xml at their
+// c47c0e9c (sha256 of the first: cf49a6cc13b86d207205499febe4aaed55e2b58a33f7bbe1c1001d60183d7e58).
+// Christian's word, 2026-12-18. Their suite pins OUR numbers on our planted
+// trees; this pins THEIRS on theirs, so neither program can drift alone. The
+// numbers below are the ones both programs printed in the 2026-12-18
+// cross-run (their jar at c47c0e9c against 54f2396), to ten digits.
+function desktopDemo(basename) {
+    var file = pth.join(__dirname, 'data', basename + '.xml');
+    var tree = px.parse(fs.readFileSync(file, 'utf8'), {trim: true, normalize: true})[0];
+    forester.captureDivergence(tree);
+    forester.convertLoadedHeightsToDates([tree]);
+    forester.addParents(tree);
+    return tree;
+}
+
+function tipsUnder(node) {
+    var out = [];
+    forester.preOrderTraversalAll(node, function (n) {
+        if (!n.children || n.children.length === 0) {
+            out.push(n.name);
+        }
+    });
+    return out.sort();
+}
+
+function testBestClockRootDesktopDemo() {
+    var tree = desktopDemo('desktop-best-clock-root');
+    if (forester.clockPlotKind(tree) !== 'root-to-tip') {
+        return fail('the desktop demo should have a root-to-tip plot', forester.clockPlotKind(tree));
+    }
+    var b = forester.bestClockRoot(tree);
+    if (!b.ok) {
+        return fail('the desktop demo was refused', b.reason);
+    }
+    if (b.tips !== 16) {
+        return fail('the desktop demo: 16 tips', b.tips);
+    }
+    // the place, named by the side the branch cuts off -- not by node id,
+    // since either program may name the same point from the other end
+    var side = tipsUnder(b.node);
+    if (side.join('|') !== 'Q-1|Q-2|Q-3|Q-4') {
+        return fail('the desktop demo: the branch above Q-1..Q-4', side.join('|'));
+    }
+    if (!close(b.distance, 0.003066295295, 1e-9)) {
+        return fail('the desktop demo: the distance both programs print', b.distance);
+    }
+    if (!close(b.rate, 0.003957490535, 1e-9) || !close(b.r2, 0.9758563578, 1e-9)
+            || !close(b.rss, 1.262431260e-05, 1e-9)) {
+        return fail('the desktop demo: the line both programs print', [b.rate, b.r2, b.rss]);
+    }
+    if (b.alreadyBest !== false) {
+        return fail('the desktop demo is rooted on S-4\'s branch, so it is not already best', b.alreadyBest);
+    }
+    if (!close(b.current.rate, -0.001777777778, 1e-9)) {
+        return fail('the desktop demo: the line at the root the file states', b.current.rate);
+    }
+    // ... and the one where no root rises
+    var none = desktopDemo('desktop-best-clock-root-none');
+    var n = forester.bestClockRoot(none);
+    if (n.ok || n.reason !== 'rate') {
+        return fail('the desktop\'s "none" demo should be refused for the rate', [n.ok, n.reason]);
+    }
+    if (!close(n.current.rate, -0.004458870473, 1e-9)) {
+        return fail('the desktop\'s "none" demo: the line at its own root', n.current.rate);
+    }
+    return true;
+}
+
 function testBestClockRootTies() {
     var b = forester.bestClockRoot(rootToTipTree(TIED_PLACES));
     if (!b.ok) {
@@ -897,6 +969,7 @@ runTest('month ticks                 : ', testMonthTicks);
 runTest('best clock root: planted    : ', testBestClockRootPlanted);
 runTest('best clock root: flat branch: ', testBestClockRootFlat);
 runTest('best clock root: ties        : ', testBestClockRootTies);
+runTest('best clock root: desktop fix: ', testBestClockRootDesktopDemo);
 runTest('best clock root: none rises : ', testBestClockRootNoRise);
 runTest('best clock root: refusals   : ', testBestClockRootRefusals);
 runTest('best clock root: brute force: ', testBestClockRootAgainstBruteForce);
