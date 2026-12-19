@@ -19,6 +19,11 @@
 //                 pixel, and still nothing is simplified under twenty tips to a row
 //   ?zoom=1       Y+ until the tips are no longer twenty to a pixel row: every branch is back
 //   ?pinch=1      the picture scaled by two fingers: what is under a pixel is planned again
+//   ?window=1     zoomed in until every branch is drawn, each tip with a dot: what lies outside
+//                 the window (and a margin) is left out of the paths, a pan of several windows
+//                 writes them again, and the files hold everything
+//   ?window=1&pinch=1   the same, then the picture scaled up by two fingers: the paths are
+//                 written again for the smaller view
 (async function () {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const out = []; let failures = 0;
@@ -26,6 +31,7 @@
         out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
     const q = new URLSearchParams(location.search);
     const sparse = q.get('sparse') === '1';
+    const windowed = q.get('window') === '1';
     const tips = parseInt(q.get('tips') || (sparse ? '6000' : '30000'), 10);
     const load = (src) => new Promise((res, rej) => { const s = document.createElement('script');
         s.src = '../../docs/lib/' + src; s.onload = res; s.onerror = () => rej(new Error('could not load ' + src)); document.head.appendChild(s); });
@@ -57,7 +63,9 @@
         const top = stack[stack.length - 1];
         const n = top[0];
         if (top[1] === 0) {
-            parts.push('<clade>' + (n.c ? '' : '<name>t' + (++k) + '</name>')
+            parts.push('<clade>' + (n.c ? '' : '<name>t' + (++k) + '</name>'
+                // a host for each tip: the Color-by it opens with gives every tip a dot
+                + (windowed ? '<property ref="vipr:Host" datatype="xsd:string" applies_to="node">' + ['duck', 'swine', 'human', 'goose'][k % 4] + '</property>' : ''))
                 + (n === root ? '' : '<branch_length>' + (-Math.log(1 - rnd()) * 0.01).toFixed(5) + '</branch_length>')
                 + (red.has(n) ? RED : ''));
         }
@@ -108,10 +116,29 @@
         return {stroke: path.style.stroke || path.getAttribute('stroke'), segs: segs, moves: (d.match(/M/g) || []).length};
     });
     const count = (paths) => paths.reduce((s, p) => s + p.segs.length, 0);
+    const lineCount = (paths) => paths.reduce((s, p) => s + p.segs.filter((g) => g.b2 === null).length, 0);
+    const key = (g) => [g.a, g.b, g.b2, g.a2].join(',');
+    // a dot is "M x-r,y a r,r ..." twice over: its first move
+    const DOT = /M(-?[\d.e+-]+),(-?[\d.e+-]+)a(-?[\d.e+-]+),/g;
+    const readDots = (layer) => { const dots = [];
+        [...(layer ? layer.children : [])].forEach((path) => { const d = path.getAttribute('d') || ''; let m; DOT.lastIndex = 0;
+            while ((m = DOT.exec(d)) !== null) { dots.push({x: +m[1] + +m[3], y: +m[2], key: m[1] + ',' + m[2]}); } });
+        return dots; };
+    const liveDots = () => document.querySelector('#p svg.aptx-tree g.aptx-node-dots');
+    // the part of the tree the window shows, in the coordinates the paths are written in
+    const viewRect = () => { const svg = document.querySelector('#p svg.aptx-tree'); const t = d3.zoomTransform(svg);
+        const r = svg.getBoundingClientRect();
+        return {x0: -t.x / t.k, y0: -t.y / t.k, x1: (r.width - t.x) / t.k, y1: (r.height - t.y) / t.k}; };
+    const segMeets = (g, v) => { const y0 = Math.min(g.b, g.b2 === null ? g.b : g.b2), y1 = Math.max(g.b, g.b2 === null ? g.b : g.b2);
+        const x0 = Math.min(g.a, g.a2), x1 = Math.max(g.a, g.a2);
+        return x1 >= v.x0 && x0 <= v.x1 && y1 >= v.y0 && y0 <= v.y1; };
+    const downloadSize = async (id) => { const section = document.querySelector('fieldset.aptx-download');
+        if (section.classList.contains('aptx-collapsed')) { section.querySelector(':scope > legend').click(); await sleep(200); }
+        byId(id).closest('label').click(); await sleep(200); };
     const liveLayer = () => document.querySelector('#p svg.aptx-tree g.aptx-branches');
 
     try {
-        if (q.get('pinch') === '1') {
+        if (q.get('pinch') === '1') {   // (with ?window=1 too)
             // d3 listens for fingers only where the browser says it has a touch screen
             Object.defineProperty(navigator, 'maxTouchPoints', {configurable: true, value: 2});
         }
@@ -133,6 +160,133 @@
                 rows < 0.33 && rows >= 0.05, rows.toFixed(4) + ' px a row');
             check(tips + ' tips are not twenty to a pixel row: every branch is drawn', shown === links, shown + ' of ' + links);
             check('and no subtree is a line', lines === 0, lines);
+            // under 20,000 things to draw nothing is left out either, wherever the window is
+            for (let i = 0; i < 8; ++i) { byId('zoomout_y').click(); await sleep(300); }
+            const svg0 = document.querySelector('#p svg.aptx-tree');
+            const b0 = svg0.getBoundingClientRect();
+            const mk0 = (type, x, y) => new MouseEvent(type, {bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, buttons: type === 'mouseup' ? 0 : 1});
+            svg0.dispatchEvent(mk0('mousedown', b0.left + 600, b0.top + 500));
+            for (let i = 1; i <= 10; ++i) { window.dispatchEvent(mk0('mousemove', b0.left + 600, b0.top + 500 - (i * 60))); await sleep(20); }
+            window.dispatchEvent(mk0('mouseup', b0.left + 600, b0.top - 100));
+            await sleep(300);
+            const v0 = viewRect();
+            const zoomed = readLayer(liveLayer());
+            const off = zoomed.reduce((n, p) => n + p.segs.filter((g) => !segMeets(g, {x0: v0.x0 - 600, y0: v0.y0 - 400, x1: v0.x1 + 600, y1: v0.y1 + 400})).length, 0);
+            check('the fixture: zoomed in and panned, many branches lie well outside the window', off > 1000, off);
+            check('a tree of under 20,000 branches and dots keeps every one of them in its paths', count(zoomed) === links, count(zoomed) + ' of ' + links);
+        } else if (windowed) {
+            for (let i = 0; i < 22; ++i) { byId('zoomout_y').click(); await sleep(400); }
+            await downloadSize('dl_shown_b');
+            const file = await svgFile();
+            const full = file && file.querySelector('g.aptx-branches') ? readLayer(file.querySelector('g.aptx-branches')) : [];
+            const fullDots = file ? readDots(file.querySelector('g.aptx-node-dots')) : [];
+            check('THE FILE HOLDS EVERY BRANCH', count(full) === links && lineCount(full) === 0, count(full) + ' of ' + links);
+            check('and a dot for every tip (the fixture: the tree opens coloured by host)', fullDots.length === tips, fullDots.length + ' of ' + tips);
+            const fullKeys = new Set(full.reduce((all, p) => all.concat(p.segs.map(key)), []));
+            const fullDotKeys = new Set(fullDots.map((d) => d.key));
+            // the screen against the file, where the window is now
+            const verify = (when) => {
+                const v = viewRect();
+                const scr = readLayer(liveLayer());
+                const keys = new Set(scr.reduce((all, p) => all.concat(p.segs.map(key)), []));
+                const dots = readDots(liveDots());
+                const dotKeys = new Set(dots.map((d) => d.key));
+                const inView = full.reduce((n, p) => n + p.segs.filter((g) => segMeets(g, v)).length, 0);
+                const missing = full.reduce((n, p) => n + p.segs.filter((g) => segMeets(g, v) && !keys.has(key(g))).length, 0);
+                const dotsInView = fullDots.filter((d) => d.x >= v.x0 && d.x <= v.x1 && d.y >= v.y0 && d.y <= v.y1);
+                check(when + ': branches outside the window are left out of the paths', count(scr) < links / 2 && lineCount(scr) === 0, count(scr) + ' of ' + links);
+                check(when + ': EVERY branch of the file that the window shows is on screen', inView > 500 && missing === 0, missing + ' missing of ' + inView);
+                check(when + ': and the screen draws no branch the file has not', [...keys].every((k) => fullKeys.has(k)));
+                check(when + ': dots outside the window are left out', dots.length < tips / 2, dots.length + ' of ' + tips);
+                check(when + ': every dot of the file that the window shows is on screen', dotsInView.length > 200 && dotsInView.every((d) => dotKeys.has(d.key)),
+                    dotsInView.filter((d) => !dotKeys.has(d.key)).length + ' missing of ' + dotsInView.length);
+                check(when + ': and the screen draws no dot the file has not', dots.every((d) => fullDotKeys.has(d.key)));
+                return count(scr);
+            };
+            verify('zoomed in');
+            const svg = document.querySelector('#p svg.aptx-tree');
+            const box = svg.getBoundingClientRect();
+            const mk = (type, x, y) => new MouseEvent(type, {bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, buttons: type === 'mouseup' ? 0 : 1});
+            if (q.get('pinch') === '1') {
+                const before = count(readLayer(liveLayer()));
+                const px = box.left + (box.width / 2), py = box.top + (box.height / 2);
+                const touch = (id, x, y) => new Touch({identifier: id, target: svg, clientX: x, clientY: y, pageX: x, pageY: y});
+                const fire = (type, list) => svg.dispatchEvent(new TouchEvent(type, {bubbles: true, cancelable: true, view: window,
+                    touches: type === 'touchend' ? [] : list, targetTouches: type === 'touchend' ? [] : list, changedTouches: list}));
+                fire('touchstart', [touch(1, px - 40, py), touch(2, px + 40, py)]);
+                for (let i = 1; i <= 8; ++i) { fire('touchmove', [touch(1, px - 40 - (i * 10), py), touch(2, px + 40 + (i * 10), py)]); await sleep(20); }
+                fire('touchend', [touch(1, px - 120, py), touch(2, px + 120, py)]);
+                await sleep(500);
+                check('the fixture: the pinch scaled the picture', d3.zoomTransform(svg).k > 2.5, d3.zoomTransform(svg).k);
+                const after = verify('scaled up');
+                check('the paths are written again for the smaller view: under half of what they held', after < before / 2, after + ' vs ' + before);
+                window.__benchResult = {failures: failures, report: out};
+                window.__benchDone = true;
+                return;
+            }
+            // A slow drag, a pixel a move, past the edge of what was drawn: at no move is anything
+            // missing that lies in the window or a dot's reach (16 px) around it.
+            {
+                const sx = box.left + (box.width * 0.6), sy = box.top + (box.height * 0.9);
+                let worst = 0, looked = 0;
+                svg.dispatchEvent(mk('mousedown', sx, sy));
+                for (let i = 1; i <= 640; ++i) {
+                    window.dispatchEvent(mk('mousemove', sx, sy - i));
+                    if (i % 4 === 0) {
+                        const v = viewRect();
+                        const near = {x0: v.x0 - 16, y0: v.y0 - 16, x1: v.x1 + 16, y1: v.y1 + 16};
+                        const dotKeys = new Set(readDots(liveDots()).map((d) => d.key));
+                        const miss = fullDots.filter((d) => d.x >= near.x0 && d.x <= near.x1 && d.y >= near.y0 && d.y <= near.y1 && !dotKeys.has(d.key)).length;
+                        worst = Math.max(worst, miss);
+                        ++looked;
+                    }
+                }
+                window.dispatchEvent(mk('mouseup', sx, sy - 640));
+                await sleep(200);
+                check('dragged a pixel at a time across the edge of what was drawn: no dot within 16 px of the window is ever missing',
+                    looked === 160 && worst === 0, 'at worst ' + worst + ' missing, ' + looked + ' looks');
+            }
+            // a drag of nearly two windows up the tree, as a hand does it: move by move
+            const cx = box.left + (box.width * 0.6), cy = box.top + (box.height * 0.8);
+            const before = d3.zoomTransform(svg).y;
+            svg.dispatchEvent(mk('mousedown', cx, cy));
+            for (let i = 1; i <= 30; ++i) { window.dispatchEvent(mk('mousemove', cx, cy - (i * 60))); await sleep(16); }
+            window.dispatchEvent(mk('mouseup', cx, cy - 1800));
+            await sleep(300);
+            check('the fixture: the drag moved the tree by more than a window and a half', before - d3.zoomTransform(svg).y > 1.5 * box.height, before - d3.zoomTransform(svg).y);
+            const panned = verify('after a long pan');
+            // the full-size figure: everything, and nothing cut off
+            await downloadSize('dl_full_b');
+            const big = await svgFile();
+            const bigLayer = big && big.querySelector('g.aptx-branches');
+            const bigSegs = bigLayer ? readLayer(bigLayer) : [];
+            check('the full-size file holds every branch and every dot',
+                count(bigSegs) === links && readDots(big && big.querySelector('g.aptx-node-dots')).length === tips,
+                count(bigSegs) + ' branches, ' + (big ? readDots(big.querySelector('g.aptx-node-dots')).length : 0) + ' dots');
+            // none of a full-size file's branches lies off its page
+            const uncut = (big, what) => {
+                const bigLayer = big && big.querySelector('g.aptx-branches');
+                const bigSegs = bigLayer ? readLayer(bigLayer) : [];
+                const m = bigLayer ? /translate\((-?[\d.e+-]+)[ ,]+(-?[\d.e+-]+)\)/.exec(bigLayer.parentNode.getAttribute('transform') || '') : null;
+                const H = big ? +big.getAttribute('height') : 0, W = big ? +big.getAttribute('width') : 0;
+                let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
+                bigSegs.forEach((p) => p.segs.forEach((g) => { top = Math.min(top, g.b, g.b2); bottom = Math.max(bottom, g.b, g.b2);
+                    left = Math.min(left, g.a, g.a2); right = Math.max(right, g.a, g.a2); }));
+                check(what, !!m && count(bigSegs) === links && top + +m[2] >= 0 && bottom + +m[2] <= H && left + +m[1] >= 0 && right + +m[1] <= W,
+                    m ? count(bigSegs) + ' branches, rows ' + (top + +m[2]).toFixed(1) + '..' + (bottom + +m[2]).toFixed(1) + ' in 0..' + H : 'no file');
+            };
+            uncut(big, 'and none of them is cut off: the page is measured on the whole tree');
+            await sleep(600);
+            // the full-size figure lays the tree out anew and back again: the window is where it was,
+            // and what it shows is drawn as before (the margin's edge may fall a branch or two apart)
+            const after = verify('after the downloads');
+            check('the downloads leave the screen as it was', Math.abs(after - panned) < 50, after + ' vs ' + panned);
+            // Without the names nothing but branches and dots says how tall the tree is, and the screen
+            // holds only those near the window: the page is still the whole tree's.
+            byId('nn_cb').click();
+            await sleep(1200);
+            check('the fixture: no tip label is drawn', [...document.querySelectorAll('#p g.node text.extlabel')].every((t) => t.textContent.trim() === ''));
+            uncut(await svgFile(), 'the full-size file without names: every branch, none cut off');
         } else if (q.get('pinch') === '1') {
             check('at launch the tree is simplified', shown < links / 4 && lines > 0, shown + ' of ' + links + ', ' + lines + ' lines');
             const svg = document.querySelector('#p svg.aptx-tree');
@@ -154,27 +308,44 @@
             check('the fixture: the pinch scaled the picture', scaleNow() > 2.5, scaleNow());
             check('during the gesture the branches are left as they were', during.every((v) => v === shown), during.join(' '));
             await sleep(600);
-            const rows = (liveLayer().getBBox().height / tips) * scaleNow();
-            const after = count(readLayer(liveLayer()));
+            const afterLines = lineCount(readLayer(liveLayer()));
+            await downloadSize('dl_shown_b');
+            const pf = await svgFile();
+            const pfull = pf && pf.querySelector('g.aptx-branches') ? readLayer(pf.querySelector('g.aptx-branches')) : [];
+            const pys = pfull.reduce((m, p) => p.segs.reduce((mm, g) => [Math.min(mm[0], g.b2), Math.max(mm[1], g.b2)], m), [Infinity, -Infinity]);
+            const rows = ((pys[1] - pys[0]) / tips) * scaleNow();
             check('the fixture: at that scale the tips are no longer twenty to a pixel row', rows >= 0.05, rows.toFixed(4));
-            check('once the gesture rests every branch is drawn', after === links, after + ' of ' + links);
+            check('once the gesture rests no subtree is a line', afterLines === 0, afterLines + ' lines');
+            const pv = viewRect();
+            const pkeys = new Set(readLayer(liveLayer()).reduce((all, p) => all.concat(p.segs.map(key)), []));
+            const pmissing = pfull.reduce((n, p) => n + p.segs.filter((g) => segMeets(g, pv) && !pkeys.has(key(g))).length, 0);
+            check('and every branch of the file that the window shows is on screen', pfull.length > 0 && pmissing === 0, pmissing + ' missing');
         } else if (q.get('zoom') === '1') {
             check('at launch the tree is simplified', shown < links / 4 && lines > 0, shown + ' of ' + links + ', ' + lines + ' lines');
             const yPlus = byId('zoomout_y');     // the ids are historic: Y+ is zoomout_y
             let presses = 0;
-            let now = shown;
-            const seen = [shown];
-            while (now < links && presses < 40) {
+            let now = lines;
+            const seen = [lines];
+            while (now > 0 && presses < 40) {
                 yPlus.click();
                 await sleep(400);
                 ++presses;
-                now = count(readLayer(liveLayer()));
+                now = lineCount(readLayer(liveLayer()));
                 seen.push(now);
             }
-            check('Y+ brings every branch back', now === links, seen.join(' -> '));
-            check('and never draws fewer branches on the way', seen.every((v, i) => i === 0 || v >= seen[i - 1]), seen.join(' -> '));
-            const rows = liveLayer().getBBox().height / tips;
+            check('Y+ ends the lines: every branch is drawn again', now === 0, seen.join(' -> '));
+            await downloadSize('dl_shown_b');
+            const zf = await svgFile();
+            const zfull = zf && zf.querySelector('g.aptx-branches') ? readLayer(zf.querySelector('g.aptx-branches')) : [];
+            check('the file holds every branch', count(zfull) === links, count(zfull) + ' of ' + links);
+            const ys = zfull.reduce((m, p) => p.segs.reduce((mm, g) => [Math.min(mm[0], g.b2), Math.max(mm[1], g.b2)], m), [Infinity, -Infinity]);
+            const rows = (ys[1] - ys[0]) / tips;
             check('every branch is drawn from a twentieth of a pixel a row at the latest', rows >= 0.05 && rows < 0.2, rows.toFixed(4) + ' px a row after ' + presses + ' presses');
+            // what the window shows is drawn branch for branch (the rest: ?window=1)
+            const zv = viewRect();
+            const zkeys = new Set(readLayer(liveLayer()).reduce((all, p) => all.concat(p.segs.map(key)), []));
+            const zmissing = zfull.reduce((n, p) => n + p.segs.filter((g) => segMeets(g, zv) && !zkeys.has(key(g))).length, 0);
+            check('every branch of the file that the window shows is on screen', zmissing === 0, zmissing + ' missing');
             // the miniature is on by now (the tree is taller than the window), and has its own level of detail
             const ov = document.querySelector('#p path.aptx-overview-links');
             const ovMoves = ov ? (ov.getAttribute('d').match(/M/g) || []).length : -1;
@@ -205,7 +376,6 @@
 
                 // The coloured branches: drawn exactly as the file draws them.
                 const redOf = (paths) => paths.filter((p) => /220/.test(p.stroke || ''))[0];
-                const key = (g) => [g.a, g.b, g.b2, g.a2].join(',');
                 const sr = redOf(screen), fr = redOf(full);
                 check('the coloured branches are a path of their own, on screen and in the file', !!sr && !!fr);
                 if (sr && fr) {

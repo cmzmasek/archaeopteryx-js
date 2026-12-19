@@ -1487,6 +1487,7 @@ function (root, d3, forester, phyloXml) {
     function zoom(event) {
         _svgGroup.attr('transform', event.transform);
         branchDetailFollowsScale();
+        geometryFollowsView();
         placeFloatingOverlays();
         updateOverviewViewport();
         heatmapBordersFollowZoom();
@@ -5420,13 +5421,92 @@ function (root, d3, forester, phyloXml) {
     // A subtree holding a branch of another colour or width than the branch
     // leading into it keeps every branch: one line cannot stand for it. A tree
     // shown less densely is drawn branch by branch, as it always was, and so
-    // is every FILE (everyBranchInto): the shortcut is for the screen alone.
+    // is every FILE (wholeGeometryInto): the shortcut is for the screen alone.
     const LOD_MAX_ROW_SPACING = 0.05;
 
-    // What the branch layer shows: {mode, n, links (as given), list (the batches, each with its
-    // path element), a, b (the positions drawn), endA, endB, linkS, linkT,
-    // linkBatch, k (the picture's scale it was planned at), simplified}.
+    // What the geometry layers show: {mode, n, links (as given), list (the
+    // branch batches, each with its path element), shapeList, dotList (the
+    // node shapes' and dots' batches), shapePath, dotPath (a batch's path,
+    // for a window or for none), a, b (the positions drawn), endA, endB,
+    // linkS, linkT, linkBatch, k (the picture's scale it was planned at),
+    // simplified, window (see planDrawWindow)}.
     let _branchDraw = null;
+
+    // OUT OF THE WINDOW, OUT OF THE PATHS (screen only). Past the level of
+    // detail's density every branch is drawn, and the browser paints the
+    // whole path again on every pan frame however little of it is in the
+    // window: measured on 250,000 tips zoomed in, about 200 ms a frame. So in
+    // the rectangular layout, on a tree with this many things to draw,
+    // branches, node dots and node shapes lying outside the window and a
+    // margin around it are left out of their paths; when a pan (or a pinch,
+    // or a resize) takes the view out of what was drawn, the paths are
+    // written again around the new view. A FILE holds everything
+    // (wholeGeometryInto), and a full-size figure is measured with
+    // everything drawn (serializeFullSize).
+    const CULL_MIN_ITEMS = 20000;   // branches + dots + shapes; under it nothing is left out
+    const CULL_MARGIN = 0.5;        // of the window's width and height, on each side
+    // What is left out is told by a node's point and a branch's centre line,
+    // and a dot, a symbol or a thick branch reaches past those: the paths
+    // are written again while the view is still this far (in the tree's
+    // units) inside what was drawn, so nothing half in view is missing.
+    const CULL_EDGE_PAD = 32;
+
+    // The part of the tree the window shows, in the tree group's coordinates.
+    function viewInTree() {
+        let size = _baseSvg ? svgSize() : null;
+        if (!size) {
+            return null;
+        }
+        let t = d3.zoomTransform(_baseSvg.node());
+        return {x0: -t.x / t.k, y0: -t.y / t.k, x1: (size.w - t.x) / t.k, y1: (size.h - t.y) / t.k};
+    }
+
+    // draw.window: the rectangle the paths are written for, {x0, y0, x1, y1}
+    // in the tree group's coordinates (with the view's own size then, viewW
+    // and viewH), or null where everything is drawn.
+    function planDrawWindow(draw) {
+        draw.window = null;
+        if (draw.mode !== 'rectangular') {
+            return;
+        }
+        let count = 0;
+        draw.list.forEach(function (batch) {
+            count += batch.shown ? (batch.shown.length + batch.lines.length) / 2 : batch.items.length / 2;
+        });
+        draw.shapeList.concat(draw.dotList).forEach(function (batch) {
+            count += batch.items.length;
+        });
+        let view = count >= CULL_MIN_ITEMS ? viewInTree() : null;
+        if (!view) {
+            return;
+        }
+        let mx = Math.max((view.x1 - view.x0) * CULL_MARGIN, 2 * CULL_EDGE_PAD);
+        let my = Math.max((view.y1 - view.y0) * CULL_MARGIN, 2 * CULL_EDGE_PAD);
+        draw.window = {x0: view.x0 - mx, y0: view.y0 - my, x1: view.x1 + mx, y1: view.y1 + my,
+            viewW: view.x1 - view.x0, viewH: view.y1 - view.y0};
+    }
+
+    // The view moved (a pan, a pinch, a resize): where it comes to the edge
+    // of what the paths were written for, they are written again around it.
+    // And where the picture was scaled up until the view is under half the
+    // one they were written for: the paths then hold several times what a
+    // pan needs, and every frame of it paints all of that.
+    function geometryFollowsView() {
+        let draw = _branchDraw;
+        let w = draw ? draw.window : null;
+        let view = w ? viewInTree() : null;
+        if (!view) {
+            return;
+        }
+        let inside = (view.x0 - CULL_EDGE_PAD) >= w.x0 && (view.y0 - CULL_EDGE_PAD) >= w.y0
+            && (view.x1 + CULL_EDGE_PAD) <= w.x1 && (view.y1 + CULL_EDGE_PAD) <= w.y1;
+        let shrunk = ((view.x1 - view.x0) * 2) < w.viewW || ((view.y1 - view.y0) * 2) < w.viewH;
+        if (inside && !shrunk) {
+            return;
+        }
+        planDrawWindow(draw);
+        writeGeometryPaths(draw);
+    }
 
     // Which branches the level of detail leaves out, and the lines drawn in
     // their place. a, b: each node's position (a across, b the row axis);
@@ -5535,6 +5615,7 @@ function (root, d3, forester, phyloXml) {
             batch.lines = lod ? [] : null;
         });
         if (!lod) {
+            planDrawWindow(draw);
             return;
         }
         let byId = [];
@@ -5553,30 +5634,51 @@ function (root, d3, forester, phyloXml) {
         for (let k = 0; k !== lod.from.length; ++k) {
             byId[batchInto[lod.from[k]]].lines.push(lod.from[k], lod.to[k]);
         }
+        planDrawWindow(draw);
     }
 
-    // One batch's path. `every`: each branch, whatever the level of detail.
+    // One batch's path. `every`: each branch, whatever the level of detail
+    // and wherever the window is.
     function branchBatchPath(draw, batch, every) {
         let a = draw.a;
         let b = draw.b;
         let items = (every || !batch.shown) ? batch.items : batch.shown;
         let lines = (every || !batch.lines) ? [] : batch.lines;
-        let parts = new Array((items.length + lines.length) / 2);
+        let w = every ? null : draw.window;
+        let parts = [];
         for (let k = 0; k < items.length; k += 2) {
             let s = items[k];
             let e = items[k + 1];
-            parts[k / 2] = branchSegment(draw.mode, a[s], b[s], a[e], b[e]);
+            // a branch runs along its parent's column to its own row, then
+            // along that row: the box of the two, against the window
+            if (w && ((a[s] > w.x1 && a[e] > w.x1) || (a[s] < w.x0 && a[e] < w.x0)
+                || (b[s] > w.y1 && b[e] > w.y1) || (b[s] < w.y0 && b[e] < w.y0))) {
+                continue;
+            }
+            parts.push(branchSegment(draw.mode, a[s], b[s], a[e], b[e]));
         }
-        for (let k = 0, at = items.length / 2; k < lines.length; k += 2, ++at) {
+        for (let k = 0; k < lines.length; k += 2) {
             let i = lines[k];
-            parts[at] = 'M' + a[i] + ',' + b[i] + 'H' + a[lines[k + 1]];
+            let far = a[lines[k + 1]];
+            if (w && (b[i] > w.y1 || b[i] < w.y0 || a[i] > w.x1 || far < w.x0)) {
+                continue;
+            }
+            parts.push('M' + a[i] + ',' + b[i] + 'H' + far);
         }
         return parts.join('');
     }
 
-    function writeBranchPaths(draw) {
+    // Branches, node shapes and node dots, as the level of detail and the
+    // window have them.
+    function writeGeometryPaths(draw) {
         draw.list.forEach(function (batch) {
             batch.el.setAttribute('d', branchBatchPath(draw, batch, false));
+        });
+        draw.shapeList.forEach(function (batch) {
+            batch.el.setAttribute('d', draw.shapePath(batch, draw.window));
+        });
+        draw.dotList.forEach(function (batch) {
+            batch.el.setAttribute('d', draw.dotPath(batch, draw.window));
         });
     }
 
@@ -5598,25 +5700,59 @@ function (root, d3, forester, phyloXml) {
             _branchDetailTimer = null;
             if (draw === _branchDraw && draw.k !== branchDetailScale()) {
                 planBranchDetail(draw);
-                writeBranchPaths(draw);
+                writeGeometryPaths(draw);
             }
         }, LOD_RESCALE_WAIT_MS);
     }
 
-    // A file holds every branch: `copy` is a copy of the tree's svg as it is
-    // drawn now, and where the screen shows lines for subtrees, the copy's
-    // branch paths are written out in full.
-    function everyBranchInto(copy) {
+    // A file holds everything: `copy` is a copy of the tree's svg as it is
+    // drawn now, and where the screen shows lines for subtrees, or only what
+    // is near the window, the copy's paths are written out in full.
+    function wholeGeometryInto(copy) {
         let draw = _branchDraw;
-        let layer = (draw && draw.simplified) ? copy.querySelector('g.aptx-branches') : null;
-        if (!layer) {
+        if (!draw || !(draw.simplified || draw.window)) {
             return;
         }
-        draw.list.forEach(function (batch, k) {
-            if (layer.children[k]) {
-                layer.children[k].setAttribute('d', branchBatchPath(draw, batch, true));
+        let into = function (layerClass, list, path) {
+            let layer = copy.querySelector('g.' + layerClass);
+            if (layer) {
+                list.forEach(function (batch, k) {
+                    if (layer.children[k]) {
+                        layer.children[k].setAttribute('d', path(batch));
+                    }
+                });
             }
+        };
+        into('aptx-branches', draw.list, function (batch) {
+            return branchBatchPath(draw, batch, true);
         });
+        into('aptx-node-shapes', draw.shapeList, function (batch) {
+            return draw.shapePath(batch, null);
+        });
+        into('aptx-node-dots', draw.dotList, function (batch) {
+            return draw.dotPath(batch, null);
+        });
+    }
+
+    // For a measurement of the drawn tree: everything near the window or not
+    // is written into the live paths (the level of detail's lines stay: they
+    // are under a pixel from what they stand for). Returns whether anything
+    // had been left out, for restoreDrawWindow.
+    function drawOutsideWindowToo() {
+        let draw = _branchDraw;
+        if (!draw || !draw.window) {
+            return false;
+        }
+        draw.window = null;
+        writeGeometryPaths(draw);
+        return true;
+    }
+
+    function restoreDrawWindow() {
+        if (_branchDraw) {
+            planDrawWindow(_branchDraw);
+            writeGeometryPaths(_branchDraw);
+        }
     }
 
     // nodes: every displayed node, links: their branches, groups: the node
@@ -5869,8 +6005,9 @@ function (root, d3, forester, phyloXml) {
         _drawnGeom = {mode: mode, nodes: nodes, a: curA, b: curB};
         // `branchDraw` is this drawing's own: a frame of its animation may
         // still come after the viewer was taken down and _branchDraw with it
-        let branchDraw = {mode: mode, n: n, links: links, list: branchList, a: curA, b: curB, endA: endA, endB: endB,
-            linkS: linkS, linkT: linkT, linkBatch: linkBatch, k: 1, simplified: false};
+        let branchDraw = {mode: mode, n: n, links: links, list: branchList, shapeList: shapeList, dotList: dotList,
+            a: curA, b: curB, endA: endA, endB: endB, linkS: linkS, linkT: linkT, linkBatch: linkBatch,
+            k: 1, simplified: false, window: null};
         _branchDraw = branchDraw;
         planBranchDetail(branchDraw);
         _hitNodes = nodes.filter(function (d) {
@@ -5912,6 +6049,33 @@ function (root, d3, forester, phyloXml) {
             }
         };
 
+        // a node outside the window `w` (none: everything is drawn), once placed
+        let outside = function (w) {
+            return w !== null && (x < w.x0 || x > w.x1 || y < w.y0 || y > w.y1);
+        };
+        branchDraw.shapePath = function (b, w) {
+            symbolPath = d3.path();
+            for (let k = 0; k < b.items.length; ++k) {
+                place(b.items[k]);
+                if (!outside(w)) {
+                    b.types[k].draw(atPoint, area);
+                }
+            }
+            return symbolPath.toString();
+        };
+        branchDraw.dotPath = function (b, w) {
+            let r = b.r;
+            let arcs = 'a' + r + ',' + r + ' 0 1,0 ' + (2 * r) + ',0a' + r + ',' + r + ' 0 1,0 ' + (-2 * r) + ',0Z';
+            let parts = [];
+            for (let k = 0; k < b.items.length; ++k) {
+                place(b.items[k]);
+                if (!outside(w)) {
+                    parts.push('M' + (x - r) + ',' + y + arcs);
+                }
+            }
+            return parts.join('');
+        };
+
         let frame = function (t) {
             if (animate && t < 1) {
                 for (let i = 0; i !== n; ++i) {
@@ -5922,25 +6086,7 @@ function (root, d3, forester, phyloXml) {
                 curA.set(endA);
                 curB.set(endB);
             }
-            writeBranchPaths(branchDraw);
-            shapeList.forEach(function (b) {
-                symbolPath = d3.path();
-                for (let k = 0; k < b.items.length; ++k) {
-                    place(b.items[k]);
-                    b.types[k].draw(atPoint, area);
-                }
-                b.el.setAttribute('d', symbolPath.toString());
-            });
-            dotList.forEach(function (b) {
-                let r = b.r;
-                let arcs = 'a' + r + ',' + r + ' 0 1,0 ' + (2 * r) + ',0a' + r + ',' + r + ' 0 1,0 ' + (-2 * r) + ',0Z';
-                let parts = new Array(b.items.length);
-                for (let k = 0; k < b.items.length; ++k) {
-                    place(b.items[k]);
-                    parts[k] = 'M' + (x - r) + ',' + y + arcs;
-                }
-                b.el.setAttribute('d', parts.join(''));
-            });
+            writeGeometryPaths(branchDraw);
             halos.forEach(function (h) {
                 place(h.i);
                 h.el.setAttribute('cx', x);
@@ -7333,6 +7479,7 @@ function (root, d3, forester, phyloXml) {
             }
             if (watched === _container) {
                 syncFillWindowButton();
+                geometryFollowsView();   // a larger window shows what was left out of the paths
             }
         });
         _containerObserver.observe(watched);
@@ -23133,7 +23280,7 @@ function (root, d3, forester, phyloXml) {
         }
         copy.style.removeProperty('width');
         copy.style.removeProperty('height');
-        everyBranchInto(copy);
+        wholeGeometryInto(copy);
         // Serialize a COPY with the overview taken out of it: the overview is
         // an on-screen navigation aid, not part of the tree, and working on a
         // copy leaves the live display untouched.
@@ -23403,6 +23550,18 @@ function (root, d3, forester, phyloXml) {
     // (with its floating strips, anchored to it) and, in a column to its left
     // rather than over it, the legend cards.
     function serializeFullSize(svg) {
+        // measured on the tree as drawn: with what the window had left out
+        let partial = drawOutsideWindowToo();
+        try {
+            return serializeWholeDrawing(svg);
+        } finally {
+            if (partial) {
+                restoreDrawWindow();
+            }
+        }
+    }
+
+    function serializeWholeDrawing(svg) {
         let M = FULL_SIZE_MARGIN;
         // a strip's content is drawn in tree coordinates; its own transform
         // only places it on screen, and getBBox leaves that out

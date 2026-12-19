@@ -30,6 +30,13 @@ users see a change only when a version is cut.
   download (SVG, PNG, PDF) holds every branch. Measured on a synthetic tree of
   250,000 tips: a pan frame 17 ms where it took about 200, a zoom step 0.9 s
   where it took 1.3, and under half the memory.
+- **And stays fast when zoomed in.** Once a large tree is zoomed in far
+  enough that every branch is drawn again, the rectangular layout leaves the
+  branches, node dots and node shapes that lie outside the window (and a
+  margin around it) out of what it draws, and draws them as a pan brings them
+  near. Trees with fewer than 20,000 branches and dots are drawn whole as
+  before, and every download holds everything. Measured on the 250,000-tip
+  tree zoomed in: a pan frame 17 ms where it took about 110.
 - **Clade names readable at any font size.** The names that **Annotate
   clades** draws beside its bars, arcs and shaded boxes are now two pixels
   larger than the tip labels and never smaller than 11 px; they followed
