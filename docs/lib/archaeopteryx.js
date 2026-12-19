@@ -1338,7 +1338,27 @@ function (root, d3, forester, phyloXml) {
         _overviewContent.attr('transform', 'translate(' + _overviewMap.tx + ',' + _overviewMap.ty + ') scale(' + scale + ')');
 
         let paths = [];
-        if (_overviewLinks) {
+        // The miniature has its own level of detail, by its own scale: the
+        // whole tree in a box a hundred pixels high is past twenty tips to a
+        // pixel row long before the tree itself is.
+        let draw = (_branchDraw && _branchDraw.links === _overviewLinks && _branchDraw.mode === 'rectangular')
+            ? _branchDraw : null;
+        let lod = draw
+            ? branchLevelOfDetail(draw.n, draw.endA, draw.endB, draw.linkS, draw.linkT, null, _rowUnit, scale)
+            : null;
+        if (lod) {
+            for (let l = 0, len = draw.linkS.length; l !== len; ++l) {
+                let s = draw.linkS[l];
+                let t = draw.linkT[l];
+                if (!lod.hidden[t]) {
+                    paths.push(branchSegment(draw.mode, draw.endA[s], draw.endB[s], draw.endA[t], draw.endB[t]));
+                }
+            }
+            for (let k = 0; k !== lod.from.length; ++k) {
+                let i = lod.from[k];
+                paths.push('M' + draw.endA[i] + ',' + draw.endB[i] + 'H' + draw.endA[lod.to[k]]);
+            }
+        } else if (_overviewLinks) {
             for (let i = 0, len = _overviewLinks.length; i !== len; ++i) {
                 let d = elbow(_overviewLinks[i]);   // the SAME routine the tree is drawn with
                 if (d) {
@@ -1466,6 +1486,7 @@ function (root, d3, forester, phyloXml) {
 
     function zoom(event) {
         _svgGroup.attr('transform', event.transform);
+        branchDetailFollowsScale();
         placeFloatingOverlays();
         updateOverviewViewport();
         heatmapBordersFollowZoom();
@@ -5389,6 +5410,215 @@ function (root, d3, forester, phyloXml) {
         return layer.children;
     }
 
+    // THE LEVEL OF DETAIL, on screen only (the desktop's rule, its 0.11.206).
+    // Where the tips stand twenty or more to a pixel row, single branches
+    // cannot be told apart, yet every one of them is in the path the browser
+    // paints again on each pan frame and that each zoom step writes again:
+    // measured on 250,000 tips, 200 ms a pan frame and 1.3 s a zoom step.
+    // There, a subtree thinner than one pixel row is drawn as ONE line from
+    // its root to the deepest point in it, in place of every branch it holds.
+    // A subtree holding a branch of another colour or width than the branch
+    // leading into it keeps every branch: one line cannot stand for it. A tree
+    // shown less densely is drawn branch by branch, as it always was, and so
+    // is every FILE (everyBranchInto): the shortcut is for the screen alone.
+    const LOD_MAX_ROW_SPACING = 0.05;
+
+    // What the branch layer shows: {mode, n, links (as given), list (the batches, each with its
+    // path element), a, b (the positions drawn), endA, endB, linkS, linkT,
+    // linkBatch, k (the picture's scale it was planned at), simplified}.
+    let _branchDraw = null;
+
+    // Which branches the level of detail leaves out, and the lines drawn in
+    // their place. a, b: each node's position (a across, b the row axis);
+    // link l runs from node linkS[l] to node linkT[l] in style linkStyle[l]
+    // (no linkStyle: all in one style);
+    // rowPx: the distance between two tips; scale: screen pixels per unit of
+    // b. Returns null where the rule does not apply, else {hidden: per node,
+    // 1 where the branch INTO it is not drawn, from, to: a line from node
+    // from[k], along its row, as far as node to[k] lies}.
+    //
+    // The nodes come children first (the layout's order, reversed): one pass
+    // up gathers each subtree's rows, deepest node and whether its branches
+    // are of one style, one pass down marks what lies inside a line. Were the
+    // order ever another, nothing is simplified.
+    function branchLevelOfDetail(n, a, b, linkS, linkT, linkStyle, rowPx, scale) {
+        if (!((rowPx * scale) < LOD_MAX_ROW_SPACING)) {
+            return null;
+        }
+        let parent = new Int32Array(n).fill(-1);
+        let styleIn = new Int32Array(n);   // the style of the branch into a node, from 1; 0: none
+        for (let l = 0, len = linkS.length; l !== len; ++l) {
+            let t = linkT[l];
+            if (linkS[l] <= t || parent[t] !== -1) {
+                return null;
+            }
+            parent[t] = linkS[l];
+            styleIn[t] = linkStyle ? linkStyle[l] + 1 : 1;
+        }
+        let minB = Float64Array.from(b);
+        let maxB = Float64Array.from(b);
+        let deep = new Int32Array(n);      // the node lying furthest across in each subtree
+        let minA = Float64Array.from(a);   // and how far back it reaches: a negative branch length runs backwards
+        let inside = new Int32Array(n);    // the one style of the branches inside it; 0: none inside, -1: several
+        let internal = new Uint8Array(n);
+        for (let i = 0; i !== n; ++i) {
+            deep[i] = i;
+        }
+        for (let i = 0; i !== n; ++i) {
+            let p = parent[i];
+            if (p < 0) {
+                continue;
+            }
+            internal[p] = 1;
+            if (minB[i] < minB[p]) {
+                minB[p] = minB[i];
+            }
+            if (maxB[i] > maxB[p]) {
+                maxB[p] = maxB[i];
+            }
+            if (a[deep[i]] > a[deep[p]]) {
+                deep[p] = deep[i];
+            }
+            if (minA[i] < minA[p]) {
+                minA[p] = minA[i];
+            }
+            let mine = (inside[i] === 0 || inside[i] === styleIn[i]) ? styleIn[i] : -1;
+            inside[p] = (inside[p] === 0 || inside[p] === mine) ? mine : -1;
+        }
+        let hidden = new Uint8Array(n);
+        let asLine = new Uint8Array(n);
+        let from = [];
+        let to = [];
+        for (let i = n - 1; i >= 0; --i) {
+            let p = parent[i];
+            if (p < 0) {
+                continue;
+            }
+            if (hidden[p] || asLine[p]) {
+                hidden[i] = 1;
+                continue;
+            }
+            // its rows: from its first tip to its last, and one tip's own.
+            // A line runs forward from the root: a subtree reaching back
+            // behind its own root (a negative length) keeps every branch.
+            if (internal[i] && inside[i] === styleIn[i] && !(minA[i] < a[i])
+                && (((maxB[i] - minB[i]) + rowPx) * scale) < 1) {
+                asLine[i] = 1;
+                from.push(i);
+                to.push(deep[i]);
+            }
+        }
+        return {hidden: hidden, from: from, to: to};
+    }
+
+    // The scale the level of detail is planned for: the picture's, and never
+    // under 1. A picture pinched smaller could do with less still, but its
+    // lines would then stand for subtrees several of the tree's own pixels
+    // high, and the box a full-size file is cut to is measured on the tree
+    // as drawn: at 1 and over, a line is under a pixel from all it stands for.
+    function branchDetailScale() {
+        return Math.max(1, currentZoomScale());
+    }
+
+    // The level of detail of the branches last drawn, for the scale the
+    // picture has now: each batch gets `shown` (its branches still drawn, as
+    // pairs like `items`) and `lines` (pairs: from a node, as far as another
+    // lies), or loses both where every branch is drawn.
+    function planBranchDetail(draw) {
+        draw.k = branchDetailScale();
+        let lod = (draw.mode === 'rectangular')
+            ? branchLevelOfDetail(draw.n, draw.endA, draw.endB, draw.linkS, draw.linkT, draw.linkBatch, _rowUnit, draw.k)
+            : null;
+        draw.simplified = !!lod;
+        draw.list.forEach(function (batch) {
+            batch.shown = lod ? [] : null;
+            batch.lines = lod ? [] : null;
+        });
+        if (!lod) {
+            return;
+        }
+        let byId = [];
+        draw.list.forEach(function (batch) {
+            byId[batch.id] = batch;
+        });
+        for (let l = 0, len = draw.linkS.length; l !== len; ++l) {
+            if (!lod.hidden[draw.linkT[l]]) {
+                byId[draw.linkBatch[l]].shown.push(draw.linkS[l], draw.linkT[l]);
+            }
+        }
+        let batchInto = new Int32Array(draw.n).fill(-1);
+        for (let l = 0, len = draw.linkS.length; l !== len; ++l) {
+            batchInto[draw.linkT[l]] = draw.linkBatch[l];
+        }
+        for (let k = 0; k !== lod.from.length; ++k) {
+            byId[batchInto[lod.from[k]]].lines.push(lod.from[k], lod.to[k]);
+        }
+    }
+
+    // One batch's path. `every`: each branch, whatever the level of detail.
+    function branchBatchPath(draw, batch, every) {
+        let a = draw.a;
+        let b = draw.b;
+        let items = (every || !batch.shown) ? batch.items : batch.shown;
+        let lines = (every || !batch.lines) ? [] : batch.lines;
+        let parts = new Array((items.length + lines.length) / 2);
+        for (let k = 0; k < items.length; k += 2) {
+            let s = items[k];
+            let e = items[k + 1];
+            parts[k / 2] = branchSegment(draw.mode, a[s], b[s], a[e], b[e]);
+        }
+        for (let k = 0, at = items.length / 2; k < lines.length; k += 2, ++at) {
+            let i = lines[k];
+            parts[at] = 'M' + a[i] + ',' + b[i] + 'H' + a[lines[k + 1]];
+        }
+        return parts.join('');
+    }
+
+    function writeBranchPaths(draw) {
+        draw.list.forEach(function (batch) {
+            batch.el.setAttribute('d', branchBatchPath(draw, batch, false));
+        });
+    }
+
+    // The picture was scaled (a pinch) since the branches were planned: what
+    // is thinner than a pixel is another set now. Planned again once the
+    // gesture rests, not on each of its events: a plan walks the whole tree,
+    // and for those moments a line is a little thicker than what it stands for.
+    const LOD_RESCALE_WAIT_MS = 150;
+    let _branchDetailTimer = null;
+
+    function branchDetailFollowsScale() {
+        let draw = _branchDraw;
+        if (!draw || draw.mode !== 'rectangular' || draw.k === branchDetailScale()
+            || !(draw.simplified || (_rowUnit * branchDetailScale()) < LOD_MAX_ROW_SPACING)) {
+            return;
+        }
+        clearTimeout(_branchDetailTimer);
+        _branchDetailTimer = setTimeout(function () {
+            _branchDetailTimer = null;
+            if (draw === _branchDraw && draw.k !== branchDetailScale()) {
+                planBranchDetail(draw);
+                writeBranchPaths(draw);
+            }
+        }, LOD_RESCALE_WAIT_MS);
+    }
+
+    // A file holds every branch: `copy` is a copy of the tree's svg as it is
+    // drawn now, and where the screen shows lines for subtrees, the copy's
+    // branch paths are written out in full.
+    function everyBranchInto(copy) {
+        let draw = _branchDraw;
+        let layer = (draw && draw.simplified) ? copy.querySelector('g.aptx-branches') : null;
+        if (!layer) {
+            return;
+        }
+        draw.list.forEach(function (batch, k) {
+            if (layer.children[k]) {
+                layer.children[k].setAttribute('d', branchBatchPath(draw, batch, true));
+            }
+        });
+    }
+
     // nodes: every displayed node, links: their branches, groups: the node
     // <g>s this render keeps, source: the node an animation grows out of.
     function drawTreeGeometry(nodes, links, groups, source, duration) {
@@ -5465,16 +5695,22 @@ function (root, d3, forester, phyloXml) {
 
         // ---- the styles: everything that does not move with the nodes ----
         let branchBatches = new Map();
+        let linkS = new Int32Array(links.length);
+        let linkT = new Int32Array(links.length);
+        let linkBatch = new Int32Array(links.length);
         for (let i = 0, len = links.length; i !== len; ++i) {
             let color = makeBranchColor(links[i]);
             let width = makeBranchWidth(links[i]);
             let key = color + '|' + width;
             let b = branchBatches.get(key);
             if (!b) {
-                b = {color: color, width: width, items: []};
+                b = {id: branchBatches.size, color: color, width: width, items: []};
                 branchBatches.set(key, b);
             }
-            b.items.push(links[i].source._geomIndex, links[i].target._geomIndex);
+            linkS[i] = links[i].source._geomIndex;
+            linkT[i] = links[i].target._geomIndex;
+            linkBatch[i] = b.id;
+            b.items.push(linkS[i], linkT[i]);
         }
 
         let halos = [];
@@ -5631,6 +5867,12 @@ function (root, d3, forester, phyloXml) {
         let curA = new Float64Array(n);
         let curB = new Float64Array(n);
         _drawnGeom = {mode: mode, nodes: nodes, a: curA, b: curB};
+        // `branchDraw` is this drawing's own: a frame of its animation may
+        // still come after the viewer was taken down and _branchDraw with it
+        let branchDraw = {mode: mode, n: n, links: links, list: branchList, a: curA, b: curB, endA: endA, endB: endB,
+            linkS: linkS, linkT: linkT, linkBatch: linkBatch, k: 1, simplified: false};
+        _branchDraw = branchDraw;
+        planBranchDetail(branchDraw);
         _hitNodes = nodes.filter(function (d) {
             return !!d.parent;
         });
@@ -5680,16 +5922,7 @@ function (root, d3, forester, phyloXml) {
                 curA.set(endA);
                 curB.set(endB);
             }
-            branchList.forEach(function (b) {
-                let items = b.items;
-                let parts = new Array(items.length / 2);
-                for (let k = 0; k < items.length; k += 2) {
-                    let s = items[k];
-                    let e = items[k + 1];
-                    parts[k / 2] = branchSegment(mode, curA[s], curB[s], curA[e], curB[e]);
-                }
-                b.el.setAttribute('d', parts.join(''));
-            });
+            writeBranchPaths(branchDraw);
             shapeList.forEach(function (b) {
                 symbolPath = d3.path();
                 for (let k = 0; k < b.items.length; ++k) {
@@ -7259,6 +7492,8 @@ function (root, d3, forester, phyloXml) {
         _svgGroup = null;
         _geomLayers = null;
         _drawnGeom = null;
+        _branchDraw = null;
+        clearTimeout(_branchDetailTimer);
         _hitNodes = [];
         _nodeIndex = null;
         _hoverNode = null;
@@ -7476,6 +7711,8 @@ function (root, d3, forester, phyloXml) {
         _svgGroup = null;
         _geomLayers = null;
         _drawnGeom = null;
+        _branchDraw = null;
+        clearTimeout(_branchDetailTimer);
         _hitNodes = [];
         _nodeIndex = null;
         _hoverNode = null;
@@ -22896,6 +23133,7 @@ function (root, d3, forester, phyloXml) {
         }
         copy.style.removeProperty('width');
         copy.style.removeProperty('height');
+        everyBranchInto(copy);
         // Serialize a COPY with the overview taken out of it: the overview is
         // an on-screen navigation aid, not part of the tree, and working on a
         // copy leaves the live display untouched.

@@ -20,6 +20,16 @@ users see a change only when a version is cut.
   view, as it always was.
 
 ### Changed
+- **A very large tree pans and zooms far faster.** In the rectangular
+  layout, where the tips stand twenty or more to a pixel row, a subtree
+  thinner than one pixel row is drawn on screen as one line from its root to
+  its deepest point, in place of every branch in it; the overview miniature
+  does the same at its own scale. A subtree holding a branch of another
+  colour or width keeps every branch, a tree shown less densely is drawn
+  branch by branch as before, zooming in brings every branch back, and every
+  download (SVG, PNG, PDF) holds every branch. Measured on a synthetic tree of
+  250,000 tips: a pan frame 17 ms where it took about 200, a zoom step 0.9 s
+  where it took 1.3, and under half the memory.
 - **Clade names readable at any font size.** The names that **Annotate
   clades** draws beside its bars, arcs and shaded boxes are now two pixels
   larger than the tip labels and never smaller than 11 px; they followed

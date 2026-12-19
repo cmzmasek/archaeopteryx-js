@@ -1,0 +1,258 @@
+<!doctype html>
+<meta charset="utf-8"><title>aptx: the level of detail of a very dense tree is for the screen alone</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<div id="p"></div>
+<script>
+// Christian, 2026-12-18: "build the screen-only shortcut for dense subtrees".
+// Where the tips stand twenty or more to a pixel row, a subtree thinner than
+// one pixel row is drawn as ONE line from its root to the deepest point in it
+// (the desktop's rule, its 0.11.206). A subtree holding a branch of another
+// colour keeps every branch; a tree shown less densely is drawn branch by
+// branch; a FILE holds every branch.
+//
+// The reference is the viewer's own SVG download, which draws every branch:
+// the screen is held against it, never against itself.
+//
+//   (default)     30,000 tips, three tips' branches coloured in the file
+//   ?tips=N       another size
+//   ?sparse=1     6,000 tips, six or seven to a pixel row: many subtrees are thinner than a
+//                 pixel, and still nothing is simplified under twenty tips to a row
+//   ?zoom=1       Y+ until the tips are no longer twenty to a pixel row: every branch is back
+//   ?pinch=1      the picture scaled by two fingers: what is under a pixel is planned again
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const q = new URLSearchParams(location.search);
+    const sparse = q.get('sparse') === '1';
+    const tips = parseInt(q.get('tips') || (sparse ? '6000' : '30000'), 10);
+    const load = (src) => new Promise((res, rej) => { const s = document.createElement('script');
+        s.src = '../../docs/lib/' + src; s.onload = res; s.onerror = () => rej(new Error('could not load ' + src)); document.head.appendChild(s); });
+
+    // ---- the tree: Yule splits, seeded; three small clades coloured red ----
+    let seed = 20261218;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+    const root = {c: null};
+    const leaves = [root];
+    while (leaves.length < tips) {
+        const i = Math.floor(rnd() * leaves.length);
+        const n = leaves[i];
+        n.c = [{c: null, p: n}, {c: null, p: n}];
+        leaves[i] = n.c[0];
+        leaves.push(n.c[1]);
+    }
+    // red: three tips, far apart. Each has a sister clade in the default
+    // colour, so every subtree holding one holds two styles and keeps every
+    // branch, all the way up.
+    const red = new Set();
+    [0.2, 0.5, 0.8].forEach((f) => {
+        red.add(leaves[Math.floor(f * leaves.length)]);
+    });
+    const RED = '<color><red>220</red><green>0</green><blue>0</blue></color>';
+    const parts = ['<?xml version="1.0" encoding="UTF-8"?><phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true">'];
+    let k = 0;
+    const stack = [[root, 0]];
+    while (stack.length) {
+        const top = stack[stack.length - 1];
+        const n = top[0];
+        if (top[1] === 0) {
+            parts.push('<clade>' + (n.c ? '' : '<name>t' + (++k) + '</name>')
+                + (n === root ? '' : '<branch_length>' + (-Math.log(1 - rnd()) * 0.01).toFixed(5) + '</branch_length>')
+                + (red.has(n) ? RED : ''));
+        }
+        if (n.c && top[1] < n.c.length) {
+            stack.push([n.c[top[1]++], 0]);
+            continue;
+        }
+        parts.push('</clade>');
+        stack.pop();
+    }
+    parts.push('</phylogeny></phyloxml>');
+    const links = (2 * tips) - 1;   // every node's own branch, the root's stub among them
+
+    // ---- the file, caught instead of saved ----
+    const files = [];
+    const blobs = new Map();
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (b) => { const u = create(b); blobs.set(u, b); return u; };
+    HTMLAnchorElement.prototype.click = function () {
+        if (this.download) { files.push({name: this.download, blob: blobs.get(this.href)}); }
+    };
+    const byId = (id) => document.getElementById(id);
+    const menuEntry = (label) => { const m = document.querySelector('.aptx-node-menu');
+        return m && [...m.querySelectorAll('button')].find((b) => b.firstChild && b.firstChild.nodeValue === label); };
+    async function svgFile() {
+        if (!document.querySelector('.aptx-node-menu')) { byId('dl_b').click(); await sleep(200); }
+        const b = menuEntry('SVG');
+        if (!b) { return null; }
+        const before = files.length;
+        b.click();
+        const t0 = Date.now();
+        while (files.length <= before && Date.now() - t0 < 60000) { await sleep(50); }
+        if (files.length <= before) { return null; }
+        return new DOMParser().parseFromString(await files[files.length - 1].blob.text(), 'image/svg+xml').documentElement;
+    }
+
+    // ---- reading a branch layer: its segments, by path ----
+    // a branch is "M a,b V b2 H a2", a line standing for a subtree "M a,b H a2"
+    const SEG = /M(-?[\d.e+-]+),(-?[\d.e+-]+)(?:V(-?[\d.e+-]+))?H(-?[\d.e+-]+)/g;
+    const readLayer = (layer) => [...layer.children].map((path) => {
+        const segs = [];
+        const d = path.getAttribute('d') || '';
+        let m;
+        SEG.lastIndex = 0;
+        while ((m = SEG.exec(d)) !== null) {
+            segs.push({a: +m[1], b: +m[2], b2: m[3] === undefined ? null : +m[3], a2: +m[4]});
+        }
+        return {stroke: path.style.stroke || path.getAttribute('stroke'), segs: segs, moves: (d.match(/M/g) || []).length};
+    });
+    const count = (paths) => paths.reduce((s, p) => s + p.segs.length, 0);
+    const liveLayer = () => document.querySelector('#p svg.aptx-tree g.aptx-branches');
+
+    try {
+        if (q.get('pinch') === '1') {
+            // d3 listens for fingers only where the browser says it has a touch screen
+            Object.defineProperty(navigator, 'maxTouchPoints', {configurable: true, value: 2});
+        }
+        for (const l of ['d3.v7.min.js', 'sax.js', 'phyloxml.js', 'forester.js', 'archaeopteryx.js']) { await load(l); }
+        const parsed = archaeopteryx.parsePhyloXML(parts.join(''));
+        const viewer = archaeopteryx.launch('#p', parsed, {enableDynamicSizing: true});
+        await viewer.ready;
+        await sleep(1500);
+        const screen = readLayer(liveLayer());
+        const shown = count(screen);
+        const lines = screen.reduce((s, p) => s + p.segs.filter((g) => g.b2 === null).length, 0);
+        check('every segment of the screen is read (a branch or a line, nothing else)',
+            screen.every((p) => p.moves === p.segs.length), screen.map((p) => p.moves + '/' + p.segs.length).join(' '));
+        check('the fixture colours branches: two branch styles on screen', screen.length === 2, screen.length + ' paths');
+
+        if (sparse) {
+            const rows = liveLayer().getBBox().height / tips;
+            check('the fixture: tips closer than a third of a pixel (a pair of them is thinner than one), yet not twenty to a row',
+                rows < 0.33 && rows >= 0.05, rows.toFixed(4) + ' px a row');
+            check(tips + ' tips are not twenty to a pixel row: every branch is drawn', shown === links, shown + ' of ' + links);
+            check('and no subtree is a line', lines === 0, lines);
+        } else if (q.get('pinch') === '1') {
+            check('at launch the tree is simplified', shown < links / 4 && lines > 0, shown + ' of ' + links + ', ' + lines + ' lines');
+            const svg = document.querySelector('#p svg.aptx-tree');
+            const box = svg.getBoundingClientRect();
+            const cx = box.left + (box.width / 2), cy = box.top + (box.height / 2);
+            const touch = (id, x, y) => new Touch({identifier: id, target: svg, clientX: x, clientY: y, pageX: x, pageY: y});
+            const fire = (type, list) => svg.dispatchEvent(new TouchEvent(type, {bubbles: true, cancelable: true, view: window,
+                touches: type === 'touchend' ? [] : list, targetTouches: type === 'touchend' ? [] : list, changedTouches: list}));
+            const scaleNow = () => d3.zoomTransform(svg).k;
+            // two fingers, moved apart to three times their distance
+            fire('touchstart', [touch(1, cx - 40, cy), touch(2, cx + 40, cy)]);
+            const during = [];
+            for (let i = 1; i <= 8; ++i) {
+                fire('touchmove', [touch(1, cx - 40 - (i * 10), cy), touch(2, cx + 40 + (i * 10), cy)]);
+                await sleep(20);
+                during.push(count(readLayer(liveLayer())));
+            }
+            fire('touchend', [touch(1, cx - 120, cy), touch(2, cx + 120, cy)]);
+            check('the fixture: the pinch scaled the picture', scaleNow() > 2.5, scaleNow());
+            check('during the gesture the branches are left as they were', during.every((v) => v === shown), during.join(' '));
+            await sleep(600);
+            const rows = (liveLayer().getBBox().height / tips) * scaleNow();
+            const after = count(readLayer(liveLayer()));
+            check('the fixture: at that scale the tips are no longer twenty to a pixel row', rows >= 0.05, rows.toFixed(4));
+            check('once the gesture rests every branch is drawn', after === links, after + ' of ' + links);
+        } else if (q.get('zoom') === '1') {
+            check('at launch the tree is simplified', shown < links / 4 && lines > 0, shown + ' of ' + links + ', ' + lines + ' lines');
+            const yPlus = byId('zoomout_y');     // the ids are historic: Y+ is zoomout_y
+            let presses = 0;
+            let now = shown;
+            const seen = [shown];
+            while (now < links && presses < 40) {
+                yPlus.click();
+                await sleep(400);
+                ++presses;
+                now = count(readLayer(liveLayer()));
+                seen.push(now);
+            }
+            check('Y+ brings every branch back', now === links, seen.join(' -> '));
+            check('and never draws fewer branches on the way', seen.every((v, i) => i === 0 || v >= seen[i - 1]), seen.join(' -> '));
+            const rows = liveLayer().getBBox().height / tips;
+            check('every branch is drawn from a twentieth of a pixel a row at the latest', rows >= 0.05 && rows < 0.2, rows.toFixed(4) + ' px a row after ' + presses + ' presses');
+            // the miniature is on by now (the tree is taller than the window), and has its own level of detail
+            const ov = document.querySelector('#p path.aptx-overview-links');
+            const ovMoves = ov ? (ov.getAttribute('d').match(/M/g) || []).length : -1;
+            check('the overview miniature is drawn, and simplified by its own scale', ovMoves > 0 && ovMoves < links / 4, ovMoves + ' of ' + links);
+        } else {
+            check('the tree is simplified: under a quarter of its ' + links + ' branches are segments on screen', shown < links / 4, shown);
+            check('subtrees are drawn as lines', lines > 0, lines);
+            const big = await svgFile();   // the download as it opens: the tree at full size
+            const bigLayer = big && big.querySelector('g.aptx-branches');
+            check('the full-size file holds every branch', !!bigLayer && count(readLayer(bigLayer)) === links,
+                bigLayer ? count(readLayer(bigLayer)) + ' of ' + links : 'no file');
+            // "as shown": the same coordinates as the screen, so the two can be laid over each other
+            const section = document.querySelector('fieldset.aptx-download');
+            if (section.classList.contains('aptx-collapsed')) { section.querySelector(':scope > legend').click(); await sleep(200); }
+            byId('dl_shown_b').closest('label').click();
+            await sleep(200);
+            const file = await svgFile();
+            check('an svg file came', !!file);
+            const fileLayer = file && file.querySelector('g.aptx-branches');
+            check('the file has the branch layer', !!fileLayer);
+            if (fileLayer) {
+                const full = readLayer(fileLayer);
+                check('THE FILE HOLDS EVERY BRANCH', count(full) === links, count(full) + ' of ' + links);
+
+                check('and no line standing for a subtree', full.every((p) => p.segs.every((g) => g.b2 !== null)));
+                const after = count(readLayer(liveLayer()));
+                check('the download leaves the screen as it was', after === shown, after + ' vs ' + shown);
+
+                // The coloured branches: drawn exactly as the file draws them.
+                const redOf = (paths) => paths.filter((p) => /220/.test(p.stroke || ''))[0];
+                const key = (g) => [g.a, g.b, g.b2, g.a2].join(',');
+                const sr = redOf(screen), fr = redOf(full);
+                check('the coloured branches are a path of their own, on screen and in the file', !!sr && !!fr);
+                if (sr && fr) {
+                    check('all ' + red.size + ' coloured branches are in the file', fr.segs.length === red.size, fr.segs.length);
+                    check('every coloured branch is on screen as in the file, none as a line',
+                        sr.segs.length === fr.segs.length && sr.segs.map(key).sort().join(';') === fr.segs.map(key).sort().join(';'),
+                        sr.segs.length + ' vs ' + fr.segs.length);
+                    // its sister, in the other colour, leaves the same point: one line could not stand for the two
+                    const plain = (paths) => paths.filter((p) => !/220/.test(p.stroke || ''))[0];
+                    const start = (g) => g.a + ',' + g.b;
+                    const sisters = (paths) => { const at = new Set(redOf(paths).segs.map(start));
+                        return plain(paths).segs.filter((g) => g.b2 !== null && at.has(start(g))).map(key).sort(); };
+                    check('and so is each one\'s sister branch', sisters(full).length === red.size && sisters(screen).join(';') === sisters(full).join(';'),
+                        sisters(screen).length + ' on screen, ' + sisters(full).length + ' in the file');
+                }
+
+                // Containment, both ways. Rows of the screen's horizontal runs, by whole pixel.
+                const rowsOf = (paths) => { const map = new Map();
+                    paths.forEach((p) => p.segs.forEach((g) => { const y = g.b2 === null ? g.b : g.b2; const r = Math.floor(y);
+                        if (!map.has(r)) { map.set(r, []); } map.get(r).push([Math.min(g.a, g.a2), Math.max(g.a, g.a2), y]); }));
+                    return map; };
+                const covered = (map, x, y, tol) => { for (let r = Math.floor(y) - 1; r <= Math.floor(y) + 1; ++r) {
+                    const runs = map.get(r); if (!runs) { continue; }
+                    for (let i = 0; i < runs.length; ++i) { if (Math.abs(runs[i][2] - y) < 1 && x >= runs[i][0] - tol && x <= runs[i][1] + tol) { return true; } } }
+                return false; };
+                const screenRows = rowsOf(screen);
+                let lost = 0, worst = null;
+                full.forEach((p) => p.segs.forEach((g) => {
+                    // the end of every branch of the file: under a pixel from ink on the screen, in its row
+                    if (!covered(screenRows, g.a2, g.b2, 0.01)) { ++lost; worst = worst || g; }
+                }));
+                check('the end of EVERY branch of the file lies under a pixel from a line on the screen', lost === 0,
+                    lost + ' lost' + (worst ? ', first ' + JSON.stringify(worst) : ''));
+                const fullRows = rowsOf(full);
+                let invented = 0;
+                screen.forEach((p) => p.segs.forEach((g) => {
+                    // the far end of every line of the screen: a branch of the file ends there
+                    if (!covered(fullRows, g.a2, g.b2 === null ? g.b : g.b2, 0.01)) { ++invented; }
+                }));
+                check('and the screen draws no line past where a branch of the file reaches', invented === 0, invented + ' invented');
+                // a line reaches the DEEPEST point of its subtree: the picture is as wide as the file's tree
+                const reach = (paths) => Math.max(...paths.map((p) => p.segs.reduce((m, g) => Math.max(m, g.a2), -Infinity)));
+                check('the screen reaches as far across as the file', Math.abs(reach(screen) - reach(full)) < 0.01, reach(screen) + ' vs ' + reach(full));
+            }
+        }
+    } catch (e) { failures++; out.push('FAIL  threw: ' + (e && e.stack || e)); }
+    window.__benchResult = {failures: failures, report: out};
+    window.__benchDone = true;
+})();
+</script>
