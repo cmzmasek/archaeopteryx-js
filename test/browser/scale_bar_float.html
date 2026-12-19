@@ -13,7 +13,7 @@
 // while that row is in the window and holds at the window's bottom once it is not. A file puts it
 // back under the tree. The radial layouts keep it in the tree's own group, below the fan.
 //
-//   (no query)   rides, sticks, rides again; the file; the switch and the axis; circular
+//   (no query)   rides, sticks, rides again; held sideways at either edge; the file; the switch and the axis; circular
 //   ?msa=1       an alignment shown: the held bar stays above the alignment's navigation bar
 //   ?font=1      the largest label font: the backing covers the label and still starts below the last row's branch
 (async function () {
@@ -170,6 +170,55 @@
             'row ' + (b.bottom - lastRow()).toFixed(0) + ' px, bar ' + (b.bottom - line.bottom).toFixed(0) + ' px above the edge');
         check('... and never moved sideways', Math.abs(barLine().left - x0) < 1, (barLine().left - x0).toFixed(2));
 
+        // ---- sideways (Christian, 2026-12-19: "bar should move sideways too (unlike the axis)") ----
+        const whole = () => floating().getBoundingClientRect();
+        const rootX = () => { const bb = q('g.aptx-branches').getBoundingClientRect(); return bb.left; };
+        const hdrag = async (dx) => {
+            const y = b.top + (b.height * 0.3);
+            const x = b.left + (b.width * 0.5);
+            svg.dispatchEvent(mk('mousedown', x, y));
+            let out = 0;
+            for (let i = 1; i <= 20; ++i) {
+                window.dispatchEvent(mk('mousemove', x + (dx * i / 20), y));
+                await sleep(20);
+                const r = floating() && whole();
+                if (r && !(r.left >= b.left && r.right <= b.right)) { out++; }
+            }
+            window.dispatchEvent(mk('mouseup', x + dx, y));
+            await sleep(80);
+            return out;
+        };
+        const gapRoot = whole().left - rootX();
+        let outside = await hdrag(-900);
+        let r = whole();
+        check('dragged 900 px left: the root has left the window', rootX() < b.left - 300, (rootX() - b.left).toFixed(0));
+        check('... the bar is held at the window\'s left edge, in the window at every move', outside === 0
+            && r.left - b.left >= 0 && r.left - b.left < 12, (r.left - b.left).toFixed(1) + ' px in, ' + outside + ' moves outside');
+        const tyHeld = ty(floating().getAttribute('transform'));
+        if (/[?&]shot=2/.test(location.search)) { finish(); return; }
+        outside = await hdrag(900);
+        r = whole();
+        check('dragged back: the bar is under the root again, where it was', outside === 0 && Math.abs((r.left - rootX()) - gapRoot) < 1
+            && Math.abs(r.left - (x0 - 4)) < 6, (r.left - rootX()).toFixed(1) + ' against ' + gapRoot.toFixed(1));
+        check('... its height in the window unchanged by the sideways moves', Math.abs(ty(floating().getAttribute('transform')) - tyHeld) < 0.01);
+        outside = await hdrag(1100);
+        outside += await hdrag(700);
+        r = whole();
+        check('dragged 1,800 px right: the root has left the window on the right', rootX() > b.right, (rootX() - b.right).toFixed(0));
+        check('... the bar is held at the window\'s right edge, in the window at every move', outside === 0
+            && b.right - r.right >= 0 && b.right - r.right < 12, (b.right - r.right).toFixed(1) + ' px in, ' + outside + ' moves outside');
+        const heldX = floating().getAttribute('transform');
+        byId('dl_b').click(); await sleep(200);
+        const file2 = await svgFile();
+        const strip2 = file2 && file2.querySelector('.aptx-float > g.aptx-scalebar');
+        const tree2 = file2 && [...file2.children].find((c) => c.tagName === 'g' && !c.classList.contains('aptx-float')
+            && c.querySelector('.aptx-branches'));
+        check('the file while it is held sideways: the bar is under the root, as the tree is placed', !!strip2 && !!tree2
+            && strip2.getAttribute('transform') === tree2.getAttribute('transform') && strip2.getAttribute('transform') !== heldX,
+            strip2 && (strip2.getAttribute('transform') + ' | screen ' + heldX));
+        if (document.querySelector('.aptx-node-menu')) { document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); }
+        await hdrag(-900); await hdrag(-900);
+
         // ---- the switch, the axis, the other layouts ----
         byId('scalebar_cb').click(); await settle();
         check('unticked: no bar anywhere', qa('g.aptx-scalebar').length === 0);
@@ -179,6 +228,12 @@
         check('axis on: the bar gives way, the axis floats alone', qa('g.aptx-scalebar').length === 0 && !!q('g.aptx-float > g.aptx-distance-axis'));
         const axisRect = q('g.aptx-float > g.aptx-distance-axis rect');
         check('... its backing the colour the bar\'s was', !!axisRect && axisRect.style.fill === backing, axisRect && axisRect.style.fill);
+        await hdrag(-900);
+        const tx = (t) => { const m = /translate\(([-\d.e]+)/.exec(t || ''); return m ? +m[1] : NaN; };
+        const treeT = [...svg.children].find((c) => c.tagName === 'g' && c.querySelector('.aptx-branches')).getAttribute('transform');
+        check('the axis, dragged 900 px left, stays under the tree and leaves the window with it',
+            Math.abs(tx(q('g.aptx-float > g.aptx-distance-axis').getAttribute('transform')) - tx(treeT)) < 0.01 && tx(treeT) < -300, treeT);
+        await hdrag(900);
         byId('scaleaxis_cb').click(); await settle();
         check('axis off: the bar floats again', qa('g.aptx-scalebar').length === 1 && !!floating());
         byId('layout_circ_b').click(); await settle();

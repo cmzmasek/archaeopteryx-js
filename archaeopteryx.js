@@ -1500,10 +1500,12 @@ function (root, d3, forester, phyloXml) {
     // edge would leave the viewport, and holds at the viewport bottom from
     // there. Nothing changes while the whole tree fits; nothing disappears
     // when it does not. `top` and `height` are the strip's extent in tree
-    // coordinates, which is all the placement needs.
-    function floatStripGroup(cls, top, height) {
+    // coordinates, which is all the placement needs. `span`, {left, right}
+    // in tree coordinates, is for a strip that need not stay x-aligned with
+    // the tree (the scale bar): it is held in the window sideways as well.
+    function floatStripGroup(cls, top, height, span) {
         _floatGroup.selectAll('g.' + cls).remove();
-        _floatStrips[cls] = {top: top, height: height};
+        _floatStrips[cls] = {top: top, height: height, span: span || null};
         return _floatGroup.append('g').attr('class', cls);
     }
 
@@ -1522,8 +1524,15 @@ function (root, d3, forester, phyloXml) {
             let s = _floatStrips[cls];
             let stuckY = size.h - FLOAT_STRIP_MARGIN - (t.k * (s.top + s.height));
             let ty = Math.min(t.y, stuckY);
+            let tx = t.x;
+            if (s.span) {
+                // at the left edge where the window is too narrow for both
+                let most = size.w - FLOAT_STRIP_MARGIN - (t.k * s.span.right);
+                let least = FLOAT_STRIP_MARGIN - (t.k * s.span.left);
+                tx = Math.max(Math.min(tx, most), least);
+            }
             _floatGroup.select('g.' + cls)
-                .attr('transform', 'translate(' + t.x + ',' + ty + ') scale(' + t.k + ')');
+                .attr('transform', 'translate(' + tx + ',' + ty + ') scale(' + t.k + ')');
         });
     }
 
@@ -15842,7 +15851,8 @@ function (root, d3, forester, phyloXml) {
     // axis (which says the same, and more). Under a rectangular tree it is a
     // FLOATING strip as the axis is (see floatStripGroup; Christian,
     // 2026-12-19): it rides under the last row and holds at the window's
-    // bottom once that row has left it. In the radial layouts it sits below
+    // bottom once that row has left it, and, unlike the axis, at the
+    // window's left or right edge once its place under the root has. In the radial layouts it sits below
     // the fan at its left edge and moves with it. The desktop keeps its bar
     // beside its axis; ours gives way (Christian, 2026-09-30).
     const SCALE_BAR_TARGET_PX = 100;
@@ -15918,13 +15928,17 @@ function (root, d3, forester, phyloXml) {
             // the strip ends where the band reserved for it under the last
             // row ends; with an alignment shown it holds above the
             // alignment's navigation bar, which is fixed at the window's bottom
+            // Unlike the axis, which must stay under the tree it measures,
+            // the bar is held in the window sideways too (Christian, 2026-12-19).
+            let half = (Math.max(bar.px, legendTextWidth(bar.label, font)) / 2) + 4;
+            let mid = x + (bar.px / 2);
             g = floatStripGroup('aptx-scalebar', _clusterH,
-                scaleBarReserve() - FLOAT_STRIP_MARGIN + (msaShown() ? MSA_NAV_RESERVE : 0));
+                scaleBarReserve() - FLOAT_STRIP_MARGIN + (msaShown() ? MSA_NAV_RESERVE : 0),
+                {left: mid - half, right: mid + half});
             // opaque, as the axis's, so tips panned under it do not show
-            let half = Math.max(bar.px, legendTextWidth(bar.label, font)) / 2;
             let top = y - 6 - fs;
-            g.append('rect').attr('x', x + (bar.px / 2) - half - 4).attr('y', top)
-                .attr('width', (2 * half) + 8).attr('height', (y + 6) - top)
+            g.append('rect').attr('x', mid - half).attr('y', top)
+                .attr('width', 2 * half).attr('height', (y + 6) - top)
                 .style('fill', _state.backgroundColorDefault);
         }
         g.append('line')

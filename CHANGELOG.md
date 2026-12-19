@@ -20,11 +20,12 @@ users see a change only when a version is cut.
   view, as it always was.
 
 ### Changed
-- **The scale bar floats, as the scale axis does.** Under a rectangular tree
-  the bar sits under the last row while that row is in the window and holds
-  at the window's bottom edge once the tree is taller than the window, so it
-  is in sight however far the tree is zoomed or panned up and down. A
-  downloaded figure has it under the tree, as before. The circular and
+- **The scale bar floats.** Under a rectangular tree the bar sits under the
+  last row, below the root, while that place is in the window, and is held
+  at the window's bottom, left or right edge once it is not, so it is in
+  sight however far the tree is zoomed or panned. (The scale axis floats up
+  and down only: it has to stay under the tree it measures.) A downloaded
+  figure has the bar under the tree, as before. The circular and
   unrooted layouts keep it below the tree, moving with it.
 - **A very large tree pans and zooms far faster.** In the rectangular
   layout, where the tips stand twenty or more to a pixel row, a subtree
