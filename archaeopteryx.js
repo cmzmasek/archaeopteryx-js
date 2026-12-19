@@ -1308,7 +1308,7 @@ function (root, d3, forester, phyloXml) {
         maxX += calcMaxTreeLengthForDisplay() - _settings.rootOffset + _domainReserve + _geneReserve + _rankReserve;
         minY -= heatmapTopReserve();   // the dendrogram band stands above the first row
         if (scaleBarShown()) {
-            maxY += SCALE_BAR_RESERVE;   // the bar sits under the last row
+            maxY += scaleBarReserve();   // the bar sits under the last row
         }
         let h = maxY - minY;
         return {x: minX, y: minY, width: maxX - minX, height: h > 0 ? h : 1};
@@ -15830,7 +15830,7 @@ function (root, d3, forester, phyloXml) {
         // The scale bar sits in the same band, under the tree's last row.
         return Math.max(msaShown() ? msaBottomReserve() + MSA_NAV_RESERVE : 0, scaleAxisBottomReserve(),
             heatmapBottomReserve(),
-            scaleBarShown() && !radialDisplay() ? SCALE_BAR_RESERVE : 0);
+            scaleBarShown() && !radialDisplay() ? scaleBarReserve() : 0);
     }
 
     // ===================== Scale bar =====================
@@ -15839,11 +15839,25 @@ function (root, d3, forester, phyloXml) {
     // end ticks and its length written above, drawn in the tree's own
     // coordinates so it zooms and exports with the tree and its label stays
     // true. Not in a cladogram (nothing to measure) and not under the scale
-    // axis (which says the same, and more); in the radial layouts it sits
-    // below the fan at its left edge. The desktop keeps its bar beside its
-    // axis; ours gives way (Christian, 2026-09-30).
+    // axis (which says the same, and more). Under a rectangular tree it is a
+    // FLOATING strip as the axis is (see floatStripGroup; Christian,
+    // 2026-12-19): it rides under the last row and holds at the window's
+    // bottom once that row has left it. In the radial layouts it sits below
+    // the fan at its left edge and moves with it. The desktop keeps its bar
+    // beside its axis; ours gives way (Christian, 2026-09-30).
     const SCALE_BAR_TARGET_PX = 100;
     const SCALE_BAR_RESERVE = 30;
+
+    function scaleBarFontSize() {
+        return Math.max(9, _state.externalNodeFontSize);
+    }
+
+    // The band under the last row: tall enough that the bar's label, and
+    // the backing behind it, start below that row at any font (30 px up to
+    // the default 11 px label).
+    function scaleBarReserve() {
+        return Math.max(SCALE_BAR_RESERVE, scaleBarFontSize() + 19);
+    }
 
     function scaleBarShown() {
         return _state.phylogram === true && _basicTreeProperties.branchLengths === true && !scaleAxisShown()
@@ -15870,6 +15884,10 @@ function (root, d3, forester, phyloXml) {
             return;
         }
         _svgGroup.selectAll('g.aptx-scalebar').remove();
+        if (_floatGroup) {
+            _floatGroup.selectAll('g.aptx-scalebar').remove();
+            delete _floatStrips['aptx-scalebar'];
+        }
         if (!scaleBarShown()) {
             return;
         }
@@ -15887,12 +15905,28 @@ function (root, d3, forester, phyloXml) {
             y = r + 24;
         } else {
             x = 0;
-            y = _clusterH + SCALE_BAR_RESERVE - 12;
+            y = _clusterH + scaleBarReserve() - 12;
         }
         let stroke = _state.branchColorDefault;
         let width = Math.max(1, _state.branchWidthDefault);
-        let fs = Math.max(9, _state.externalNodeFontSize);
-        let g = _svgGroup.append('g').attr('class', 'aptx-scalebar').style('pointer-events', 'none');
+        let fs = scaleBarFontSize();
+        let font = fs + 'px ' + FONT_DEFAULTS;
+        let g;
+        if (radialDisplay() || !_floatGroup) {
+            g = _svgGroup.append('g').attr('class', 'aptx-scalebar').style('pointer-events', 'none');
+        } else {
+            // the strip ends where the band reserved for it under the last
+            // row ends; with an alignment shown it holds above the
+            // alignment's navigation bar, which is fixed at the window's bottom
+            g = floatStripGroup('aptx-scalebar', _clusterH,
+                scaleBarReserve() - FLOAT_STRIP_MARGIN + (msaShown() ? MSA_NAV_RESERVE : 0));
+            // opaque, as the axis's, so tips panned under it do not show
+            let half = Math.max(bar.px, legendTextWidth(bar.label, font)) / 2;
+            let top = y - 6 - fs;
+            g.append('rect').attr('x', x + (bar.px / 2) - half - 4).attr('y', top)
+                .attr('width', (2 * half) + 8).attr('height', (y + 6) - top)
+                .style('fill', _state.backgroundColorDefault);
+        }
         g.append('line')
             .attr('x1', x).attr('y1', y).attr('x2', x + bar.px).attr('y2', y)
             .style('stroke', stroke).style('stroke-width', width);
@@ -15904,9 +15938,12 @@ function (root, d3, forester, phyloXml) {
         g.append('text')
             .attr('x', x + (bar.px / 2)).attr('y', y - 6)
             .style('text-anchor', 'middle')
-            .style('font', fs + 'px ' + FONT_DEFAULTS)
+            .style('font', font)
             .style('fill', _state.labelColorDefault)
             .text(bar.label);
+        if (_floatStrips['aptx-scalebar']) {
+            placeFloatingOverlays();
+        }
     }
 
     function hexToRgbTriple(hex) {

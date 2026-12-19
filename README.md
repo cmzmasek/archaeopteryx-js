@@ -393,7 +393,10 @@ with its length written above it, followed by the unit the tree states
 (phyloXML's `branch_length_unit`, e.g. `0.05 subs/site`) and by nothing when
 it states none: a tree that does not say what its lengths measure gets no
 guess. It is drawn with the tree, so it zooms and exports with it and its
-label always holds. A cladogram has nothing to measure and shows none, and a
+label always holds. Under a rectangular tree it floats as the scale axis
+does: it sits under the last row while that row is in the window and holds
+at the window's bottom edge once the tree is taller than the window; a
+downloaded figure has it under the tree. A cladogram has nothing to measure and shows none, and a
 tree under a scale axis leaves the measuring to the axis. **Scale** under
 Display Data > Options hides it (on by default; config `showScaleBar`, view
 key `scaleBar`; the desktop's switch has the same name and defaults to off).

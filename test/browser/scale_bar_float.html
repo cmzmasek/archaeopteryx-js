@@ -1,0 +1,196 @@
+<!doctype html>
+<meta charset="utf-8"><title>the scale bar floats, as the axis does</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// Christian, 2026-12-19: "i want to make the 'regular' scale bar floating too, like the axis."
+// Under a rectangular tree the bar is a strip of the floating layer: it rides under the last row
+// while that row is in the window and holds at the window's bottom once it is not. A file puts it
+// back under the tree. The radial layouts keep it in the tree's own group, below the fan.
+//
+//   (no query)   rides, sticks, rides again; the file; the switch and the axis; circular
+//   ?msa=1       an alignment shown: the held bar stays above the alignment's navigation bar
+//   ?font=1      the largest label font: the backing covers the label and still starts below the last row's branch
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const settle = () => sleep(2200);
+    const byId = (id) => document.getElementById(id);
+    const q = (s) => document.querySelector('#p ' + s);
+    const qa = (s) => [...document.querySelectorAll('#p ' + s)];
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const finish = () => { window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true; };
+    const files = [];
+    const blobs = new Map();
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (b) => { const u = create(b); blobs.set(u, b); return u; };
+    HTMLAnchorElement.prototype.click = function () {
+        if (this.download) { files.push({name: this.download, blob: blobs.get(this.href)}); }
+    };
+    const menuEntry = (label) => { const m = document.querySelector('.aptx-node-menu');
+        return m && [...m.querySelectorAll('button')].find((b) => b.firstChild && b.firstChild.nodeValue === label); };
+    async function svgFile() {
+        if (!document.querySelector('.aptx-node-menu')) { byId('dl_b').click(); await sleep(200); }
+        const b = menuEntry('SVG');
+        if (!b) { return null; }
+        const before = files.length;
+        b.click();
+        const t0 = Date.now();
+        while (files.length <= before && Date.now() - t0 < 30000) { await sleep(50); }
+        if (files.length <= before) { return null; }
+        return new DOMParser().parseFromString(await files[files.length - 1].blob.text(), 'image/svg+xml').documentElement;
+    }
+    try {
+        if (/[?&]msa=1/.test(location.search)) {
+            const text = await (await fetch('../../docs/data/alignment_nt.xml')).text();
+            const v = archaeopteryx.launch('#p', archaeopteryx.parseTrees('nt.xml', text), {showMsa: true});
+            await v.ready; await settle();
+            const bar = () => document.querySelector('#p g.aptx-float > g.aptx-scalebar');
+            const nav = () => document.querySelector('.aptx-msa-nav');
+            check('an aligned phylogram: the bar floats and the alignment has its navigation bar', !!bar() && !!nav());
+            if (!bar() || !nav()) { finish(); return; }
+            for (let i = 0; i < 8; ++i) { byId('zoomout_y').click(); await sleep(400); }
+            await settle();
+            const svgB = document.querySelector('#p svg.aptx-tree').getBoundingClientRect();
+            const r = bar().getBoundingClientRect();
+            const n = nav().getBoundingClientRect();
+            check('zoomed in on Y: the bar is held in the window', r.bottom < svgB.bottom && r.top > svgB.bottom - 120,
+                (svgB.bottom - r.bottom).toFixed(1) + ' px above the edge');
+            check('... and above the navigation bar\'s band, wherever the two stand side by side', r.bottom <= n.top,
+                'bar ends ' + r.bottom.toFixed(1) + ', navigation starts ' + n.top.toFixed(1));
+            finish();
+            return;
+        }
+        // a caterpillar of 120 tips, every branch 0.01
+        const TIPS = 120;
+        let nwk = 't0:0.01';
+        for (let i = 1; i < TIPS; ++i) { nwk = '(' + nwk + ':0.01,t' + i + ':0.01)'; }
+        const trees = archaeopteryx.parseTrees('t.nwk', nwk + ';');
+        const big = /[?&]font=1/.test(location.search);
+        const viewer = archaeopteryx.launch('#p', trees, {});
+        await viewer.ready;
+        await settle();
+        if (big) { viewer.applyViewState({font: 28}); await settle(); }
+        const svg = q('svg.aptx-tree');
+        const box = () => svg.getBoundingClientRect();
+        const floating = () => q('g.aptx-float > g.aptx-scalebar');
+        const inTree = () => qa('g.aptx-scalebar').filter((g) => !g.closest('g.aptx-float'));
+        // the bar's own line (the first, the long one) on screen
+        const barLine = () => { const l = floating().querySelector('line'); return l.getBoundingClientRect(); };
+        // the lowest row on screen: the tip drawn furthest down
+        const lastRow = () => Math.max(...qa('g.node').map((g) => { const r = g.getBoundingClientRect(); return r.top + (r.height / 2); })
+            .filter(isFinite));
+
+        check('rectangular: the bar is a strip of the floating layer, and nowhere else', !!floating() && inTree().length === 0,
+            qa('g.aptx-scalebar').length + ' in all');
+        if (!floating()) { finish(); return; }
+        check('it takes no clicks', getComputedStyle(floating()).pointerEvents === 'none');
+        const rect = floating().querySelector('rect');
+        const backing = rect && rect.style.fill;
+        check('it has a backing, first of its shapes', !!rect && rect === floating().firstElementChild && !!backing, backing);
+        // the true last row: the lowest ink of the branches (the last tip hangs from the root, so its
+        // branch runs right over the bar); the node groups are a subset of the tips and say too little
+        const lastInk = () => { const bb = q('g.aptx-branches').getBBox(); return bb.y + bb.height; };
+        check('the backing starts below the last row\'s branch', !!rect && +rect.getAttribute('y') > lastInk(),
+            rect && (rect.getAttribute('y') + ' against ' + lastInk()));
+        if (big) {
+            const text = floating().querySelector('text');
+            const bb = text.getBBox();
+            check('the label is at the largest size the view takes', /^26px/.test(text.style.font), text.style.font);
+            check('the backing covers it from top to bottom', +rect.getAttribute('y') <= bb.y + 2
+                && +rect.getAttribute('y') + +rect.getAttribute('height') >= bb.y + bb.height - 2,
+                rect.getAttribute('y') + '+' + rect.getAttribute('height') + ' against ' + bb.y.toFixed(1) + '+' + bb.height.toFixed(1));
+            check('the backing spans the label from side to side', +rect.getAttribute('x') <= bb.x + 1
+                && +rect.getAttribute('x') + +rect.getAttribute('width') >= bb.x + bb.width - 1,
+                rect.getAttribute('x') + '+' + rect.getAttribute('width') + ' against ' + bb.x.toFixed(1) + '+' + bb.width.toFixed(1));
+            finish();
+            return;
+        }
+        let b = box();
+        let line = barLine();
+        const gap0 = line.top - lastRow();
+        check('fitted: the bar sits under the last row, in the window', gap0 > 4 && gap0 < 40 && line.bottom < b.bottom, gap0.toFixed(1));
+        const x0 = line.left;
+
+        // ---- the tree made taller than the window ----
+        for (let i = 0; i < 6; ++i) { byId('zoomout_y').click(); await sleep(400); }
+        await settle();
+        b = box();
+        line = barLine();
+        check('zoomed in on Y: the last row has left the window', lastRow() > b.bottom + 100, (lastRow() - b.bottom).toFixed(0) + ' px below');
+        check('... and the bar holds at the window\'s bottom', line.bottom < b.bottom && line.bottom > b.bottom - 30,
+            (b.bottom - line.bottom).toFixed(1) + ' px above the edge');
+        const stuck = floating().getAttribute('transform');
+        if (/[?&]shot=1/.test(location.search)) { finish(); return; }
+
+        // ---- the file while it is stuck: back under the tree ----
+        byId('dl_b').click(); await sleep(200);
+        byId('dl_shown_b').closest('label').click(); await sleep(100);
+        const file = await svgFile();
+        const strip = file && file.querySelector('.aptx-float > g.aptx-scalebar');
+        const treeG = file && [...file.children].find((c) => c.tagName === 'g' && !c.classList.contains('aptx-float')
+            && c.querySelector('.aptx-branches'));
+        const ty = (s) => { const m = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(s || ''); return m ? +m[2] : NaN; };
+        check('the file (as shown) is read', !!strip && !!treeG);
+        check('... its bar is back under the tree, not where the window held it', !!strip && !!treeG
+            && Math.abs(ty(strip.getAttribute('transform')) - ty(treeG.getAttribute('transform'))) < 0.01
+            && Math.abs(ty(strip.getAttribute('transform')) - ty(stuck)) > 100,
+            strip && (strip.getAttribute('transform') + ' | tree ' + (treeG && treeG.getAttribute('transform')) + ' | screen ' + stuck));
+        check('... and the screen is as it was', floating().getAttribute('transform') === stuck);
+        if (document.querySelector('.aptx-node-menu')) { document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); }
+
+        // ---- dragged up until the last row is back: it rides again ----
+        const mk = (type, x, y) => new MouseEvent(type, {bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0});
+        const cx = b.left + (b.width * 0.6);
+        const cy = b.top + (b.height * 0.5);
+        let seen = 0;
+        let lost = 0;
+        for (let round = 0; round < 40 && lastRow() > b.bottom - 80; ++round) {
+            svg.dispatchEvent(mk('mousedown', cx, cy));
+            for (let i = 1; i <= 10; ++i) {
+                window.dispatchEvent(mk('mousemove', cx, cy - (i * 30)));
+                await sleep(20);
+                const l = barLine();
+                seen++;
+                if (!(l.bottom < b.bottom && l.top > b.top)) { lost++; }
+            }
+            window.dispatchEvent(mk('mouseup', cx, cy - 300));
+            await sleep(60);
+        }
+        check('dragged up the tree: the bar is in the window at every move', seen >= 10 && lost === 0, lost + ' of ' + seen);
+        line = barLine();
+        check('the last row back in the window: the bar rides under it again, clear of the window\'s edge',
+            lastRow() < b.bottom - 60 && line.top - lastRow() > 4 && line.bottom < b.bottom - 30,
+            'row ' + (b.bottom - lastRow()).toFixed(0) + ' px, bar ' + (b.bottom - line.bottom).toFixed(0) + ' px above the edge');
+        check('... and never moved sideways', Math.abs(barLine().left - x0) < 1, (barLine().left - x0).toFixed(2));
+
+        // ---- the switch, the axis, the other layouts ----
+        byId('scalebar_cb').click(); await settle();
+        check('unticked: no bar anywhere', qa('g.aptx-scalebar').length === 0);
+        byId('scalebar_cb').click(); await settle();
+        check('ticked: one, floating', qa('g.aptx-scalebar').length === 1 && !!floating());
+        byId('scaleaxis_cb').click(); await settle();
+        check('axis on: the bar gives way, the axis floats alone', qa('g.aptx-scalebar').length === 0 && !!q('g.aptx-float > g.aptx-distance-axis'));
+        const axisRect = q('g.aptx-float > g.aptx-distance-axis rect');
+        check('... its backing the colour the bar\'s was', !!axisRect && axisRect.style.fill === backing, axisRect && axisRect.style.fill);
+        byId('scaleaxis_cb').click(); await settle();
+        check('axis off: the bar floats again', qa('g.aptx-scalebar').length === 1 && !!floating());
+        byId('layout_circ_b').click(); await settle();
+        check('circular: one bar, in the tree\'s own group', !floating() && inTree().length === 1, qa('g.aptx-scalebar').length + ' in all');
+        byId('layout_unrooted_b').click(); await settle();
+        check('unrooted: the same', !floating() && inTree().length === 1);
+        byId('layout_rect_b').click(); await settle();
+        check('rectangular again: one bar, floating', !!floating() && inTree().length === 0);
+    } catch (e) {
+        failures++;
+        out.push('FAIL  threw: ' + (e && e.stack || e));
+    }
+    finish();
+})();
+</script>

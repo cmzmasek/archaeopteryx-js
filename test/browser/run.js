@@ -93,6 +93,7 @@ const CASES = {
     'suppdots': [''],
     'time_circular': ['', '?fossil=1'],
     'scale_axis': ['', '?old=1', '?bar=1', '?bar=plain', '?bar=off', '?tipdated=1'],
+    'scale_bar_float': ['', '?font=1', '?msa=1'],
     'figure_heatmap': ['', '?clade=1', '?given=1'],
     'heatmap_borders': ['', '?many=1', '?radial=1'],
     'heatmap_subtree': ['', '?clustered=1', '?manual=1', '?radial=1'],
