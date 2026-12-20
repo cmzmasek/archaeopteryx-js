@@ -423,7 +423,7 @@
 
 <div id="expertPanel" hidden>
     <div class="xp-head"><span>Expert options</span><a href="#" id="expertClose" title="close">×</a></div>
-    <p class="xp-blurb">Every launch config key. A change relaunches the current tree;
+    <p class="xp-blurb">Nearly every launch config key; the raw JSON box below takes the rest. A change relaunches the current tree;
         the JSON below is exactly what gets passed — copy it into your own
         <code>launch()</code> call. Unset means the library default.</p>
     <pre id="xpErr"></pre>
@@ -431,7 +431,7 @@
     <div class="xp-json-head"><span>config</span><button id="xpCopy" type="button">Copy</button></div>
     <pre id="cfgJson">{}</pre>
     <label class="xp-rawlabel" for="xpRaw">Raw JSON — replaces everything above. Keys without a control
-        (<code>labelProperties</code>) go here; so do wrong ones, if you want to see the
+        (<code>labelProperties</code>, <code>heatmapManualOrder</code>, <code>panelDensity</code>) go here; so do wrong ones, if you want to see the
         library's validation errors.</label>
     <textarea id="xpRaw" spellcheck="false"></textarea>
     <button id="xpApply" type="button">Apply raw JSON</button>

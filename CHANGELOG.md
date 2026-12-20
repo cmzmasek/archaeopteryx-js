@@ -109,6 +109,9 @@ users see a change only when a version is cut.
   subtree changes nothing.
 
 ### Fixed
+- **The TypeScript declarations know `internalNumericLabels` and `busy()`.**
+  The config key was missing from the config object's type and the function
+  from the module's, so TypeScript refused both although they work.
 - **The clade marks' tooltips show.** A bar, arc or swatch of **Annotate
   clades** carried its clade's name and row count as a tooltip that never
   appeared: the marks let the pointer through to the tree. They answer it

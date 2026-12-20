@@ -123,6 +123,12 @@ export interface ArchaeopteryxConfig {
     showProperties?: boolean;
     /** Which properties the label shows, in order; null for all but the heat map's columns. */
     labelProperties?: string[] | null;
+    /** Newick / Nexus parsing in launchArchaeopteryx: how a bare numeric
+     * internal label is read. 'auto' (the default) reads them as confidence
+     * values only when every internal label looks like support, 'confidence'
+     * reads every numeric one as a confidence, 'label' keeps them as names.
+     * A tree parsed beforehand (parseTree, parseTrees) takes it there. */
+    internalNumericLabels?: InternalNumericLabels;
     /** The scale axis under a phylogram: the time axis on a time tree whose
      * branches show time, a distance axis on any other. Default: on for a
      * time tree, off otherwise. */
@@ -349,6 +355,14 @@ export interface Archaeopteryx {
      * they switch off, what the launch on view warned about. Works before a
      * launch, after one that threw, and in Node; never throws. */
     doctor(): DoctorReport;
+
+    /** Show the viewer's own "working" card in a container (a CSS selector
+     * or the element; one that is not found throws), for a wait the library
+     * cannot cover itself, such as your own fetch or parse before launch().
+     * With `work`: the card is painted, work() runs on the next frame and the
+     * card is removed when it returns. Without: the card stays until the
+     * returned function is called. */
+    busy(container: string | Element, text?: string, sub?: string, work?: () => void): () => void;
 
     /** A view as a "key=value&..." string for a URL hash, and back. decode
      * accepts a leading '#', ignores what it does not know, and returns
