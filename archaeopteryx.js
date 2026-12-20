@@ -542,6 +542,7 @@ function (root, d3, forester, phyloXml) {
     const SEARCH_OPTIONS_CASE_SENSITIVE_CB = 'so_cs_cb';
     const SEARCH_OPTIONS_GROUP = 'search_opts_g';
     const SEARCH_OPTIONS_NEGATE_RES_CB = 'so_neg_cb';
+    const SEARCH_OPTIONS_ONLY_MATCHES_CB = 'so_only_cb';
     const SEARCH_FIELD_SELECT_0 = 'sfs0';
     const SEARCH_FIELD_SELECT_1 = 'sfs1';
     const SEARCH_MODE_SELECT_0 = 'sms0';
@@ -3124,11 +3125,17 @@ function (root, d3, forester, phyloXml) {
         removeColorLegend(LEGEND_LABEL_COLOR);
         removeShapeLegend(LEGEND_NODE_SHAPE);
         removeColorLegend(LEGEND_RANK);
+        let x = _state.visualizationsLegendXpos;
+        let y = _state.visualizationsLegendYpos;
+        // Show Only Matches' chip heads the column: it says what every card
+        // below it is counting
+        let chipH = drawTipFilterChip(x, y);
+        if (chipH > 0) {
+            y += chipH + 10;
+        }
         if (!_vis) {
             return;
         }
-        let x = _state.visualizationsLegendXpos;
-        let y = _state.visualizationsLegendYpos;
         // The colour and shape legends follow the Visualizations switch: with
         // it off nothing is painted, so nothing should claim to be. The
         // clades-by-rank card has its own switches, and is left out where it
@@ -3334,6 +3341,8 @@ function (root, d3, forester, phyloXml) {
 
         if (_settings.enableVisualizations) {
             addLegends();
+        } else {
+            drawTipFilterChip(_state.visualizationsLegendXpos, _state.visualizationsLegendYpos);
         }
 
         _clusterH = Math.max(40, _displayHeight - (2 * TOP_AND_BOTTOM_BORDER_HEIGHT)
@@ -6381,6 +6390,7 @@ function (root, d3, forester, phyloXml) {
         initialCollapseFeature: 'the collapse feature was removed',
         // never were inputs: runtime state that happens to live in the same bag
         searchNegateResult: 'this is the state of the Inverse checkbox, not an input',
+        searchShowOnlyMatches: 'this is the state of the Show Only Matches checkbox, not an input',
         visualizationsLegendXposOrig: 'internal bookkeeping; set visualizationsLegendXpos',
         visualizationsLegendYposOrig: 'internal bookkeeping; set visualizationsLegendYpos',
         // Decided from the tree, or simply fixed, as of the 2026 modernization.
@@ -6854,6 +6864,7 @@ function (root, d3, forester, phyloXml) {
         }
         _state.searchIsCaseSensitive = false;
         _state.searchNegateResult = false;
+        _state.searchShowOnlyMatches = false;
 
         // What to label with is read off the tree: show what it actually
         // has -- refined below by forester.suggestLabelFields once the
@@ -7733,6 +7744,7 @@ function (root, d3, forester, phyloXml) {
     // outlived the view. A later launch() into any container works normally
     // (the page-level handlers rebind).
     function destroyViewer() {
+        tipFilterLift();   // the host's tree object is handed back whole
         ++_launchSeq;   // a first draw still waiting for its frame must not run
         hideBusy();
         fillWindowRestore();    // the page gets its container and its panes back
@@ -7930,6 +7942,7 @@ function (root, d3, forester, phyloXml) {
     // The launch proper, for one tree of the list: launch() validates and
     // starts at the first, showTree() re-enters here for another.
     function launchInto(container, trees, index, config, checked) {
+        tipFilterLift();   // a launch over a filtered view: the tree it leaves, or takes again, is whole
         let phylo = trees[index];
         // the launch's checks (launchChecked ran them before it touched the
         // trees; another tree of the list runs them here, under the config
@@ -8196,6 +8209,7 @@ function (root, d3, forester, phyloXml) {
     // a caller that already has one (a hash naming another tree).
     function switchToTree(index, view) {
         rememberTreeView();
+        tipFilterLift();   // the tree being left gets its tips back
         // The tree being left goes back to the way it was PARSED: its collapsed
         // clades live in the view just recorded, not on its nodes, and are
         // applied afresh when it comes back, as a shared link into a
@@ -8563,6 +8577,22 @@ function (root, d3, forester, phyloXml) {
                 }
             }
 
+            // Under Show Only Matches the children SHOWN change places; the
+            // ones taken out keep their slots in the whole list.
+            function swapShownChildren(d) {
+                let whole = _tipFilter ? _tipFilter.whole.get(d) : null;
+                swapChildren(d);
+                if (whole) {
+                    let shown = new Set(d.children);
+                    let next = 0;
+                    for (let i = 0; i < whole.length; ++i) {
+                        if (shown.has(whole[i])) {
+                            whole[i] = d.children[next++];
+                        }
+                    }
+                }
+            }
+
             function swapChildren(d) {
                 let c = d.children;
                 let l = c.length;
@@ -8641,7 +8671,10 @@ function (root, d3, forester, phyloXml) {
             if (d.parent && d.children) {
                 // redrawn with no transition: animating a swap sends the two
                 // clades sliding across each other, which is just noise
-                items.push({label: 'Swap Descendants', action: function () { swapChildren(d); update(null, 0); }});
+                items.push({label: 'Swap Descendants', action: function () {
+                    swapShownChildren(d);
+                    update(null, 0);
+                }});
                 items.push({label: 'Ladderize Subtree', action: function () {
                     if (!_treeFn.visData) {
                         _treeFn.visData = {};
@@ -8709,7 +8742,8 @@ function (root, d3, forester, phyloXml) {
                         action: function () { showPdbEntries(d, pdb); }});
                 }
             }
-            if ((_settings.enableSubtreeDeletion === true) && !_in_subtree
+            // not while Show Only Matches is on: a clade would go with tips nobody sees
+            if ((_settings.enableSubtreeDeletion === true) && !_in_subtree && !_tipFilter
                 && d.parent && d.parent.parent && d.parent.parent.parent) {
                 let deleteLabel = null;
                 if (d.children) {
@@ -9715,7 +9749,9 @@ function (root, d3, forester, phyloXml) {
 
     function heatmapModel() {
         if (!_heatmapModel && _treeData) {
-            _heatmapModel = forester.heatmapColumns(_treeData, _figureMatrix);
+            _heatmapModel = readWholeTree(function () {   // the whole tree's columns and scale
+                return forester.heatmapColumns(_treeData, _figureMatrix);
+            });
         }
         return _heatmapModel;
     }
@@ -9737,8 +9773,8 @@ function (root, d3, forester, phyloXml) {
         if (!m || !root || root === _treeData) {
             return m;
         }
-        if (!m._view || m._view.root !== root) {
-            m._view = {root: root, model: forester.heatmapColumnsIn(root, m.refs)};
+        if (!m._view || m._view.root !== root || m._view.filter !== _tipFilter) {
+            m._view = {root: root, filter: _tipFilter, model: forester.heatmapColumnsIn(root, m.refs)};
         }
         return m._view.model;
     }
@@ -10965,6 +11001,216 @@ function (root, d3, forester, phyloXml) {
         return d.collapsed === true && !!d.children && collapseAllowed();
     }
 
+    // ---- Show Only Matches (Christian, 2026-12-20) -------------------------
+    //
+    // While the switch is on and the view holds a search hit, every tip that
+    // is not a hit (and not under a hit: a found clade keeps its tips) is
+    // taken out of the picture and the tree is laid out on the rest. It is
+    // done on the tree's own child lists, for the view only: a node on the
+    // way to a kept tip has its `children` narrowed to the ones that lead to
+    // one, and its whole list waits in _tipFilter.whole. So everything that
+    // reads the tree -- the layout, the legends, the alignment, the heat map,
+    // the branch lengths -- sees the tips shown and nothing has to be taught.
+    // A node left with one child is drawn straight through, its lengths as
+    // they are, so every tip keeps its distance from the root.
+    //
+    // THE RULE FOR ANYTHING NEW: what must see or change the WHOLE tree
+    // (a search, a re-rooting, an edit, a tree written to a file, the view
+    // state, leaving the tree) goes through onWholeTree(), or calls
+    // tipFilterLift() and ends in runSearches(), which narrows again.
+    let _tipFilter = null;   // {whole: Map(node -> all its children), kept: Map(node -> the ones shown), root, shown, total}
+
+    function tipFilterLift() {
+        if (!_tipFilter) {
+            return null;
+        }
+        let was = _tipFilter;
+        was.whole.forEach(function (kids, n) {
+            n.children = kids;
+        });
+        _tipFilter = null;
+        return was;
+    }
+
+    // Narrows the view to its search hits. On the whole tree only (lift first).
+    function tipFilterNarrow() {
+        if (_state.searchShowOnlyMatches !== true || !_root
+            || !((_foundNodes0 && _foundNodes0.size > 0) || (_foundNodes1 && _foundNodes1.size > 0))) {
+            return false;
+        }
+        // preorder, each node knowing whether it or an ancestor is a hit.
+        // Under Inverse a clade is no hit of its own: there every node
+        // WITHOUT the text is found, nearly every internal node among them,
+        // and the root's would keep everything.
+        let cladeHits = _state.searchNegateResult !== true;
+        let order = [];
+        let under = [];
+        let stack = [_root];
+        let flags = [false];
+        while (stack.length > 0) {
+            let n = stack.pop();
+            let u = flags.pop() || ((cladeHits || !n.children) && isNodeFound(n));
+            order.push(n);
+            under.push(u);
+            if (n.children) {
+                for (let i = n.children.length - 1; i >= 0; --i) {
+                    stack.push(n.children[i]);
+                    flags.push(u);
+                }
+            }
+        }
+        // children before parents: a tip stays where it is a hit or under
+        // one, a clade where any of its children stays
+        let stays = new Set();
+        let whole = new Map();
+        let kept = new Map();
+        let shown = 0;
+        let total = 0;
+        for (let i = order.length - 1; i >= 0; --i) {
+            let n = order[i];
+            if (!n.children) {
+                ++total;
+                if (under[i]) {
+                    ++shown;
+                    stays.add(n);
+                }
+                continue;
+            }
+            let kids = n.children.filter(function (c) {
+                return stays.has(c);
+            });
+            if (kids.length > 0) {
+                stays.add(n);
+                if (kids.length !== n.children.length) {
+                    whole.set(n, n.children);
+                    kept.set(n, kids);
+                }
+            }
+        }
+        if (whole.size === 0 || !stays.has(_root)) {
+            return false;   // no hit in the view, or nothing to take out
+        }
+        kept.forEach(function (kids, n) {
+            n.children = kids;
+        });
+        _tipFilter = {whole: whole, kept: kept, root: _root, shown: shown, total: total};
+        return true;
+    }
+
+    function sameTipFilter(a, b) {
+        if (!a || !b || a.root !== b.root || a.kept.size !== b.kept.size || a.shown !== b.shown || a.total !== b.total) {
+            return false;
+        }
+        let same = true;
+        a.kept.forEach(function (kids, n) {
+            let other = b.kept.get(n);
+            if (same && (!other || other.length !== kids.length || !kids.every(function (k, i) { return other[i] === k; }))) {
+                same = false;
+            }
+        });
+        return same;
+    }
+
+    // READS the whole tree: fn sees every tip and must change nothing in the
+    // tree's shape; the same narrowing is put back afterwards, the same
+    // object, so what is keyed on it stays valid.
+    function readWholeTree(fn) {
+        let was = tipFilterLift();
+        try {
+            return fn();
+        } finally {
+            if (was) {
+                was.kept.forEach(function (kids, n) {
+                    n.children = kids;
+                });
+                _tipFilter = was;
+            }
+        }
+    }
+
+    // Runs fn, which may CHANGE the tree (a re-rooting, an order), on the
+    // whole tree, and narrows afresh afterwards.
+    function onWholeTree(fn) {
+        let was = tipFilterLift();
+        try {
+            return fn();
+        } finally {
+            if (was) {
+                tipFilterNarrow();
+            }
+        }
+    }
+
+    // The tips shown have changed: what is measured from them is measured
+    // again, as on entering a subtree view, and the tree is fitted.
+    function tipFilterChanged() {
+        _basicTreeProperties = forester.collectBasicTreeProperties(_root);
+        if (_rank) {
+            _rank.cache = Object.create(null);   // the clades by rank are those of the tips shown
+        }
+        refreshVisualizations(false);
+        zoomToFit();
+        renderClockPlot(true);   // its points are the tips shown; two filters can leave as many nodes
+    }
+
+    // "40 of 13,246 tips shown", with a control that brings the rest back: a
+    // card of the window at the head of the legends' column, so a picture of
+    // a filtered tree says that it is one. Returns its height, 0 when absent.
+    const TIP_FILTER_CHIP = 'aptx-filter-chip';
+
+    function drawTipFilterChip(x, y) {
+        if (!_baseSvg) {
+            return 0;
+        }
+        _baseSvg.selectAll('g.' + TIP_FILTER_CHIP).remove();
+        if (!_tipFilter) {
+            return 0;
+        }
+        const m = legendMetrics();
+        let text = _tipFilter.shown.toLocaleString('en-US') + ' of ' + _tipFilter.total.toLocaleString('en-US')
+            + (_tipFilter.total === 1 ? ' tip shown' : ' tips shown');
+        let textW = legendTextWidth(text, m.rowFont);
+        const X = m.fs;   // the close control's box
+        let width = m.pad + textW + m.gap + X + m.pad;
+        let height = m.fs + (2 * m.pad) - 2;
+        let g = _baseSvg.append('g').attr('class', TIP_FILTER_CHIP);
+        makeLegendDraggable(g);   // with the cards under it: they share one origin
+        g.append('rect')
+            .attr('x', x).attr('y', y).attr('width', width).attr('height', height).attr('rx', 5)
+            .style('fill', _state.backgroundColorDefault).style('fill-opacity', 0.92)
+            .style('stroke', m.frame).style('stroke-opacity', 0.5);
+        let baseline = y + m.pad + m.fs - 3;
+        g.append('text')
+            .attr('x', x + m.pad).attr('y', baseline)
+            .style('font', m.rowFont).style('fill', m.ink)
+            .text(text);
+        // the close control: left out of a file (cleanExportCopy)
+        let close = g.append('g').attr('class', TIP_FILTER_CHIP + '-close')
+            .style('cursor', 'pointer')
+            .on('mousedown', function (event) {
+                event.stopPropagation();
+            })
+            .on('click', function (event) {
+                event.stopPropagation();
+                _state.searchShowOnlyMatches = false;
+                setCheckboxValue(SEARCH_OPTIONS_ONLY_MATCHES_CB, false);
+                runSearches();
+            });
+        let cx = x + width - m.pad - (X / 2);
+        let cy = y + (height / 2);
+        let r = X * 0.3;
+        close.append('rect')
+            .attr('x', cx - (X / 2) - 2).attr('y', y + 1).attr('width', X + 4).attr('height', height - 2)
+            .style('fill', _state.backgroundColorDefault).style('fill-opacity', 0);
+        close.append('path')
+            .attr('d', 'M' + (cx - r) + ',' + (cy - r) + 'L' + (cx + r) + ',' + (cy + r)
+                + 'M' + (cx + r) + ',' + (cy - r) + 'L' + (cx - r) + ',' + (cy + r))
+            .style('fill', 'none').style('stroke', m.ink).style('stroke-opacity', 0.75)
+            .style('stroke-width', 1.5).style('stroke-linecap', 'round');
+        close.append('title').text('Show every tip again');
+        return height;
+    }
+
     // visits the displayed tree: a collapsed node, not what it hides
     function forEachDisplayed(fn) {
         if (!_root) {
@@ -11127,6 +11373,17 @@ function (root, d3, forester, phyloXml) {
     // view's), so the clades by rank are read off the new tree here too:
     // they kept the old tree's until a deletion (found 2026-12-03).
     function rerootKeepingCollapse(reroot) {
+        let result = onWholeTree(function () {
+            return rerootWholeKeepingCollapse(reroot);
+        });
+        if (_tipFilter) {
+            // what was summarized in there was the whole tree's
+            refreshVisualizations(false);
+        }
+        return result;
+    }
+
+    function rerootWholeKeepingCollapse(reroot) {
         let flagged = [];
         forester.preOrderTraversalAll(_root_const || _root, function (n) {
             if (n.collapsed === true && n.children) {
@@ -11470,10 +11727,12 @@ function (root, d3, forester, phyloXml) {
             s.subtree = _root.children[0].viewId;
         }
         let collapsed = [];
-        forester.preOrderTraversalAll(_root_const, function (n) {
-            if (n.collapsed && n.viewId !== undefined) {
-                collapsed.push(n.viewId);
-            }
+        readWholeTree(function () {   // a fold among the tips Show Only Matches has taken out is still a fold
+            forester.preOrderTraversalAll(_root_const, function (n) {
+                if (n.collapsed && n.viewId !== undefined) {
+                    collapsed.push(n.viewId);
+                }
+            });
         });
         if (collapsed.length > 0) {
             s.collapsed = collapsed;
@@ -11564,6 +11823,9 @@ function (root, d3, forester, phyloXml) {
         if (_state.searchNegateResult === true) {
             s.inverse = true;
         }
+        if (_state.searchShowOnlyMatches === true) {
+            s.onlyMatches = true;
+        }
         return s;
     }
 
@@ -11583,6 +11845,7 @@ function (root, d3, forester, phyloXml) {
             switchToTree(s.tree, s);   // the view given names another tree: it wins over what that tree remembers
             return;
         }
+        tipFilterLift();   // a view is applied to the whole tree; its searches, at the end, narrow it again
         if ((s.root === 'midpoint' || s.root === 'mad' || s.root === 'clock') && _viewOps.root !== s.root
             && rerootingAllowed()) {
             rootTreeBy(s.root);
@@ -11763,6 +12026,7 @@ function (root, d3, forester, phyloXml) {
         }
         _state.searchIsCaseSensitive = s.matchCase === true;
         _state.searchNegateResult = s.inverse === true;
+        _state.searchShowOnlyMatches = s.onlyMatches === true;
         applySearchState(0, s.searchA);
         applySearchState(1, s.searchB);
         setValue(SEARCH_COMBINE_SELECT,
@@ -11831,6 +12095,7 @@ function (root, d3, forester, phyloXml) {
         setSelectMenuValue(NODE_SHAPE_SELECT_MENU, (_vis && _vis.shapeId) || DEFAULT);
         setCheckboxValue(SEARCH_OPTIONS_CASE_SENSITIVE_CB, _state.searchIsCaseSensitive === true);
         setCheckboxValue(SEARCH_OPTIONS_NEGATE_RES_CB, _state.searchNegateResult === true);
+        setCheckboxValue(SEARCH_OPTIONS_ONLY_MATCHES_CB, _state.searchShowOnlyMatches === true);
         syncLadderizeGlyph();
     }
 
@@ -11900,7 +12165,7 @@ function (root, d3, forester, phyloXml) {
     const VIEW_INT_KEYS = ['tree', 'subtree', 'rotation', 'domainEvalue'];
     const VIEW_NUMBER_KEYS = ['font', 'node', 'branch'];
     const VIEW_BOOL_KEYS = ['horizontalLabels', 'msa', 'msaLogo', 'heatmap', 'domains', 'domainGlow', 'genes',
-        'rankColor', 'rankMarks', 'branchColors', 'scaleAxis', 'scaleGrid', 'scaleBar', 'timeAxis', 'timeGrid', 'matchCase', 'inverse'];
+        'rankColor', 'rankMarks', 'branchColors', 'scaleAxis', 'scaleGrid', 'scaleBar', 'timeAxis', 'timeGrid', 'matchCase', 'inverse', 'onlyMatches'];
     // Lists of strings, comma-joined. A property ref carries ':' but never a
     // comma, and encodeViewValue leaves both readable in a hash.
     const VIEW_LIST_KEYS = ['heatmapManual', 'labelFields'];
@@ -12156,11 +12421,13 @@ function (root, d3, forester, phyloXml) {
             return;
         }
         _state.branchScale = scale;
-        if (scale === 'time') {
-            forester.applyTimeBranchLengths(_treeData);
-        } else {
-            forester.applyDivergenceBranchLengths(_treeData);
-        }
+        onWholeTree(function () {
+            if (scale === 'time') {
+                forester.applyTimeBranchLengths(_treeData);
+            } else {
+                forester.applyDivergenceBranchLengths(_treeData);
+            }
+        });
         // the branch lengths ARE the layout, so everything measured from them
         // has to be measured again -- for the tree ON VIEW, as switchToSubtree
         // measures it: a clade's properties are not the whole tree's
@@ -14337,7 +14604,12 @@ function (root, d3, forester, phyloXml) {
         if (!_treeData) {
             return out;
         }
-        forester.preOrderTraversalAll(forester.getTreeRoot(_treeData), function (n) {
+        // the anchor, the namespace and the families are the TREE's: of every
+        // tip, whatever Show Only Matches has taken out of the picture
+        let all = readWholeTree(function () {
+            return forester.getAllExternalNodes(forester.getTreeRoot(_treeData));
+        });
+        all.forEach(function (n) {
             if (!n.children) {
                 let r = geneRegion(n);
                 if (r) {
@@ -16900,7 +17172,7 @@ function (root, d3, forester, phyloXml) {
     function madRootingPossible() {
         return rerootingAllowed()
             && !!_basicTreeProperties && !!_basicTreeProperties.branchLengths
-            && _basicTreeProperties.externalNodesCount >= 3;
+            && wholeTreeTipCount() >= 3;   // of the whole tree, whatever Show Only Matches shows
     }
 
     // Roots the whole tree by 'mad', 'midpoint' or 'clock' (the best clock
@@ -16942,7 +17214,9 @@ function (root, d3, forester, phyloXml) {
     // internal nodes carrying data, say so where the choice was made, and
     // re-root only on "Re-root". Otherwise re-root at once.
     function confirmRerooting(phy, method, node, anchor, proceed) {
-        let effect = forester.cladesChangedByRerooting(phy, method, node);
+        let effect = readWholeTree(function () {
+            return forester.cladesChangedByRerooting(phy, method, node);
+        });
         let k = effect.changed.length;
         if (k === 0) {
             proceed();
@@ -16984,7 +17258,9 @@ function (root, d3, forester, phyloXml) {
     }
 
     function bestClockRootChosen(ev) {
-        let best = forester.bestClockRoot(_root_const);
+        let best = readWholeTree(function () {
+            return forester.bestClockRoot(_root_const);
+        });
         if (!best.ok) {
             // each reason says what was actually found, never more: 'rate'
             // means every branch fits best where the line does NOT rise, not
@@ -17094,7 +17370,9 @@ function (root, d3, forester, phyloXml) {
         if (_repsTipCount.properties !== _basicTreeProperties) {
             _repsTipCount = {
                 properties: _basicTreeProperties,
-                count: _root_const ? forester.getAllExternalNodes(_root_const).length : 0
+                count: _root_const ? readWholeTree(function () {
+                    return forester.getAllExternalNodes(_root_const).length;
+                }) : 0
             };
         }
         return _repsTipCount.count;
@@ -17277,7 +17555,9 @@ function (root, d3, forester, phyloXml) {
             } else {
                 options.target = target;
             }
-            let result = forester.selectRepresentativeTips(phy, options);
+            let result = readWholeTree(function () {   // chosen among every tip, not among the ones shown
+                return forester.selectRepresentativeTips(phy, options);
+            });
             showRepresentativesAsHits(result);
             showRepresentativesResult(phy, result, byCutoff.checked, cutoff, target, options.pick);
         };
@@ -17303,10 +17583,11 @@ function (root, d3, forester, phyloXml) {
     // search replaces them, and resetting search A clears them.
     function showRepresentativesAsHits(result) {
         openPanelSection('Search');   // the tips kept are search A's hits: its navigator has to be visible
+        let filterWas = tipFilterLift();
         _foundNodes0 = new Set(result.keptTips);
         _searchBox0Empty = false;
         _searchHitIndex = -1;
-        scheduleUpdate(null, 0, true);
+        afterSearch(filterWas);
         updateSearchHitNavigation();
     }
 
@@ -17359,6 +17640,9 @@ function (root, d3, forester, phyloXml) {
     }
 
     function escPressed() {
+        tipFilterLift();
+        _state.searchShowOnlyMatches = false;   // the launch state shows every tip
+        setCheckboxValue(SEARCH_OPTIONS_ONLY_MATCHES_CB, false);
         if (_in_subtree) {
             _root = _root_const;
             _in_subtree = false;
@@ -17447,6 +17731,10 @@ function (root, d3, forester, phyloXml) {
         updateSearchFieldValidity(0);
         updateSearchFieldValidity(1);
 
+        // a search looks at every tip of the view, the ones Show Only Matches
+        // has taken out included
+        let filterWas = tipFilterLift();
+
         _foundNodes0 = new Set();
         _foundNodes1 = new Set();
         _searchHitIndex = -1; // new results restart the step-through
@@ -17471,7 +17759,18 @@ function (root, d3, forester, phyloXml) {
             if (aActive) _foundNodes0 = forester.searchWithSpec(_root, specA);
             if (bActive) _foundNodes1 = forester.searchWithSpec(_root, specB);
         }
-        scheduleUpdate(null, 0, true);
+        afterSearch(filterWas);
+    }
+
+    // The hits are in: Show Only Matches narrows the view to them, and where
+    // that changes the tips shown the view is measured and fitted again.
+    function afterSearch(filterWas) {
+        let narrowed = tipFilterNarrow();
+        if ((filterWas || narrowed) && !sameTipFilter(filterWas, _tipFilter)) {
+            tipFilterChanged();
+        } else {
+            scheduleUpdate(null, 0, true);
+        }
     }
 
     // The Combine control only makes sense when both boxes hold a query.
@@ -17644,7 +17943,10 @@ function (root, d3, forester, phyloXml) {
         closeSuggestions();
         let spec = currentSearchSpec(idx);
         let on = !spec.field.numeric && spec.field.suggest !== false && spec.mode !== 'regex';
-        _suggestValues[idx] = on ? forester.distinctSearchValues(_root, spec.field, SEARCH_AUTOCOMPLETE_CAP) : null;
+        // a search looks at every tip of the view, so its suggestions come from every tip
+        _suggestValues[idx] = on ? readWholeTree(function () {
+            return forester.distinctSearchValues(_root, spec.field, SEARCH_AUTOCOMPLETE_CAP);
+        }) : null;
     }
 
     // The term being typed is the last one: ',' is OR and '+' is AND in the
@@ -18086,7 +18388,9 @@ function (root, d3, forester, phyloXml) {
 
     function labelFields() {
         if (_labelFields === null && _treeData) {
-            _labelFields = forester.labelPropertyRefs(_treeData);
+            _labelFields = readWholeTree(function () {
+                return forester.labelPropertyRefs(_treeData);
+            });
         }
         return _labelFields || [];
     }
@@ -18469,7 +18773,10 @@ function (root, d3, forester, phyloXml) {
         // FASTA only when there is something to write: a tip carrying a
         // molecular sequence, aligned or not (same gate as the node menu's
         // Fasta entries) -- on any other tree the download would be empty
-        items.push({heading: part ? 'Tip data: ' + part : 'Tip data'});
+        // the tables list the tips SHOWN: say so where Show Only Matches has taken some out
+        let shownNote = _tipFilter ? _tipFilter.shown.toLocaleString('en-US') + ' of '
+            + _tipFilter.total.toLocaleString('en-US') + ' tips shown' : part;
+        items.push({heading: shownNote ? 'Tip data: ' + shownNote : 'Tip data'});
         items.push({label: 'TSV', detail: 'a table, one row per tip: names, taxonomy, sequence names, '
             + 'branch lengths and every metadata field', action: entry(TSV_EXPORT_FORMAT)});
         if (_basicTreeProperties && _basicTreeProperties.maxMolSeqLength > 0) {
@@ -18491,7 +18798,9 @@ function (root, d3, forester, phyloXml) {
         }
         let nex;
         try {
-            nex = forester.toNexus(treeForExport(), 9, _settings.nhExportWriteConfidences);
+            nex = readWholeTree(function () {
+                return forester.toNexus(treeForExport(), 9, _settings.nhExportWriteConfidences);
+            });
         } catch {
             return plain;
         }
@@ -18533,7 +18842,9 @@ function (root, d3, forester, phyloXml) {
 
     function copyNewickPressed(event) {
         let btn = event.currentTarget;
-        let nh = _root ? forester.toNewHampshire(_root, 9, true, _settings.nhExportWriteConfidences) : '';
+        let nh = _root ? readWholeTree(function () {
+            return forester.toNewHampshire(_root, 9, true, _settings.nhExportWriteConfidences);
+        }) : '';
         copyText(nh).then(function (ok) {
             flashButton(btn, ok ? 'Copied ✓' : 'Copy failed');
         });
@@ -18637,6 +18948,11 @@ function (root, d3, forester, phyloXml) {
         _state.searchNegateResult = getCheckboxValue(SEARCH_OPTIONS_NEGATE_RES_CB);
         search0();
         search1();
+    }
+
+    function searchOptionsOnlyMatchesCbClicked() {
+        _state.searchShowOnlyMatches = getCheckboxValue(SEARCH_OPTIONS_ONLY_MATCHES_CB);
+        runSearches();
     }
 
 
@@ -22318,6 +22634,7 @@ function (root, d3, forester, phyloXml) {
 
         on(SEARCH_OPTIONS_CASE_SENSITIVE_CB, 'click', searchOptionsCaseSenstiveCbClicked);
         on(SEARCH_OPTIONS_NEGATE_RES_CB, 'click', searchOptionsNegateResultCbClicked);
+        on(SEARCH_OPTIONS_ONLY_MATCHES_CB, 'click', searchOptionsOnlyMatchesCbClicked);
 
         on(RESET_SEARCH_A_BTN, 'click', resetSearch0);
         on(RESET_SEARCH_B_BTN, 'click', resetSearch1);
@@ -23069,6 +23386,7 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<div class="' + SEARCH_OPTIONS_GROUP + '">');
             h = h.concat(makeCheckboxItem('Match case', SEARCH_OPTIONS_CASE_SENSITIVE_CB, 'search in a case-sensitive manner'));
             h = h.concat(makeCheckboxItem('Inverse', SEARCH_OPTIONS_NEGATE_RES_CB, 'select the nodes that do NOT match'));
+            h = h.concat(makeCheckboxItem('Show Only Matches', SEARCH_OPTIONS_ONLY_MATCHES_CB, 'to take every tip that does not match out of the picture, and lay the tree out on the ones that do (the tree itself is not changed)'));
             h = h.concat('</div>');
             return h;
         }
@@ -23254,8 +23572,10 @@ function (root, d3, forester, phyloXml) {
 
         function initializeSearchOptions() {
         _state.searchNegateResult = false;
+        _state.searchShowOnlyMatches = false;
         setCheckboxValue(SEARCH_OPTIONS_CASE_SENSITIVE_CB, _state.searchIsCaseSensitive);
         setCheckboxValue(SEARCH_OPTIONS_NEGATE_RES_CB, _state.searchNegateResult);
+        setCheckboxValue(SEARCH_OPTIONS_ONLY_MATCHES_CB, _state.searchShowOnlyMatches);
 
         if (_state.searchAinitialValue) {
             setValue(SEARCH_FIELD_0, _state.searchAinitialValue);
@@ -23278,12 +23598,14 @@ function (root, d3, forester, phyloXml) {
     // the tree already stood that way and alternating was asked for, the
     // other one.
     function ladderizeSubtree(n, largestFirst, alternateIfUnchanged) {
-        let changed = forester.ladderize(n, largestFirst);
-        if (alternateIfUnchanged && !changed) {
-            forester.ladderize(n, !largestFirst);
-            return !largestFirst;
-        }
-        return largestFirst;
+        return onWholeTree(function () {
+            let changed = forester.ladderize(n, largestFirst);
+            if (alternateIfUnchanged && !changed) {
+                forester.ladderize(n, !largestFirst);
+                return !largestFirst;
+            }
+            return largestFirst;
+        });
     }
 
     function setDisplayTypeButtons() {
@@ -23509,6 +23831,10 @@ function (root, d3, forester, phyloXml) {
         if (glow) {
             glow.remove();
         }
+        // a file has nothing to click
+        copy.querySelectorAll('.' + TIP_FILTER_CHIP + '-close').forEach(function (c) {
+            c.remove();
+        });
         return paintAsAttributes(copy);
     }
 
@@ -23755,7 +24081,7 @@ function (root, d3, forester, phyloXml) {
     // On screen they sit where the window has room; in a full-size figure the
     // window is gone, so they are stacked beside the tree instead.
     const WINDOW_LEGEND_CLASSES = [LEGEND_LABEL_COLOR, LEGEND_NODE_SHAPE, LEGEND_RANK, LEGEND_DOMAINS, LEGEND_GENES,
-        'aptx-heatmap-ringlegend'];
+        'aptx-heatmap-ringlegend', TIP_FILTER_CHIP];
     const FULL_SIZE_LEGEND_STACK_GAP = 12;
 
     // The enlarged drawing, cropped to what is actually drawn: the tree
@@ -23962,12 +24288,17 @@ function (root, d3, forester, phyloXml) {
         if (_root === _root_const || !_root_const) {
             return null;
         }
-        return 'subtree, ' + forester.getAllExternalNodes(_root).length.toLocaleString() + ' of '
-            + forester.getAllExternalNodes(_root_const).length.toLocaleString() + ' tips';
+        return readWholeTree(function () {   // a tree file holds every tip of the view
+            return 'subtree, ' + forester.getAllExternalNodes(_root).length.toLocaleString() + ' of '
+                + forester.getAllExternalNodes(_root_const).length.toLocaleString() + ' tips';
+        });
     }
 
     function downloadAsPhyloXml() {
-        let x = phyloXml.toPhyloXML(treeForExport(), 9);
+        // a tree FILE holds every tip of the view, whatever Show Only Matches has taken out of the picture
+        let x = readWholeTree(function () {
+            return phyloXml.toPhyloXML(treeForExport(), 9);
+        });
         saveAs(new Blob([x], {type: "application/xml"}), downloadFileName(XML_SUFFIX));
     }
 
@@ -23975,7 +24306,9 @@ function (root, d3, forester, phyloXml) {
         // Newick cannot carry those characters unescaped, so replacing them is
         // not a preference: writing them out produces a file that will not parse
         // back in.
-        let nh = forester.toNewHampshire(_root, 9, true, _settings.nhExportWriteConfidences);
+        let nh = readWholeTree(function () {
+            return forester.toNewHampshire(_root, 9, true, _settings.nhExportWriteConfidences);
+        });
         saveAs(new Blob([nh], {type: "application/txt"}), downloadFileName(NH_SUFFIX));
     }
 
@@ -23983,8 +24316,10 @@ function (root, d3, forester, phyloXml) {
         // taxa and trees blocks as on the desktop, plus a characters block
         // when the tips carry an alignment -- carrying tree and alignment
         // in one file is what Nexus is for
-        let phy = treeForExport();
-        let nex = forester.toNexus(phy, 9, _settings.nhExportWriteConfidences);
+        let nex = readWholeTree(function () {
+            let phy = treeForExport();
+            return forester.toNexus(phy, 9, _settings.nhExportWriteConfidences);
+        });
         saveAs(new Blob([nex], {type: "application/txt"}), downloadFileName(NEXUS_SUFFIX));
     }
 

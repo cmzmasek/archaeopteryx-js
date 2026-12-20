@@ -234,6 +234,9 @@ export interface ViewState {
     combine?: 'and' | 'or';
     matchCase?: boolean;
     inverse?: boolean;
+    /** Show Only Matches: the tips that are not search hits are taken out
+     * of the picture. */
+    onlyMatches?: boolean;
 }
 
 /** What launch() returns: the per-viewer surface an embedder needs after

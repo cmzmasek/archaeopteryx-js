@@ -8,6 +8,15 @@ users see a change only when a version is cut.
 ## Unreleased
 
 ### Added
+- **Show Only Matches: the search as a filter.** A new checkbox under the
+  search boxes takes every tip that is not a hit out of the picture and lays
+  the tree out on the rest; a found clade keeps its tips, a clade left with
+  one branch is drawn straight through with its lengths as they are, and a
+  search without a hit hides nothing. A chip, "40 of 13,246 tips shown",
+  heads the legends (in downloaded pictures too) and its × brings the rest
+  back. Legends, alignment and heat map describe the tips shown. The tree is
+  not changed: tree files hold every tip, and a search or a re-rooting acts
+  on the whole tree. View key `onlyMatches`.
 - **The Color-by field colours the branches.** A branch now wears the colour
   of what it leads to: its node's own value where the node carries one (a
   tip, or an internal node with an inferred value), else the one value

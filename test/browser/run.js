@@ -95,6 +95,7 @@ const CASES = {
     'scale_axis': ['', '?old=1', '?bar=1', '?bar=plain', '?bar=off', '?tipdated=1'],
     'scale_bar_float': ['', '?font=1', '?msa=1'],
     'branch_colors': ['', '?off=1', '?gradient=1', '?ranks=1'],
+    'show_only_matches': ['', '?layout=circular', '?layout=unrooted'],
     'figure_heatmap': ['', '?clade=1', '?given=1'],
     'heatmap_borders': ['', '?many=1', '?radial=1'],
     'heatmap_subtree': ['', '?clustered=1', '?manual=1', '?radial=1'],

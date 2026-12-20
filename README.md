@@ -727,6 +727,25 @@ appears under the search boxes: each press centres the previous or next hit
 in the viewport, wrapping around. A collapsed clade holding hits is one dot
 and one stop.
 
+**Show Only Matches** (under the search boxes) turns the search into a
+filter: while it is ticked and the view holds a hit, every tip that is not a
+hit is taken out of the picture and the tree is laid out on the rest, so
+forty tips out of thirteen thousand fill the window. A found clade keeps all
+its tips (not under Inverse, where nearly every internal node is found). A
+clade left with one branch is drawn straight through, every length as it is,
+so each tip keeps its distance from the root; a collapsed clade stays a fold
+where it holds a hit. A chip at the head of the legends, **"40 of 13,246 tips
+shown"**, says so on screen and in a downloaded picture, and its × brings the
+rest back. Legends, the alignment, the heat map's rows and the hit navigator
+describe the tips shown. The tree itself is not changed: a search still
+looks at every tip of the view (its suggestions too), a re-rooting, a new
+order and the representative tips are worked out on the whole tree, and a
+phyloXML, Newick or Nexus download holds every tip; the TSV and FASTA
+downloads list the tips shown, and the Download menu says so. The heat map
+keeps the whole tree's columns and scale. Deleting a subtree is not offered
+while tips are taken out. A search without a hit hides nothing.
+A shared view carries it as `onlyMatches`.
+
 ## Keyboard
 
 The same actions on every platform; only the modifier differs: **⌘** on
