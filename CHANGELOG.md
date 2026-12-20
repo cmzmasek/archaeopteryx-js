@@ -10,7 +10,8 @@ users see a change only when a version is cut.
 ### Added
 - **Show Only Matches: the search as a filter.** A new checkbox under the
   search boxes takes every tip that is not a hit out of the picture and lays
-  the tree out on the rest; a found clade keeps its tips, a clade left with
+  the tree out on the rest; the tips decide (a found clade's tips are shown
+  only where no tip was found), a clade left with
   one branch is drawn straight through with its lengths as they are, and a
   search without a hit hides nothing. A chip, "40 of 13,246 tips shown",
   heads the legends (in downloaded pictures too) and its × brings the rest

@@ -730,8 +730,10 @@ and one stop.
 **Show Only Matches** (under the search boxes) turns the search into a
 filter: while it is ticked and the view holds a hit, every tip that is not a
 hit is taken out of the picture and the tree is laid out on the rest, so
-forty tips out of thirteen thousand fill the window. A found clade keeps all
-its tips (not under Inverse, where nearly every internal node is found). A
+forty tips out of thirteen thousand fill the window. The tips decide: a hit
+on an internal node (a tree that states a value on its clades too) keeps
+nothing by itself, except where the search found no tip at all, when a found
+clade's tips are the ones shown (not under Inverse). A
 clade left with one branch is drawn straight through, every length as it is,
 so each tip keeps its distance from the root; a collapsed clade stays a fold
 where it holds a hit. A chip at the head of the legends, **"40 of 13,246 tips

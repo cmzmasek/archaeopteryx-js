@@ -11032,17 +11032,35 @@ function (root, d3, forester, phyloXml) {
         return was;
     }
 
+    function tipFilterAnyTipFound() {
+        let any = false;
+        let look = function (n) {
+            if (!any && !n.children && !n._children) {
+                // (a hit of the view: the searches ran on _root)
+                any = true;
+            }
+        };
+        if (_foundNodes0) { _foundNodes0.forEach(look); }
+        if (!any && _foundNodes1) { _foundNodes1.forEach(look); }
+        return any;
+    }
+
     // Narrows the view to its search hits. On the whole tree only (lift first).
     function tipFilterNarrow() {
         if (_state.searchShowOnlyMatches !== true || !_root
             || !((_foundNodes0 && _foundNodes0.size > 0) || (_foundNodes1 && _foundNodes1.size > 0))) {
             return false;
         }
-        // preorder, each node knowing whether it or an ancestor is a hit.
-        // Under Inverse a clade is no hit of its own: there every node
-        // WITHOUT the text is found, nearly every internal node among them,
-        // and the root's would keep everything.
-        let cladeHits = _state.searchNegateResult !== true;
+        // THE TIPS DECIDE: a tip is shown where it is a hit itself. A found
+        // clade keeps its tips only where the search found NO tip at all in
+        // the view (a clade's name, a rank an internal node states), and not
+        // under Inverse, where every node WITHOUT the text is found, nearly
+        // every internal node among them. Until 2026-12-20 a found clade
+        // always kept its tips: one hit on a node near the root (a host or a
+        // subtype stated there too) kept the whole tree, and the switch did
+        // nothing (Christian: "looks like it is not working").
+        let cladeHits = _state.searchNegateResult !== true && !tipFilterAnyTipFound();
+        // preorder, each node knowing whether it or an ancestor counts
         let order = [];
         let under = [];
         let stack = [_root];

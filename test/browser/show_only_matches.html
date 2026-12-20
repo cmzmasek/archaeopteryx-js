@@ -11,14 +11,15 @@
 // Christian, 2026-12-20: "Build the first version as proposed: the 'Show Only Matches' switch driven by
 // the search, with the pruned layout and the chip."
 // While the switch is on and the view holds a search hit, every tip that is not a hit (nor under a found
-// clade) is taken out of the picture and the tree is laid out on the rest; a chip says "9 of 17 tips
+// clade where no tip was found) is taken out of the picture and the tree is laid out on the rest; a chip says "7 of 17 tips
 // shown" and brings the rest back. The tree itself is not changed: a search, a tree file, a re-rooting
 // and the view state all work on every tip.
 //
 // The tree is built here (Host on the tips; the clade D states Host = cow itself; c3 has no Host):
 //   A (a1 cow, a2 cow)  B (b1 cow, b2 pig)  C (c1 pig, c2 pig, c3 -)  D=cow (d1 pig, d2 pig)
 //   E (e1..e4 cow)  F (f1..f4 pig)                                     17 tips
-//   "cow": a1 a2 b1 e1-e4 and, under the found clade D, d1 d2 (9).  "pig": b2 c1 c2 d1 d2 f1-f4 (9).
+//   "cow": a1 a2 b1 e1-e4 (7; the clade D is found too, and its pig tips stay out: the tips decide).
+//   "pig": b2 c1 c2 d1 d2 f1-f4 (9).  "farm": only the clade F states it, so its four tips are shown.
 //
 //   (no query)          the rule, the chip, the layout, the legend, files, the view, a fold, a subtree, a re-rooting
 //   ?layout=circular    the same picture rule in the circular layout
@@ -52,7 +53,7 @@
         while (files.length <= before && Date.now() - t0 < 30000) { await sleep(50); }
         return files.length > before ? await files[files.length - 1].blob.text() : null;
     }
-    const COW = ['a1', 'a2', 'b1', 'd1', 'd2', 'e1', 'e2', 'e3', 'e4'];
+    const COW = ['a1', 'a2', 'b1', 'e1', 'e2', 'e3', 'e4'];
     const PIG = ['b2', 'c1', 'c2', 'd1', 'd2', 'f1', 'f2', 'f3', 'f4'];
     const ALL = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2', 'c3', 'd1', 'd2', 'e1', 'e2', 'e3', 'e4', 'f1', 'f2', 'f3', 'f4'];
     const same = (a, b) => a.length === b.length && [...a].sort().join(' ') === [...b].sort().join(' ');
@@ -72,6 +73,7 @@
             return '<clade><name>' + name + '</name><branch_length>' + (0.1 + (0.01 * (n++))) + '</branch_length>'
                 + (v === null ? '' : '<property ref="t:Host" datatype="xsd:string" applies_to="node">' + v + '</property>') + '</clade>'; };
         const cladeXml = (name, tips, own) => '<clade><name>' + name + '</name><branch_length>0.1</branch_length>'
+            + (name === 'F' ? '<property ref="t:Site" datatype="xsd:string" applies_to="node">farm</property>' : '')
             + (own ? '<property ref="t:Host" datatype="xsd:string" applies_to="node">' + own + '</property>' : '')
             + tips.map(tipXml).join('') + '</clade>';
         const xml = '<?xml version="1.0" encoding="UTF-8"?><phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade>'
@@ -94,8 +96,8 @@
         if (layout !== 'rectangular') {
             cb().click(); await sleep(200);
             await type('cow');
-            check(layout + ': the nine cow tips are drawn and no other', same(drawn(), COW), drawn().join(' '));
-            check('... the chip says so', chipText() === '9 of 17 tips shown', chipText());
+            check(layout + ': the seven cow tips are drawn and no other', same(drawn(), COW), drawn().join(' '));
+            check('... the chip says so', chipText() === '7 of 17 tips shown', chipText());
             check('... every one of them has a place in the window', COW.every((x) => { const g = qa('g.node').find((k) => k.__data__.name === x);
                 const r = g.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
             cb().click(); await settle();
@@ -115,9 +117,9 @@
 
         // ---- the switch ----
         cb().click(); await settle();
-        check('while it is on a walk of the tree meets the nine only (the lists are narrowed, the whole ones kept aside)', same(tipsOfTree(), COW));
-        check('ticked: the cow tips, and the tips of the found clade D, are drawn and no other', same(drawn(), COW), drawn().join(' '));
-        check('the chip: "9 of 17 tips shown"', chipText() === '9 of 17 tips shown', chipText());
+        check('while it is on a walk of the tree meets the seven only (the lists are narrowed, the whole ones kept aside)', same(tipsOfTree(), COW));
+        check('ticked: the cow tips are drawn and no other; the clade D, found too (it states cow itself), keeps its pig tips out', same(drawn(), COW), drawn().join(' '));
+        check('the chip: "7 of 17 tips shown"', chipText() === '7 of 17 tips shown', chipText());
         check('the tree is laid out on them: a row is much taller than before', Math.abs(rowOf('e2') - rowOf('e1')) > 1.5 * rowWas,
             rowWas.toFixed(1) + ' to ' + Math.abs(rowOf('e2') - rowOf('e1')).toFixed(1));
         check('B is left with one child and is drawn straight through it', Math.abs(rowOf('B') - rowOf('b1')) < 0.01,
@@ -126,23 +128,23 @@
         check('no group is drawn for a tip taken out, nor for the emptied clades C and F',
             !qa('g.node').some((g) => ['b2', 'c1', 'c3', 'f1', 'C', 'F'].includes(g.__data__.name)));
         const legend = () => { const g = q('g.legendLabelColor'); return g ? [...g.querySelectorAll('text')].map((t) => t.textContent).join('|') : ''; };
-        check('the legend describes the tips shown: cow 7, pig 2', /Cow\|7/.test(legend()) && /Pig\|2/.test(legend()), legend());
+        check('the legend describes the tips shown: Cow 7 and no Pig', /Cow\|7/.test(legend()) && !/Pig/.test(legend()), legend());
 
         // ---- the tree is not changed: files and the search see every tip ----
         byId('dl_b').click(); await sleep(200);
         const heads = [...document.querySelectorAll('.aptx-node-menu *')].filter((e) => e.children.length === 0).map((e) => e.textContent);
-        check('the download menu says what the tables will list: "Tip data: 9 of 17 tips shown"', heads.includes('Tip data: 9 of 17 tips shown'),
+        check('the download menu says what the tables will list: "Tip data: 7 of 17 tips shown"', heads.includes('Tip data: 7 of 17 tips shown'),
             heads.filter((t) => /^(Tree|Tip data)/.test(t)).join(' | '));
         const nh = await download('Newick');
         check('a Newick file holds all 17 tips', !!nh && ALL.every((x) => new RegExp('[(,]' + x + ':').test(nh)), nh ? nh.length : 'no file');
         const px = await download('phyloXML');
         check('a phyloXML file holds all 17 tips', !!px && ALL.every((x) => px.includes('<name>' + x + '</name>')));
-        check('... and the picture is still the nine', same(drawn(), COW) && chipText() === '9 of 17 tips shown');
+        check('... and the picture is still the seven', same(drawn(), COW) && chipText() === '7 of 17 tips shown');
         byId('dl_b').click(); await sleep(200);
         byId('dl_shown_b').closest('label').click(); await sleep(100);
         const svgText = await download('SVG');
         const svg = svgText ? new DOMParser().parseFromString(svgText, 'image/svg+xml').documentElement : null;
-        check('the SVG file says "9 of 17 tips shown"', !!svg && [...svg.querySelectorAll('text')].some((t) => t.textContent === '9 of 17 tips shown'));
+        check('the SVG file says "7 of 17 tips shown"', !!svg && [...svg.querySelectorAll('text')].some((t) => t.textContent === '7 of 17 tips shown'));
         check('... without the control that brings the rest back', !!svg && !svg.querySelector('.aptx-filter-chip-close') && !!q('.aptx-filter-chip-close'));
         check('... and names b1 but not b2', !!svg && svgText.includes('>b1<') && !svgText.includes('>b2<'));
         document.body.click(); await sleep(150);
@@ -152,6 +154,9 @@
         cb().click(); await settle();
         await type('pig');
         check('another search, the switch still on: the pig tips, the ones taken out before among them', same(drawn(), PIG), drawn().join(' '));
+        await type('farm');
+        check('a search that finds no tip, only the clade F: its four tips are shown', same(drawn(), ['f1', 'f2', 'f3', 'f4'])
+            && chipText() === '4 of 17 tips shown', drawn().join(' ') + ' / ' + chipText());
         await type('zebra');
         check('a search without a hit hides nothing, and there is no chip', same(drawn(), ALL) && !chip() && cb().checked, drawn().length);
         await type('cow');
@@ -160,7 +165,7 @@
         check('Inverse: the tips that are not cow, the one without a host among them (a clade is no hit of its own there)',
             same(drawn(), NOT_COW) && chipText() === '10 of 17 tips shown', drawn().join(' ') + ' / ' + chipText());
         byId('so_neg_cb').click(); await settle();
-        check('Inverse off: the nine again', same(drawn(), COW));
+        check('Inverse off: the seven again', same(drawn(), COW));
 
         // ---- the view carries it ----
         const view = viewer.getViewState();
