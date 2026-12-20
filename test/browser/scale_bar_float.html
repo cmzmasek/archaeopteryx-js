@@ -192,8 +192,48 @@
         let outside = await hdrag(-900);
         let r = whole();
         check('dragged 900 px left: the root has left the window', rootX() < b.left - 300, (rootX() - b.left).toFixed(0));
-        check('... the bar is held at the window\'s left edge, in the window at every move', outside === 0
-            && r.left - b.left >= 0 && r.left - b.left < 12, (r.left - b.left).toFixed(1) + ' px in, ' + outside + ' moves outside');
+        // ---- and clear of the control panel (Christian, 2026-12-19: "hold the bar to the right of the control panel") ----
+        const panel = document.querySelector('#p > .aptx-panel') || document.querySelector('#p .aptx-panel');
+        const clearOfPanel = () => { const a = whole(); const p = panel.getBoundingClientRect();
+            return a.right <= p.left || a.left >= p.right || a.bottom <= p.top || a.top >= p.bottom; };
+        const pmk = (type, x, y) => new PointerEvent(type, {bubbles: true, cancelable: true, view: window, clientX: x, clientY: y,
+            pointerId: 1, button: 0, isPrimary: true});
+        const dragPanel = async (dx, dy) => {
+            const p = panel.getBoundingClientRect();
+            const x = p.left + 3;
+            const y = p.top + 3;
+            panel.dispatchEvent(pmk('pointerdown', x, y));
+            for (let i = 1; i <= 10; ++i) { document.dispatchEvent(pmk('pointermove', x + (dx * i / 10), y + (dy * i / 10))); await sleep(16); }
+            document.dispatchEvent(pmk('pointerup', x + dx, y + dy));
+            await sleep(100);
+        };
+        const hide = panel.querySelector('.aptx-hide-btn');
+        check('the control panel and its hide button are found', !!panel && !!hide);
+        check('... the bar held in the window at every move, and not under the panel', outside === 0 && r.left >= b.left && clearOfPanel(),
+            (r.left - b.left).toFixed(1) + ' px in, ' + outside + ' moves outside');
+        hide.click(); await sleep(400);
+        r = whole();
+        check('the panel hidden down to its header: the bar is held at the window\'s left edge', r.left - b.left >= 0 && r.left - b.left < 12,
+            (r.left - b.left).toFixed(1) + ' px in');
+        hide.click(); await sleep(400);
+        const down = r.top - panel.getBoundingClientRect().top - 200;
+        const before = panel.getBoundingClientRect().left;
+        await dragPanel(60, down);
+        let pr = panel.getBoundingClientRect();
+        r = whole();
+        check('the panel dragged down and 60 px right, over the bar\'s row: it covers that row', pr.top < r.top && pr.bottom > r.bottom && down > 50 && Math.abs(pr.left - before - 60) < 2,
+            'panel ' + pr.top.toFixed(0) + '..' + pr.bottom.toFixed(0) + ', bar ' + r.top.toFixed(0) + '..' + r.bottom.toFixed(0));
+        check('... and the bar has moved to the panel\'s right, 6 px clear, with no zoom or pan', Math.abs(r.left - (pr.right + 6)) < 1.5 && clearOfPanel(),
+            (r.left - pr.right).toFixed(1) + ' px right of the panel');
+        hide.click(); await sleep(400);
+        r = whole();
+        check('the panel hidden again: the bar goes back to the edge by itself', r.left - b.left >= 0 && r.left - b.left < 12 && clearOfPanel(),
+            (r.left - b.left).toFixed(1) + ' px in');
+        hide.click(); await sleep(400);
+        r = whole(); pr = panel.getBoundingClientRect();
+        check('shown again: back to the panel\'s right', Math.abs(r.left - (pr.right + 6)) < 1.5, (r.left - pr.right).toFixed(1));
+        await dragPanel(-60, -down);
+        hide.click(); await sleep(400);   // out of the way for what follows
         const tyHeld = ty(floating().getAttribute('transform'));
         if (/[?&]shot=2/.test(location.search)) { finish(); return; }
         outside = await hdrag(900);

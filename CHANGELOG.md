@@ -23,7 +23,8 @@ users see a change only when a version is cut.
 - **The scale bar floats.** Under a rectangular tree the bar sits under the
   last row, below the root, while that place is in the window, and is held
   at the window's bottom, left or right edge once it is not, so it is in
-  sight however far the tree is zoomed or panned. (The scale axis floats up
+  sight however far the tree is zoomed or panned; where the control panel
+  would cover it, it is held to the panel's right. (The scale axis floats up
   and down only: it has to stay under the tree it measures.) A downloaded
   figure has the bar under the tree, as before. The circular and
   unrooted layouts keep it below the tree, moving with it.

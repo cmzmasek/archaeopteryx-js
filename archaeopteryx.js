@@ -1500,9 +1500,10 @@ function (root, d3, forester, phyloXml) {
     // edge would leave the viewport, and holds at the viewport bottom from
     // there. Nothing changes while the whole tree fits; nothing disappears
     // when it does not. `top` and `height` are the strip's extent in tree
-    // coordinates, which is all the placement needs. `span`, {left, right}
-    // in tree coordinates, is for a strip that need not stay x-aligned with
-    // the tree (the scale bar): it is held in the window sideways as well.
+    // coordinates, which is all the placement needs. `span`, {left, right,
+    // top, bottom} in tree coordinates, is for a strip that need not stay x-aligned with
+    // the tree (the scale bar): it is held in the window sideways as well,
+    // and clear of the control panel.
     function floatStripGroup(cls, top, height, span) {
         _floatGroup.selectAll('g.' + cls).remove();
         _floatStrips[cls] = {top: top, height: height, span: span || null};
@@ -1530,10 +1531,41 @@ function (root, d3, forester, phyloXml) {
                 let most = size.w - FLOAT_STRIP_MARGIN - (t.k * s.span.right);
                 let least = FLOAT_STRIP_MARGIN - (t.k * s.span.left);
                 tx = Math.max(Math.min(tx, most), least);
+                tx = clearOfControlPanel(tx, ty, t.k, s.span, least, most);
             }
             _floatGroup.select('g.' + cls)
                 .attr('transform', 'translate(' + tx + ',' + ty + ') scale(' + t.k + ')');
         });
+    }
+
+    // The control panel lies over the tree's window, and a strip held in
+    // the window (the scale bar) could be held under it. Where the two would
+    // overlap the strip goes to the panel's right, or to its left where the
+    // right has no room; where neither has, it stays put.
+    function clearOfControlPanel(tx, ty, k, span, least, most) {
+        let panel = _container ? _container.querySelector(':scope > .aptx-panel') : null;
+        if (!panel) {
+            return tx;
+        }
+        let p = panel.getBoundingClientRect();
+        if (!(p.width > 0 && p.height > 0)) {
+            return tx;
+        }
+        let v = _baseSvg.node().getBoundingClientRect();
+        let pl = p.left - v.left - FLOAT_STRIP_MARGIN;
+        let pr = p.right - v.left + FLOAT_STRIP_MARGIN;
+        let pt = p.top - v.top - FLOAT_STRIP_MARGIN;
+        let pb = p.bottom - v.top + FLOAT_STRIP_MARGIN;
+        if ((ty + (k * span.bottom)) <= pt || (ty + (k * span.top)) >= pb
+            || (tx + (k * span.right)) <= pl || (tx + (k * span.left)) >= pr) {
+            return tx;
+        }
+        let right = pr - (k * span.left);
+        if (right <= most) {
+            return right;
+        }
+        let left = pl - (k * span.right);
+        return left >= least ? left : tx;
     }
 
     function centerNode(source, x, y) {
@@ -7489,9 +7521,14 @@ function (root, d3, forester, phyloXml) {
             if (watched === _container) {
                 syncFillWindowButton();
                 geometryFollowsView();   // a larger window shows what was left out of the paths
+                placeFloatingOverlays();   // the scale bar keeps clear of the control panel, whose height changes
             }
         });
         _containerObserver.observe(watched);
+        let panel = watched.querySelector(':scope > .aptx-panel');
+        if (panel) {
+            _containerObserver.observe(panel);
+        }
     }
 
     function intitializeDisplaySize() {
@@ -15934,7 +15971,7 @@ function (root, d3, forester, phyloXml) {
             let mid = x + (bar.px / 2);
             g = floatStripGroup('aptx-scalebar', _clusterH,
                 scaleBarReserve() - FLOAT_STRIP_MARGIN + (msaShown() ? MSA_NAV_RESERVE : 0),
-                {left: mid - half, right: mid + half});
+                {left: mid - half, right: mid + half, top: y - 6 - fs, bottom: y + 6});
             // opaque, as the axis's, so tips panned under it do not show
             let top = y - 6 - fs;
             g.append('rect').attr('x', mid - half).attr('y', top)
@@ -21770,6 +21807,7 @@ function (root, d3, forester, phyloXml) {
             }
             el.style.left = newLeft + 'px';
             el.style.top = newTop + 'px';
+            placeFloatingOverlays();   // the scale bar keeps clear of the control panel
         }
 
         function onUp() {

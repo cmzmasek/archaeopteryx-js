@@ -390,7 +390,8 @@ it states none: a tree that does not say what its lengths measure gets no
 guess. It is drawn with the tree, so it zooms and exports with it and its
 label always holds. Under a rectangular tree it floats: it sits under the
 last row, below the root, while that place is in the window, and is held at
-the window's bottom, left or right edge once it is not (the scale axis
+the window's bottom, left or right edge once it is not, and to the right of
+the control panel where the panel would cover it (the scale axis
 floats up and down only, since it has to stay under the tree it measures); a
 downloaded figure has it under the tree. A cladogram has nothing to measure
 and shows none, and a tree under a scale axis leaves the measuring to the
