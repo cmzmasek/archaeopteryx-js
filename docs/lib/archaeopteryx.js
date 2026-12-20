@@ -6219,11 +6219,11 @@ function (root, d3, forester, phyloXml) {
         internalNodeFontSize: 'font size is fixed at launch (11px) and changed only via the in-panel Font slider -- not a launch config key',
         branchDataFontSize: 'derived from the fixed label size (2px smaller, floor 6px) and changed only via the in-panel Font slider -- not a launch config key',
         // download filenames follow the tree's name
-        nameForNhDownload: 'download names follow "treeName", or the Download section\'s Name field',
-        nameForPhyloXmlDownload: 'download names follow "treeName", or the Download section\'s Name field',
-        nameForPngDownload: 'download names follow "treeName", or the Download section\'s Name field',
-        nameForSvgDownload: 'download names follow "treeName", or the Download section\'s Name field',
-        nameForFastaDownload: 'download names follow "treeName", or the Download section\'s Name field',
+        nameForNhDownload: 'download names follow the tree\'s own name, or the Download section\'s Name field',
+        nameForPhyloXmlDownload: 'download names follow the tree\'s own name, or the Download section\'s Name field',
+        nameForPngDownload: 'download names follow the tree\'s own name, or the Download section\'s Name field',
+        nameForSvgDownload: 'download names follow the tree\'s own name, or the Download section\'s Name field',
+        nameForFastaDownload: 'download names follow the tree\'s own name, or the Download section\'s Name field',
         // which taxonomy / sequence field to label with is read off the tree
         showTaxonomyCode: 'taxonomy labelling follows what the tree contains',
         showTaxonomyScientificName: 'taxonomy labelling follows what the tree contains',
@@ -6426,7 +6426,7 @@ function (root, d3, forester, phyloXml) {
         'zoomToFitUponWindowResize'
     ];
 
-    // Merges the caller's config (and the deprecated second bag, if given) and
+    // Copies the caller's config, translates its deprecated keys and
     // splits it into the two internal stores. Both a removed key and an unknown
     // one throw: a config entry that quietly does nothing is the bug that costs
     // an afternoon to find. The returned objects are ours, not the caller's --
