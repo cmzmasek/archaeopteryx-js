@@ -199,6 +199,17 @@ decides what is worth showing. There is nothing to configure.
   and get individual colours; with many values they become a **gradient**
   (years). The legend's `[colors]` / `[gradient]` chip switches between the
   two where both make sense.
+* The chosen field **colours the branches** too. A branch wears the colour
+  of what it leads to: its node's own value where the node carries one (a
+  tip, or an internal node with an inferred value), else the one value all
+  the branches below it share. A clade of mixed values, or one holding a tip
+  without a value, keeps the default ink down to where it becomes uniform,
+  so a coloured branch always means "everything below is this". With a
+  gradient each tip's branch has its own colour. **Color Branches** under
+  Display Data > Options turns it off (on by default; config
+  `colorBranches`, view key `branchColors`). While **Colorize subtrees** is
+  on it paints the branches instead, and while the field paints them the
+  file's own branch colours wait, as its style colours do.
 * The **legend** is a card you can **drag anywhere**. It shows a colour and
   a **count** per value; `[by count]` / `[A-Z]` (`[by value]` for numbers)
   toggles the order; a dashed **no value** row counts the nodes the field
@@ -1915,7 +1926,7 @@ figure is drawn larger, so it has room to keep more.
 One object, optional: the third argument of `launch(container, tree, config)`
 and the fourth of `launchArchaeopteryx(container, fileName, data, config)`.
 The best configuration is usually an empty one, because almost everything
-else is read off the tree (see **Intelligent pre-sets** above). The 49 keys
+else is read off the tree (see **Intelligent pre-sets** above). The 50 keys
 below are the ones no tree can answer for you.
 
 Any argument after `config` makes either function throw.
@@ -1957,6 +1968,7 @@ box; `view` and `onViewChange` are set by the page itself.
 | `geneLabels` | `'genes'` | Where gene symbols go: `'genes'` (on the arrows), `'legend'` (a card of the families), or `'none'`. Unset, the file's figure (`genelabels=`) chooses. |
 | `cladeRank` | `'auto'` | The taxonomic rank the clades are cut at (see [Clades by rank](#clades-by-rank)): `'auto'` (among the ranks naming 2 to 20 taxa the one naming the most, else the rank naming the most of all) or a rank such as `'genus'`, `'subtype'` or a file's own `'H5Clade'`; spelling folds (`'Sub-Type'` is `subtype`). A rank the tree places no tip at, or one that is not offered as a rank (strain, substrain, isolate, other, unknown), logs a console warning and falls back to the automatic choice. |
 | `colorizeByRank` | `false` | Open with the branches of every clade at that rank painted in its taxon's colour. |
+| `colorBranches` | `true` | The Color-by field paints the branches as well as the labels and nodes — the **Color Branches** checkbox. `false` opens with the branches in the default ink (or the file's own colours). |
 | `annotateByRank` | `false` | Open with every clade at that rank marked: a bar and the taxon's name beside the tips (an arc in circular, the name at the wedge's mouth in unrooted), or a shaded box. |
 | `cladeMarkStyle` | `'bars'` | How Annotate clades marks a clade: `'bars'` or `'boxes'` (a translucent box under the tree from the clade's root to the tips; a sector in the radial layouts). |
 | `showScaleAxis` | tree-derived | Open with the scale axis shown: the time axis on a time tree whose branches show time, a distance axis on any other phylogram. Default: on for a time tree (most of its ancestors dated; tip dates alone do not count) that opens shown in time, off otherwise (a time tree that opens in divergence is a divergence tree on screen) — an explicit `true`/`false` overrides that. |
@@ -2259,6 +2271,12 @@ Highest first, at each paint:
 * **Label colour**: search/selection highlight, then the active Color
   visualization (its colour; the theme ink for a node without a value), then
   `style:font_color`, then the phyloXML branch colour, then the theme ink.
+* **Branch colour**: the clade's colour under Colorize subtrees, then the
+  active Color visualization while Color Branches is on (the colour of the
+  node's own value, else of the one value its children's branches share,
+  `visBranchColor`; the default ink otherwise, the file's branch colour not
+  consulted), then the phyloXML branch colour while Visual Styles is on,
+  then the branch default.
 * **Node fill**: highlight, then the duplication/speciation event colour
   (internal nodes, while Node events are shown), then the active Color
   visualization (its colour; a node without a value draws no dot, or a

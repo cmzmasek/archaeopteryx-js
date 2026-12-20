@@ -472,6 +472,7 @@ function (root, d3, forester, phyloXml) {
     const SCALE_AXIS_CB = 'scaleaxis_cb';
     const SCALE_GRID_CB = 'scalegrid_cb';
     const SCALE_BAR_CB = 'scalebar_cb';
+    const BRANCH_COLORS_CB = 'branch_colors_cb';
     const MSA_SCROLL_ID = 'aptxmsascroll';
     const FONT_SIZE_SLIDER = 'fs_sl';
     const EXTERNAL_LABEL_CB = 'extl_cb';
@@ -1633,11 +1634,8 @@ function (root, d3, forester, phyloXml) {
             c = makeNodeEventsDependentColor(d.events);
         }
         if (!c) {
-            c = rankBranchColor(d);
-        }
-        if (!c && _state.useVisualStyles && d.color) {
-            let bc = 'rgb(' + d.color.red + ',' + d.color.green + ',' + d.color.blue + ')';
-            if (bc !== _state.branchColorDefault) {
+            let bc = branchColorOf(d);
+            if (bc && bc !== _state.branchColorDefault) {
                 c = bc;
             }
         }
@@ -3943,18 +3941,109 @@ function (root, d3, forester, phyloXml) {
         return _state.branchWidthDefault;
     };
 
-    let makeBranchColor = function (link) {
+    // ---- the branches, by the Color-by field (Christian, 2026-12-19) ----
+    // A branch wears the Color-by colour of what it leads to: its node's own
+    // value where the node carries one (an inferred ancestral trait, a tip),
+    // else the one value all its children's branches share. A clade of mixed
+    // values, or holding a tip without one, keeps the default ink down to
+    // where it becomes uniform -- a coloured branch says "everything below
+    // is this". The values are worked out once for the whole tree, collapsed
+    // clades included, and again only when the field, its colour mode or the
+    // tree's values change (_vis.gen counts those).
+    let _visBranch = null;
+
+    function visBranchColoringOn() {
+        return _state.colorBranches !== false && colorVisActive();
+    }
+
+    function visBranchValues(vis) {
+        let mode = colorModeOf(vis);
+        if (_visBranch && _visBranch.vis === vis && _visBranch.gen === _vis.gen && _visBranch.mode === mode
+            && _visBranch.tree === _treeData) {
+            return _visBranch.valueOf;
+        }
+        let valueOf = new Map();
+        let order = [];
+        let stack = [_treeData];
+        while (stack.length > 0) {      // no recursion: a ladder of 100,000 tips is as deep
+            let nd = stack.pop();
+            order.push(nd);
+            let kids = nd.children || nd._children;
+            if (kids) {
+                for (let i = 0; i !== kids.length; ++i) {
+                    stack.push(kids[i]);
+                }
+            }
+        }
+        for (let i = order.length - 1; i >= 0; --i) {   // children before their parent
+            let nd = order[i];
+            let v = forester.visualizationNodeValue(nd, vis);
+            if (v === null) {
+                let kids = nd.children || nd._children;
+                if (kids && kids.length > 0) {
+                    let first = valueOf.get(kids[0]);
+                    if (first !== undefined) {
+                        v = first;
+                        for (let k = 1; k !== kids.length; ++k) {
+                            if (valueOf.get(kids[k]) !== first) {
+                                v = null;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            if (v !== null) {
+                valueOf.set(nd, v);
+            }
+        }
+        _visBranch = {vis: vis, gen: _vis.gen, mode: mode, tree: _treeData, valueOf: valueOf};
+        return valueOf;
+    }
+
+    // the colour of the branch into `node`, or null for the default ink
+    function visBranchColor(node) {
+        let vis = currentColorVis();
+        if (!vis || !node) {
+            return null;
+        }
+        let value = visBranchValues(vis).get(node);
+        return value === undefined ? null : visualizationColorOfValue(vis, value);
+    }
+
+    // The Color-by field is what paints the branches now (Colorize subtrees,
+    // while on, does it instead).
+    function visPaintsBranches() {
+        return visBranchColoringOn() && !rankColorizeOn();
+    }
+
+    // The colour of the branch into `node`, or null for the default ink.
+    // EVERY reader of a branch's colour goes through here (the branch, the
+    // outline of the node at its end, the hover glow), so none can show the
+    // file's colour beside a branch that no longer wears it.
+    function branchColorOf(node) {
         // Colorize subtrees paints the clade's branches; the file's own
         // branch colours step aside while it is on
-        let rankColor = rankBranchColor(link.target);
+        let rankColor = rankBranchColor(node);
         if (rankColor) {
             return rankColor;
         }
-        if (_state.useVisualStyles && link.target.color) {
-            let c = link.target.color;
+        // Then the Color-by field. While it paints the branches the file's
+        // own branch colours are not consulted for any branch, as its style
+        // colours are not for any node (nodeStyleColor): one palette, which
+        // the legend explains.
+        if (visPaintsBranches()) {
+            return visBranchColor(node);
+        }
+        if (_state.useVisualStyles && node.color) {
+            let c = node.color;
             return 'rgb(' + c.red + ',' + c.green + ',' + c.blue + ')';
         }
-        return _state.branchColorDefault;
+        return null;
+    }
+
+    let makeBranchColor = function (link) {
+        return branchColorOf(link.target) || _state.branchColorDefault;
     };
 
     function makeNodeEventsDependentColor(ev) {
@@ -4024,17 +4113,10 @@ function (root, d3, forester, phyloXml) {
         if (styleColor) {
             return styleColor;
         }
-        // the branch colour, unlike a style colour, holds under a Color-by
-        // (desktop): a clade's under Colorize subtrees, else the file's
-        let rankColor = rankBranchColor(phynode);
-        if (rankColor) {
-            return rankColor;
-        }
-        if (_state.useVisualStyles && phynode.color) {
-            let c = phynode.color;
-            return "rgb(" + c.red + "," + c.green + "," + c.blue + ")";
-        }
-        return _state.branchColorDefault;
+        // the colour of the node's branch: a clade's under Colorize
+        // subtrees, the Color-by field's while it paints the branches, else
+        // the file's
+        return branchColorOf(phynode) || _state.branchColorDefault;
     };
 
     let makeLabelColor = function (phynode) {
@@ -4094,6 +4176,10 @@ function (root, d3, forester, phyloXml) {
         if (value === null) {
             return null;
         }
+        return visualizationColorOfValue(vis, value);
+    }
+
+    function visualizationColorOfValue(vis, value) {
         if (colorModeOf(vis) === 'range') {
             return vis.rangeScale ? vis.rangeScale(Number(value)) : null;
         }
@@ -5469,7 +5555,7 @@ function (root, d3, forester, phyloXml) {
     // branch batches, each with its path element), shapeList, dotList (the
     // node shapes' and dots' batches), shapePath, dotPath (a batch's path,
     // for a window or for none), a, b (the positions drawn), endA, endB,
-    // linkS, linkT, linkBatch, k (the picture's scale it was planned at),
+    // linkS, linkT, linkBatch, linkLod (what the level of detail compares), k (the picture's scale it was planned at),
     // simplified, window (see planDrawWindow)}.
     let _branchDraw = null;
 
@@ -5648,7 +5734,7 @@ function (root, d3, forester, phyloXml) {
     function planBranchDetail(draw) {
         draw.k = branchDetailScale();
         let lod = (draw.mode === 'rectangular')
-            ? branchLevelOfDetail(draw.n, draw.endA, draw.endB, draw.linkS, draw.linkT, draw.linkBatch, _rowUnit, draw.k)
+            ? branchLevelOfDetail(draw.n, draw.endA, draw.endB, draw.linkS, draw.linkT, draw.linkLod, _rowUnit, draw.k)
             : null;
         draw.simplified = !!lod;
         draw.list.forEach(function (batch) {
@@ -5875,6 +5961,16 @@ function (root, d3, forester, phyloXml) {
         let linkS = new Int32Array(links.length);
         let linkT = new Int32Array(links.length);
         let linkBatch = new Int32Array(links.length);
+        // What the level of detail compares: a subtree under one pixel row is
+        // one line only where every branch in it has the style of the branch
+        // into it. The Color-by field's colours do not count: a mixed clade
+        // gives every tip its own, and a large tree would be drawn branch by
+        // branch again. Under the field a thin subtree is one line in the
+        // colour of the branch into it (its one value's, or the default ink
+        // of a mixed clade), and widths alone keep a subtree whole.
+        let fieldColours = visPaintsBranches();
+        let linkLod = fieldColours ? new Int32Array(links.length) : linkBatch;
+        let widthIds = new Map();
         for (let i = 0, len = links.length; i !== len; ++i) {
             let color = makeBranchColor(links[i]);
             let width = makeBranchWidth(links[i]);
@@ -5887,6 +5983,14 @@ function (root, d3, forester, phyloXml) {
             linkS[i] = links[i].source._geomIndex;
             linkT[i] = links[i].target._geomIndex;
             linkBatch[i] = b.id;
+            if (fieldColours) {
+                let w = widthIds.get(width);
+                if (w === undefined) {
+                    w = widthIds.size;
+                    widthIds.set(width, w);
+                }
+                linkLod[i] = w;
+            }
             b.items.push(linkS[i], linkT[i]);
         }
 
@@ -6047,7 +6151,7 @@ function (root, d3, forester, phyloXml) {
         // `branchDraw` is this drawing's own: a frame of its animation may
         // still come after the viewer was taken down and _branchDraw with it
         let branchDraw = {mode: mode, n: n, links: links, list: branchList, shapeList: shapeList, dotList: dotList,
-            a: curA, b: curB, endA: endA, endB: endB, linkS: linkS, linkT: linkT, linkBatch: linkBatch,
+            a: curA, b: curB, endA: endA, endB: endB, linkS: linkS, linkT: linkT, linkBatch: linkBatch, linkLod: linkLod,
             k: 1, simplified: false, window: null};
         _branchDraw = branchDraw;
         planBranchDetail(branchDraw);
@@ -6422,6 +6526,7 @@ function (root, d3, forester, phyloXml) {
         'geneLabels',
         'cladeRank',
         'colorizeByRank',
+        'colorBranches',
         'annotateByRank',
         'cladeMarkStyle',
         'showScaleAxis',
@@ -6590,7 +6695,7 @@ function (root, d3, forester, phyloXml) {
         if (s.cladeRank !== undefined && (typeof s.cladeRank !== 'string' || s.cladeRank.trim().length === 0)) {
             throw new Error(ERROR + '"cladeRank" must be a taxonomic rank such as "genus", or "auto"');
         }
-        ['colorizeByRank', 'annotateByRank'].forEach(function (key) {
+        ['colorizeByRank', 'annotateByRank', 'colorBranches'].forEach(function (key) {
             if (s[key] !== undefined && typeof s[key] !== 'boolean') {
                 throw new Error(ERROR + '"' + key + '" must be true or false');
             }
@@ -6974,6 +7079,8 @@ function (root, d3, forester, phyloXml) {
         _state.showScaleGrid = _state.showScaleGrid === true; // desktop default: off
         // the scale bar is on unless the caller says no; it gives way to the axis anyway
         _state.showScaleBar = _state.showScaleBar !== false;
+        // the Color-by field paints the branches too unless the caller says no
+        _state.colorBranches = _state.colorBranches !== false;
         _state.showSupportDots = _state.showSupportDots === true;
         // Four more of the desktop's switches read off its figure when it
         // names them: Node Events (its WRITE_EVENTS; Branch Events are this
@@ -11028,6 +11135,7 @@ function (root, d3, forester, phyloXml) {
         });
         reroot();
         rankTreeEdited();
+        _visBranch = null;   // who is below a branch has changed: its colour by the Color-by field is worked out again
         let opened = false;
         flagged.forEach(function (f) {
             let now = f.node.children ? forester.getAllExternalNodes(f.node) : [];
@@ -11425,6 +11533,9 @@ function (root, d3, forester, phyloXml) {
             s.rankMarks = _state.annotateByRank === true;
             s.rankStyle = _state.cladeMarkStyle;
         }
+        if (hasColorVisualizations()) {
+            s.branchColors = _state.colorBranches !== false;
+        }
         if (_basicTreeProperties.branchLengths === true) {
             s.scaleAxis = _state.showScaleAxis === true;
             s.scaleGrid = _state.showScaleGrid === true;
@@ -11608,6 +11719,9 @@ function (root, d3, forester, phyloXml) {
         if (typeof s.rankColor === 'boolean') {
             _state.colorizeByRank = s.rankColor;
         }
+        if (typeof s.branchColors === 'boolean') {
+            _state.colorBranches = s.branchColors;
+        }
         if (typeof s.rankMarks === 'boolean') {
             _state.annotateByRank = s.rankMarks;
         }
@@ -11704,6 +11818,7 @@ function (root, d3, forester, phyloXml) {
         setCheckboxValue(SCALE_AXIS_CB, _state.showScaleAxis === true);
         setCheckboxValue(SCALE_GRID_CB, _state.showScaleGrid === true);
         setCheckboxValue(SCALE_BAR_CB, _state.showScaleBar === true);
+        setCheckboxValue(BRANCH_COLORS_CB, _state.colorBranches !== false);
         setCheckboxValue(DOMAIN_GLOW_CB, _state.domainGlow === true);
         setValue(DOMAIN_LABELS_SELECT, _state.domainLabels);
         syncDomainControls();
@@ -11785,7 +11900,7 @@ function (root, d3, forester, phyloXml) {
     const VIEW_INT_KEYS = ['tree', 'subtree', 'rotation', 'domainEvalue'];
     const VIEW_NUMBER_KEYS = ['font', 'node', 'branch'];
     const VIEW_BOOL_KEYS = ['horizontalLabels', 'msa', 'msaLogo', 'heatmap', 'domains', 'domainGlow', 'genes',
-        'rankColor', 'rankMarks', 'scaleAxis', 'scaleGrid', 'scaleBar', 'timeAxis', 'timeGrid', 'matchCase', 'inverse'];
+        'rankColor', 'rankMarks', 'branchColors', 'scaleAxis', 'scaleGrid', 'scaleBar', 'timeAxis', 'timeGrid', 'matchCase', 'inverse'];
     // Lists of strings, comma-joined. A property ref carries ':' but never a
     // comma, and encodeViewValue leaves both readable in a hash.
     const VIEW_LIST_KEYS = ['heatmapManual', 'labelFields'];
@@ -18237,6 +18352,11 @@ function (root, d3, forester, phyloXml) {
         scheduleUpdate(null, 0);
     }
 
+    function branchColorsCbClicked() {
+        _state.colorBranches = getCheckboxValue(BRANCH_COLORS_CB);
+        scheduleUpdate(null, 0);
+    }
+
     function visualStylesCbClicked() {
         _state.useVisualStyles = getCheckboxValue(VISUAL_STYLES_CB);
         resetVis();
@@ -22091,6 +22211,7 @@ function (root, d3, forester, phyloXml) {
         on(RANK_MARKS_CB, 'click', rankMarksCbClicked);
         on(RANK_STYLE_SELECT, 'change', rankStyleChanged);
         on(SCALE_BAR_CB, 'click', scaleBarCbClicked);
+        on(BRANCH_COLORS_CB, 'click', branchColorsCbClicked);
         on(SCALE_AXIS_CB, 'click', scaleAxisCbClicked);
         on(SCALE_GRID_CB, 'click', scaleGridCbClicked);
 
@@ -22614,6 +22735,7 @@ function (root, d3, forester, phyloXml) {
             }
             if (hasColorVisualizations()) {
                 opts.push(makeCheckboxItem('Visualizations', VIS_CB, 'to show or hide the Color and Shape visualizations chosen above'));
+                opts.push(makeCheckboxItem('Color Branches', BRANCH_COLORS_CB, 'to paint a branch in the Color-by colour where everything below it has one value (Colorize subtrees, while on, paints the branches instead)'));
             }
             // The alignment track and time axis are display overlays, not
             // labels -- they live here
@@ -23084,6 +23206,7 @@ function (root, d3, forester, phyloXml) {
         setCheckboxValue(SCALE_AXIS_CB, _state.showScaleAxis);
         setCheckboxValue(SCALE_GRID_CB, _state.showScaleGrid);
         setCheckboxValue(SCALE_BAR_CB, _state.showScaleBar);
+        setCheckboxValue(BRANCH_COLORS_CB, _state.colorBranches !== false);
         setCheckboxValue(SHORTEN_NODE_NAME_CB, _state.shortenNodeNames);
         populateVisualizationMenus();
         initializeSearchOptions();

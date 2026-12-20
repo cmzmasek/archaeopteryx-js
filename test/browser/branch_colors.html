@@ -1,0 +1,242 @@
+<!doctype html>
+<meta charset="utf-8"><title>the branches, by the Color-by field</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// Christian, 2026-12-19: "Build branch colouring by the Color-by field first."
+// A branch wears the Color-by colour of what it leads to: its node's own value where it carries
+// one, else the one value all its children's branches share; a mixed clade, or one holding a tip
+// without a value, keeps the default ink. The Color Branches switch (on by default, config
+// colorBranches, view key branchColors); Colorize subtrees, while on, paints the branches instead;
+// the file's own branch colours wait while the field paints them.
+//
+// The tree is built here (Host on the tips; the clade D states its own Host; a1 has a red branch
+// in the file; c3 has no Host):
+//
+//   A (a1 cow, a2 cow)   B (b1 cow, b2 pig)   C (c1 pig, c2 pig, c3 -)   D=cow (d1 pig, d2 pig)   then eight more
+//   cow / pig tips in two uniform clades E (cow) and F (pig), so the field is a category worth offering
+//
+//   (no query)     the rule branch by branch, the switch, the view, the file's own colours, a download
+//   ?off=1         config colorBranches: false
+//   ?gradient=1    a numeric field as a gradient: each tip's branch its own colour, no clade coloured
+//   ?ranks=1       Colorize subtrees, while on, paints the branches instead (a demo tree with ranks)
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const settle = () => sleep(2200);
+    const byId = (id) => document.getElementById(id);
+    const q = (s) => document.querySelector('#p ' + s);
+    const qa = (s) => [...document.querySelectorAll('#p ' + s)];
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const finish = () => { window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true; };
+    const files = [];
+    const blobs = new Map();
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (b) => { const u = create(b); blobs.set(u, b); return u; };
+    HTMLAnchorElement.prototype.click = function () {
+        if (this.download) { files.push({name: this.download, blob: blobs.get(this.href)}); }
+    };
+    const menuEntry = (label) => { const m = document.querySelector('.aptx-node-menu');
+        return m && [...m.querySelectorAll('button')].find((b) => b.firstChild && b.firstChild.nodeValue === label); };
+    async function svgFile() {
+        if (!document.querySelector('.aptx-node-menu')) { byId('dl_b').click(); await sleep(200); }
+        const b = menuEntry('SVG');
+        if (!b) { return null; }
+        const before = files.length;
+        b.click();
+        const t0 = Date.now();
+        while (files.length <= before && Date.now() - t0 < 30000) { await sleep(50); }
+        if (files.length <= before) { return null; }
+        return new DOMParser().parseFromString(await files[files.length - 1].blob.text(), 'image/svg+xml').documentElement;
+    }
+    // every branch "M a,b V b2 H a2" ends at its node; the colour of the path it is in, by that end
+    const SEG = /M(-?[\d.e+-]+),(-?[\d.e+-]+)(?:V(-?[\d.e+-]+))?H(-?[\d.e+-]+)/g;
+    const norm = (c) => { const d = document.createElement('i'); d.style.color = c; document.body.appendChild(d);
+        const v = getComputedStyle(d).color; d.remove(); return v; };
+    const branchColours = (root) => { const at = new Map();
+        [...root.querySelectorAll('g.aptx-branches path')].forEach((path) => {
+            const stroke = norm(path.style.stroke || path.getAttribute('stroke'));
+            const d = path.getAttribute('d') || ''; let m; SEG.lastIndex = 0;
+            while ((m = SEG.exec(d)) !== null) {
+                at.set((+m[4]).toFixed(1) + ',' + (m[3] === undefined ? +m[2] : +m[3]).toFixed(1), stroke); }
+        });
+        return at; };
+    const nodeG = (name) => qa('g.node').find((g) => g.__data__ && g.__data__.name === name);
+    // a node's place is read off the tree itself (an internal node has no group of its own): y runs along the branches
+    let treeRoot = null;
+    const dataOf = (name) => { let hit = null; forester.preOrderTraversalAll(treeRoot, (nd) => { if (nd.name === name) { hit = nd; } }); return hit; };
+    const posOf = (name) => { const d = dataOf(name); return (+d.y).toFixed(1) + ',' + (+d.x).toFixed(1); };
+    const branchOf = (name, at) => (at || branchColours(q('svg.aptx-tree'))).get(posOf(name));
+    const labelOf = (name) => { const t = nodeG(name).querySelector('text'); return t ? norm(t.style.fill) : null; };
+    try {
+        const search = new URLSearchParams(location.search);
+        if (search.get('ranks')) {
+            const text = await (await fetch('../../docs/data/Caliciviridae_100.xml')).text();
+            const v = archaeopteryx.launch('#p', archaeopteryx.parseTrees('c.xml', text), {});
+            await v.ready; await settle();
+            const layer = () => q('g.aptx-branches').innerHTML;
+            const colours = () => new Set(qa('g.aptx-branches path').map((p) => norm(p.style.stroke))).size;
+            const cb = byId('branch_colors_cb');
+            check('a tree with a Color-by field: Color Branches is offered and on', !!cb && cb.checked);
+            const byField = layer();
+            check('the branches are in several colours', colours() > 3, colours());
+            byId('rank_color_cb').click(); await settle();
+            const byRank = layer();
+            check('Colorize subtrees on: the branches are painted again, by the rank', byRank !== byField && colours() > 3, colours());
+            cb.click(); await settle();
+            check('... and Color Branches off changes no branch', layer() === byRank);
+            cb.click(); await settle();
+            check('... nor on again', layer() === byRank);
+            byId('rank_color_cb').click(); await settle();
+            check('Colorize subtrees off: the field paints the branches as before', layer() === byField);
+            finish();
+            return;
+        }
+        const gradient = !!search.get('gradient');
+        const host = {a1: 'cow', a2: 'cow', b1: 'cow', b2: 'pig', c1: 'pig', c2: 'pig', c3: null, d1: 'pig', d2: 'pig'};
+        const tipXml = (name, i) => {
+            const v = gradient ? String(10 + (i * 7)) : (name in host ? host[name] : (name[0] === 'e' ? 'cow' : 'pig'));
+            return '<clade><name>' + name + '</name><branch_length>' + (name === 'a1' ? 5 : 0.1 + (0.01 * i)) + '</branch_length>'
+                + (name === 'a1' ? '<color><red>255</red><green>0</green><blue>0</blue></color>' : '')
+                + (v === null ? '' : '<property ref="t:Host" datatype="xsd:' + (gradient ? 'double' : 'string') + '" applies_to="node">' + v + '</property>')
+                + '</clade>';
+        };
+        let n = 0;
+        const cladeXml = (name, tips, own) => '<clade><name>' + name + '</name><branch_length>0.1</branch_length>'
+            + (own ? '<property ref="t:Host" datatype="xsd:string" applies_to="node">' + own + '</property>' : '')
+            + tips.map((t) => tipXml(t, n++)).join('') + '</clade>';
+        const xml = '<?xml version="1.0" encoding="UTF-8"?><phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade>'
+            + cladeXml('A', ['a1', 'a2']) + cladeXml('B', ['b1', 'b2']) + cladeXml('C', ['c1', 'c2', 'c3'])
+            + cladeXml('D', ['d1', 'd2'], gradient ? null : 'cow')
+            + cladeXml('E', ['e1', 'e2', 'e3', 'e4']) + cladeXml('F', ['f1', 'f2', 'f3', 'f4'])
+            + '</clade></phylogeny></phyloxml>';
+        const off = !!search.get('off');
+        const trees = archaeopteryx.parseTrees('t.xml', xml);
+        treeRoot = forester.getTreeRoot(Array.isArray(trees) ? trees[0] : trees);
+        const viewer = archaeopteryx.launch('#p', trees,
+            Object.assign({initialVisualization: 'Host'}, off ? {colorBranches: false} : {}));
+        await viewer.ready; await settle();
+        // the names of internal nodes are not drawn unless asked for, but their groups are there
+        const ink = norm(getComputedStyle(document.documentElement).getPropertyValue('--x') || 'rgb(0,0,0)');
+        const cb = byId('branch_colors_cb');
+        const cow = labelOf('a2');
+        const pig = labelOf('c1');
+        const def = branchOf('B');
+        check('the field colours the labels: cow and pig differ, and neither is the default ink of the mixed clade B',
+            !!cow && !!pig && cow !== pig && def !== cow && def !== pig, [cow, pig, def].join(' / '));
+        void ink;
+        if (off) {
+            check('config colorBranches: false opens with the switch unticked', !!cb && !cb.checked);
+            check('... no branch in a field colour (the file\'s red branch aside)', ['a2', 'A', 'c1', 'E', 'F', 'D'].every((x) => branchOf(x) === def),
+                ['a2', 'A', 'c1', 'E', 'F', 'D'].map((x) => branchOf(x)).join(' '));
+            check('... and the view says so', viewer.getViewState().branchColors === false);
+            cb.click(); await settle();
+            check('ticked: the branches take the colours', branchOf('a2') === cow && branchOf('E') === cow && branchOf('F') === pig);
+            finish();
+            return;
+        }
+        check('Color Branches is offered, on by default', !!cb && cb.checked && viewer.getViewState().branchColors === true);
+        if (gradient) {
+            const tips = ['a1', 'a2', 'b1', 'c1', 'd2', 'e3', 'f4'];
+            check('a gradient: each tip\'s branch is its label\'s colour', tips.every((t) => branchOf(t) === labelOf(t)),
+                tips.map((t) => branchOf(t)).join(' '));
+            check('... all different', new Set(tips.map((t) => branchOf(t))).size === tips.length);
+            check('... and no clade\'s branch is coloured', ['A', 'B', 'C', 'D', 'E', 'F'].every((x) => branchOf(x) === def));
+            finish();
+            return;
+        }
+        const at = branchColours(q('svg.aptx-tree'));
+        check('a tip\'s branch is its value\'s colour', branchOf('a2', at) === cow && branchOf('c1', at) === pig && branchOf('b1', at) === cow
+            && branchOf('b2', at) === pig);
+        check('a clade of one value: its branch too (A cow, E cow, F pig)', branchOf('A', at) === cow && branchOf('E', at) === cow
+            && branchOf('F', at) === pig, [branchOf('A', at), branchOf('E', at), branchOf('F', at)].join(' '));
+        check('a mixed clade (B: cow and pig) keeps the default ink', branchOf('B', at) === def && def !== cow && def !== pig);
+        check('a tip without a value keeps the default ink, and so does its clade (C)', branchOf('c3', at) === def && branchOf('C', at) === def,
+            branchOf('c3', at) + ' ' + branchOf('C', at));
+        check('a clade that states its own value wears that, whatever its tips say (D: cow over pig tips)',
+            branchOf('D', at) === cow && branchOf('d1', at) === pig && branchOf('d2', at) === pig, branchOf('D', at));
+        check('the file\'s own red branch (a1) waits: the field paints it', branchOf('a1', at) === cow, branchOf('a1', at));
+
+        // ---- the switch ----
+        cb.click(); await settle();
+        check('unticked: every branch back to the default ink', ['a2', 'A', 'c1', 'E', 'F', 'D', 'b2'].every((x) => branchOf(x) === def));
+        check('... the file\'s red branch is back', branchOf('a1') === 'rgb(255, 0, 0)', branchOf('a1'));
+        check('... the labels keep the field\'s colours', labelOf('a2') === cow && labelOf('c1') === pig);
+        check('... the view carries branchColors: false', viewer.getViewState().branchColors === false);
+        const hash = archaeopteryx.encodeViewState(viewer.getViewState());
+        check('... and the hash says branchColors=0', /(^|&)branchColors=0(&|$)/.test(hash), hash);
+        viewer.applyViewState({branchColors: true}); await settle();
+        check('an applied view brings them back, ticked', cb.checked && branchOf('A') === cow && branchOf('a1') === cow);
+
+        // ---- the Visualizations switch owns it ----
+        byId('vis_cb').click(); await settle();
+        check('Visualizations off: no field colour on any branch, the file\'s red is back', branchOf('A') === def && branchOf('a1') === 'rgb(255, 0, 0)');
+        byId('vis_cb').click(); await settle();
+        check('Visualizations on again: coloured', branchOf('A') === cow && branchOf('F') === pig);
+
+        // ---- another field: no colours left over ----
+        const sel = qa('select').find((s) => [...s.options].some((o) => /Host/.test(o.textContent)));
+        const before = sel.value;
+        sel.value = [...sel.options].find((o) => /default|none/i.test(o.textContent)).value;
+        sel.dispatchEvent(new Event('change', {bubbles: true})); await settle();
+        check('Color by cleared: the branches are the file\'s again', branchOf('A') === def && branchOf('a1') === 'rgb(255, 0, 0)',
+            branchOf('A') + ' ' + branchOf('a1'));
+        sel.value = before; sel.dispatchEvent(new Event('change', {bubbles: true})); await settle();
+        check('chosen again: coloured', branchOf('A') === cow);
+
+        // ---- re-rooted: who is below a branch has changed, and so has its colour ----
+        // a1's branch is by far the longest, so the midpoint lies on it: A now leads to a2 and to everything else
+        const hostOf = (nd) => { const p = (nd.properties || []).find((x) => x.ref === 't:Host'); return p ? String(p.value) : null; };
+        const expected = (nd) => { const own = hostOf(nd); if (own !== null) { return own; }
+            const kids = nd.children || []; if (kids.length === 0) { return null; }
+            const first = expected(kids[0]); return (first !== null && kids.every((k) => expected(k) === first)) ? first : null; };
+        const ruleBreaks = () => { const now = branchColours(q('svg.aptx-tree')); const bad = []; let seen = 0;
+            forester.preOrderTraversalAll(treeRoot, (nd) => { const got = now.get((+nd.y).toFixed(1) + ',' + (+nd.x).toFixed(1));
+                if (got === undefined) { return; }
+                seen++;
+                const want = expected(nd);
+                if (got !== (want === 'cow' ? cow : (want === 'pig' ? pig : def))) { bad.push((nd.name || '?') + ':' + want + ':' + got); } });
+            return {bad: bad, seen: seen}; };
+        const rootKids = () => (treeRoot.children || []).length;
+        const kidsWas = rootKids();
+        let rb = ruleBreaks();
+        check('before re-rooting every branch follows the rule, worked out here from the tree', rb.bad.length === 0 && rb.seen > 20, rb.seen + ' branches; ' + rb.bad.join(' '));
+        document.body.click(); await sleep(120);
+        byId('midpointr_b').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, view: window}));
+        await sleep(300);
+        const mid = [...document.querySelectorAll('.aptx-node-menu button')].find((x) => /^Midpoint/.test(x.textContent));
+        check('the re-root popup offers Midpoint', !!mid);
+        if (mid) { mid.click(); }
+        await sleep(400);
+        // the file says the tree is rooted: the viewer asks before it moves the root
+        const yes = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Re-root');
+        if (yes) { yes.click(); }
+        await settle();
+        treeRoot = forester.getTreeRoot(Array.isArray(trees) ? trees[0] : trees);
+        check('midpoint re-rooted: the root has moved (six children before, two now)', kidsWas === 6 && rootKids() === 2, kidsWas + ' to ' + rootKids());
+        rb = ruleBreaks();
+        check('... and every branch follows the rule on the new tree', rb.bad.length === 0 && rb.seen > 20,
+            rb.seen + ' branches; ' + rb.bad.slice(0, 6).join(' '));
+
+        // ---- a download holds them ----
+        byId('dl_b').click(); await sleep(200);
+        byId('dl_shown_b').closest('label').click(); await sleep(100);
+        const file = await svgFile();
+        const fileAt = file ? branchColours(file) : new Map();
+        const same = ['a1', 'a2', 'A', 'B', 'c3', 'D', 'E', 'F'].filter((x) => fileAt.get(posOf(x)) !== branchOf(x));
+        check('the SVG file (as shown) has every checked branch in its screen colour', !!file && same.length === 0, same.join(' '));
+        check('... stated as a stroke attribute, as files state paint', !!file
+            && [...file.querySelectorAll('g.aptx-branches path')].every((p) => !!p.getAttribute('stroke')));
+    } catch (e) {
+        failures++;
+        out.push('FAIL  threw: ' + (e && e.stack || e));
+    }
+    finish();
+})();
+</script>

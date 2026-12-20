@@ -31,7 +31,8 @@
         out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
     const q = new URLSearchParams(location.search);
     const sparse = q.get('sparse') === '1';
-    const windowed = q.get('window') === '1';
+    const field = q.get('field') === '1';   // the Color-by field paints the branches (30,000 tips, four hosts dealt in turn)
+    const windowed = q.get('window') === '1' || field;
     const tips = parseInt(q.get('tips') || (sparse ? '6000' : '30000'), 10);
     const load = (src) => new Promise((res, rej) => { const s = document.createElement('script');
         s.src = '../../docs/lib/' + src; s.onload = res; s.onerror = () => rej(new Error('could not load ' + src)); document.head.appendChild(s); });
@@ -144,7 +145,8 @@
         }
         for (const l of ['d3.v7.min.js', 'sax.js', 'phyloxml.js', 'forester.js', 'archaeopteryx.js']) { await load(l); }
         const parsed = archaeopteryx.parsePhyloXML(parts.join(''));
-        const viewer = archaeopteryx.launch('#p', parsed, {enableDynamicSizing: true});
+        // colorBranches off: the fixture's own red branches are the second style the checks count
+        const viewer = archaeopteryx.launch('#p', parsed, {enableDynamicSizing: true, colorBranches: field});
         await viewer.ready;
         await sleep(1500);
         const screen = readLayer(liveLayer());
@@ -152,6 +154,23 @@
         const lines = screen.reduce((s, p) => s + p.segs.filter((g) => g.b2 === null).length, 0);
         check('every segment of the screen is read (a branch or a line, nothing else)',
             screen.every((p) => p.moves === p.segs.length), screen.map((p) => p.moves + '/' + p.segs.length).join(' '));
+        if (field) {
+            // Hosts dealt in turn make every clade mixed and give every tip's branch a colour of its own
+            // kind: were the field's colours compared, no subtree could become a line.
+            const strokes = new Set(screen.map((p) => p.stroke));
+            check('under a Color-by field the dense tree is still simplified: lines stand for subtrees', lines > 1000, lines + ' lines');
+            check('... and most branches are left to them', shown < links / 2, shown + ' of ' + links);
+            check('... the branches that are drawn wear the field\'s colours', strokes.size >= 5, strokes.size + ' colours');
+            await downloadSize('dl_shown_b');
+            const file = await svgFile();
+            const fl = file ? readLayer(file.querySelector('g.aptx-branches')) : [];
+            check('the file holds every branch', count(fl) === links && lineCount(fl) === 0, count(fl) + ' of ' + links + ', ' + lineCount(fl) + ' lines');
+            const tipStrokes = fl.filter((p) => p.segs.length > 100).length;
+            check('... in the field\'s colours: four hosts and the default ink, each with many branches', tipStrokes >= 5, tipStrokes + ' large paths');
+            window.__benchResult = {report: out.join('\n'), failures: failures};
+            window.__benchDone = true;
+            return;
+        }
         check('the fixture colours branches: two branch styles on screen', screen.length === 2, screen.length + ' paths');
 
         if (sparse) {

@@ -8,6 +8,16 @@ users see a change only when a version is cut.
 ## Unreleased
 
 ### Added
+- **The Color-by field colours the branches.** A branch now wears the colour
+  of what it leads to: its node's own value where the node carries one (a
+  tip, or an internal node with an inferred value), else the one value
+  everything below it shares. A clade of mixed values, or one holding a tip
+  without a value, keeps the default ink, so a coloured branch always means
+  "everything below is this"; under a gradient each tip's branch has its own
+  colour. On by default; **Color Branches** under Display Data > Options
+  turns it off (config `colorBranches`, view key `branchColors`). Colorize
+  subtrees, while on, paints the branches instead, and the file's own branch
+  colours wait while the field paints them. Downloads carry the colours.
 - **Best clock root.** On a tree whose tips carry dates and whose branch
   lengths are divergence — the tree a root-to-tip plot is run on before
   dating — the re-root button offers **Best clock root**, which puts the root

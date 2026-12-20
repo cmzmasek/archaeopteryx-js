@@ -65,6 +65,10 @@ export interface ArchaeopteryxConfig {
     /** Open with the branches of every clade at that rank painted in its
      * taxon's colour. Default false. */
     colorizeByRank?: boolean;
+    /** The Color-by field paints the branches too: a branch wears the colour
+     * of its node's own value, else of the one value everything below it
+     * shares. Default true. */
+    colorBranches?: boolean;
     /** Open with every clade at that rank marked beside the tips (a bar and
      * the taxon's name; an arc in circular; the name at the wedge's mouth in
      * unrooted). Default false. */
@@ -212,6 +216,8 @@ export interface ViewState {
     rank?: string;
     /** Colorize subtrees by that rank. */
     rankColor?: boolean;
+    /** The Color-by field paints the branches (Color Branches). */
+    branchColors?: boolean;
     /** Annotate clades by that rank. */
     rankMarks?: boolean;
     /** The marks' style: bars, or shaded boxes. */

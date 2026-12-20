@@ -410,7 +410,7 @@
             // geographic groups are fields, not ranks): nothing is offered,
             // nothing drawn, nothing in the view
             const bxml = await (await fetch('../../docs/data/herpes_dnapol.xml')).text();
-            const viewer = archaeopteryx.launch('#p', archaeopteryx.parseTrees('herpes_dnapol.xml', bxml), {colorizeByRank: true, annotateByRank: true});
+            const viewer = archaeopteryx.launch('#p', archaeopteryx.parseTrees('herpes_dnapol.xml', bxml), {colorizeByRank: true, annotateByRank: true, colorBranches: false});
             await viewer.ready; await settle();
             check('no rank: the section is hidden', section() && section().style.display === 'none');
             check('no rank: no legend, no marks', !legend() && !marks());
@@ -493,7 +493,8 @@
             return;
         }
 
-        const viewer = archaeopteryx.launch('#p', trees, {layout: layout});
+        // colorBranches off: this harness is about the rank's colours (the Color-by field's are branch_colors.html's)
+        const viewer = archaeopteryx.launch('#p', trees, {layout: layout, colorBranches: false});
         await viewer.ready; await settle();
 
         // ---- the section and the chooser, in every layout ----

@@ -94,6 +94,7 @@ const CASES = {
     'time_circular': ['', '?fossil=1'],
     'scale_axis': ['', '?old=1', '?bar=1', '?bar=plain', '?bar=off', '?tipdated=1'],
     'scale_bar_float': ['', '?font=1', '?msa=1'],
+    'branch_colors': ['', '?off=1', '?gradient=1', '?ranks=1'],
     'figure_heatmap': ['', '?clade=1', '?given=1'],
     'heatmap_borders': ['', '?many=1', '?radial=1'],
     'heatmap_subtree': ['', '?clustered=1', '?manual=1', '?radial=1'],
@@ -122,7 +123,7 @@ const CASES = {
     'figure_switches': ['', '?none=1', '?on=1', '?unrooted=1', '?nolengths=1', '?config=1', '?switch=1', '?logo=1'],
     'pdb_links': ['', '?none=1', '?one=1', '?config=1'],
     'expand_after_zoom': ['?zooms=3', '?zooms=0', '?zooms=8', '?layout=circular&zooms=3'],
-    'level_of_detail': ['', '?sparse=1', '?zoom=1', '?pinch=1', '?window=1', '?window=1&pinch=1'],
+    'level_of_detail': ['', '?sparse=1', '?zoom=1', '?pinch=1', '?window=1', '?window=1&pinch=1', '?field=1'],
     'host_css': ['?host=bvbrc', '?host=bvbrc&theme=dark', '?host=bootstrap3', '?host=bootstrap5', '?host=tailwind', '?host=wild',
         '?host=wild&tree=time', '?host=wild&tree=alignment'],
     'exports': ['', '?keeps=1', '?keeps=genes', '?layout=circular', '?layout=unrooted', '?seqs=1', '?subtree=1', '?subtree=div', '?legends=1', '?paints=1', '?big=1200', '?cap=1']
