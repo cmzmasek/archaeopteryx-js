@@ -55,6 +55,10 @@ users see a change only when a version is cut.
   view, as it always was.
 
 ### Changed
+- **Show Only Matches says when nothing matches.** A search that speaks for no tip of
+  the view hides nothing, as before; a note in the chip's place now says so ("No tip
+  matches: all 17 shown"), with the control that turns the switch off. It is the
+  screen's: a downloaded picture does not carry it.
 - The control panel's **Search** section is named **Search & Filter**: it holds Show
   Only Matches and Create tree from the tips shown as well. A fold remembered under
   the old name still counts.

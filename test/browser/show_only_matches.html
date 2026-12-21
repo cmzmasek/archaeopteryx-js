@@ -176,7 +176,21 @@
             same(drawn(), ['c1', 'c2', 'f1', 'f2', 'f3', 'f4']) && chipText() === '6 of 17 tips shown', drawn().join(' ') + ' / ' + chipText());
         await combine('independent'); await typeB('');
         await type('zebra');
-        check('a search without a hit hides nothing, and there is no chip', same(drawn(), ALL) && !chip() && cb().checked, drawn().length);
+        check('a search without a hit hides nothing, and the note says so in the chip\'s place', same(drawn(), ALL) && cb().checked
+            && chipText() === 'No tip matches: all 17 shown', drawn().length + ' / ' + chipText());
+        check('... nothing is held back: no tree can be cut', byId('filt_tree_b').disabled === true);
+        const noteSvgText = await download('SVG');
+        check('... a file does not carry the note', !!noteSvgText && noteSvgText.indexOf('No tip matches') < 0 && noteSvgText.indexOf('>a1<') > 0);
+        await type('');
+        check('the search cleared: no note', !chip() && cb().checked);
+        await type('zebra');
+        cb().click(); await settle();
+        check('the switch off: no note', !chip() && !cb().checked);
+        cb().click(); await settle();
+        check('on again: the note again', chipText() === 'No tip matches: all 17 shown', chipText());
+        chip().querySelector('.aptx-filter-chip-close').dispatchEvent(new MouseEvent('click', {bubbles: true})); await settle();
+        check('the note\'s control turns the switch off', !chip() && !cb().checked && same(drawn(), ALL));
+        cb().click(); await settle();
         await type('cow');
         byId('so_neg_cb').click(); await settle();
         const NOT_COW = ['b2', 'c1', 'c2', 'c3', 'd1', 'd2', 'f1', 'f2', 'f3', 'f4'];

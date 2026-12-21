@@ -11070,7 +11070,14 @@ function (root, d3, forester, phyloXml) {
     }
 
     // Narrows the view to its search hits. On the whole tree only (lift first).
+    // The tips of the view, counted, while Show Only Matches is on and its
+    // search speaks for none of them: nothing is hidden then, and the note
+    // in the chip's place says so (Christian, 2026-12-21: without it the
+    // switch looked as if it did nothing). null otherwise.
+    let _tipFilterNoMatch = null;
+
     function tipFilterNarrow() {
+        _tipFilterNoMatch = null;
         if (_state.searchShowOnlyMatches !== true || !_root
             || !_tipFilterAsked) {
             return false;
@@ -11079,6 +11086,7 @@ function (root, d3, forester, phyloXml) {
         if (spoken.size === 0) {
             // no hit, or hits that speak for no tip (a region only an
             // ancestor states, above tips stating others): nothing is hidden
+            _tipFilterNoMatch = forester.getAllExternalNodes(_root).length;
             return false;
         }
         // A TIP SPEAKS FOR ITSELF, AN ANCESTOR ONLY FOR THE TIPS THAT SAY
@@ -11128,6 +11136,9 @@ function (root, d3, forester, phyloXml) {
             }
         }
         if (whole.size === 0 || !stays.has(_root)) {
+            if (shown === 0) {
+                _tipFilterNoMatch = total;   // hits, but none in this view
+            }
             return false;   // no hit in the view, or nothing to take out
         }
         kept.forEach(function (kids, n) {
@@ -11203,17 +11214,21 @@ function (root, d3, forester, phyloXml) {
             return 0;
         }
         _baseSvg.selectAll('g.' + TIP_FILTER_CHIP).remove();
-        if (!_tipFilter) {
+        if (!_tipFilter && _tipFilterNoMatch === null) {
             return 0;
         }
         const m = legendMetrics();
-        let text = _tipFilter.shown.toLocaleString('en-US') + ' of ' + _tipFilter.total.toLocaleString('en-US')
-            + (_tipFilter.total === 1 ? ' tip shown' : ' tips shown');
+        let text = _tipFilter
+            ? _tipFilter.shown.toLocaleString('en-US') + ' of ' + _tipFilter.total.toLocaleString('en-US')
+                + (_tipFilter.total === 1 ? ' tip shown' : ' tips shown')
+            : 'No tip matches: all ' + _tipFilterNoMatch.toLocaleString('en-US') + ' shown';
         let textW = legendTextWidth(text, m.rowFont);
         const X = m.fs;   // the close control's box
         let width = m.pad + textW + m.gap + X + m.pad;
         let height = m.fs + (2 * m.pad) - 2;
-        let g = _baseSvg.append('g').attr('class', TIP_FILTER_CHIP);
+        // the note is the screen's: a file of the whole tree needs no word
+        // about a filter that hid nothing (cleanExportCopy)
+        let g = _baseSvg.append('g').attr('class', TIP_FILTER_CHIP + (_tipFilter ? '' : ' ' + TIP_FILTER_CHIP + '-note'));
         makeLegendDraggable(g);   // with the cards under it: they share one origin
         g.append('rect')
             .attr('x', x).attr('y', y).attr('width', width).attr('height', height).attr('rx', 5)
@@ -11247,7 +11262,7 @@ function (root, d3, forester, phyloXml) {
                 + 'M' + (cx + r) + ',' + (cy - r) + 'L' + (cx - r) + ',' + (cy + r))
             .style('fill', 'none').style('stroke', m.ink).style('stroke-opacity', 0.75)
             .style('stroke-width', 1.5).style('stroke-linecap', 'round');
-        close.append('title').text('Show every tip again');
+        close.append('title').text(_tipFilter ? 'Show every tip again' : 'Turn Show Only Matches off');
         return height;
     }
 
@@ -23974,6 +23989,9 @@ function (root, d3, forester, phyloXml) {
             glow.remove();
         }
         // a file has nothing to click
+        copy.querySelectorAll('.' + TIP_FILTER_CHIP + '-note').forEach(function (c) {
+            c.remove();
+        });
         copy.querySelectorAll('.' + TIP_FILTER_CHIP + '-close').forEach(function (c) {
             c.remove();
         });
