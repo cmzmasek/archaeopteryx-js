@@ -551,8 +551,8 @@ Sizes
      - branch line width
      - all demos
 
-Search
-------
+Search & Filter
+---------------
 
 .. list-table::
    :header-rows: 1

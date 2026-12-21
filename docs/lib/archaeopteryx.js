@@ -12103,7 +12103,7 @@ function (root, d3, forester, phyloXml) {
         updateSearchValue2Visibility(idx);
         updateSearchAutocomplete(idx);
         if (want.value) {
-            openPanelSection('Search');   // a view carrying a search shows it
+            openPanelSection('Search & Filter');   // a view carrying a search shows it
         }
     }
 
@@ -12539,7 +12539,7 @@ function (root, d3, forester, phyloXml) {
     }
 
     function focusSearch() {
-        openPanelSection('Search');   // jumping to a box inside a folded section has to open it
+        openPanelSection('Search & Filter');   // jumping to a box inside a folded section has to open it
         let f = byId(SEARCH_FIELD_0);
         if (f) {
             f.focus();
@@ -17622,7 +17622,7 @@ function (root, d3, forester, phyloXml) {
     // found nodes: A's colour, the hit count, the step-through. The next
     // search replaces them, and resetting search A clears them.
     function showRepresentativesAsHits(result) {
-        openPanelSection('Search');   // the tips kept are search A's hits: its navigator has to be visible
+        openPanelSection('Search & Filter');   // the tips kept are search A's hits: its navigator has to be visible
         let filterWas = tipFilterLift();
         _foundNodes0 = new Set(result.keptTips);
         // search B's hits stay hits, and stay shown
@@ -19320,6 +19320,10 @@ function (root, d3, forester, phyloXml) {
                 // remembered under that name still counts
                 if (typeof saved.Zoom === 'boolean' && _panelSections['View & Tools'] === undefined) {
                     _panelSections['View & Tools'] = saved.Zoom;
+                }
+                // ... and Search until 2026-12-21, when the filter had joined it
+                if (typeof saved.Search === 'boolean' && _panelSections['Search & Filter'] === undefined) {
+                    _panelSections['Search & Filter'] = saved.Search;
                 }
             }
         } catch {
@@ -23448,7 +23452,7 @@ function (root, d3, forester, phyloXml) {
         function makeSearchBoxes() {
             let h = "";
             h = h.concat('<fieldset>');
-            h = h.concat('<legend>Search</legend>');
+            h = h.concat('<legend>Search &amp; Filter</legend>');
             h = h.concat(makeSearchBox('Search A', 0));
             // Search B used to sit behind a '+ Search B' link, to keep 45px out
             // of the panel. That link was a second, weaker disclosure mechanism

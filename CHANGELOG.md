@@ -55,6 +55,9 @@ users see a change only when a version is cut.
   view, as it always was.
 
 ### Changed
+- The control panel's **Search** section is named **Search & Filter**: it holds Show
+  Only Matches and Create tree from the tips shown as well. A fold remembered under
+  the old name still counts.
 - **The scale bar floats.** Under a rectangular tree the bar sits under the
   last row, below the root, while that place is in the window, and is held
   at the window's bottom, left or right edge once it is not, so it is in

@@ -91,7 +91,8 @@
         const orderWas = tipsOfTree().join(' ');
         const F = dataOf('F'), C = dataOf('C');   // found now: a walk of the tree does not reach what the switch has taken out
 
-        check('Show Only Matches is offered in the Search section, unticked; no chip', !!cb() && !cb().checked && !chip());
+        check('Show Only Matches is offered, unticked; no chip', !!cb() && !cb().checked && !chip());
+        check('... in the section named "Search & Filter"', cb().closest('fieldset').querySelector('legend').textContent.trim() === 'Search & Filter', cb().closest('fieldset').querySelector('legend').textContent);
         check('... and "Create tree from the tips shown" is there, greyed while nothing is held back',
             !!byId('filt_tree_b') && byId('filt_tree_b').disabled === true
             && /tick Show Only Matches first/.test(byId('filt_tree_b').title), byId('filt_tree_b').title);

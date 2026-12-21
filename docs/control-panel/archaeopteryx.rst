@@ -453,8 +453,8 @@ Sizes
    * - Branch
      - branch line width
 
-Search
-------
+Search & Filter
+---------------
 
 .. list-table::
    :header-rows: 1
