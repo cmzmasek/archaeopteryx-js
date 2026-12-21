@@ -10333,7 +10333,13 @@
     // sequence and the domains stay out, as on the desktop); `always` -- in
     // the menu even when no node carries it; `suggest: false` -- the value
     // box does not offer its values as type-ahead (near-unique, huge);
-    // `metrics` -- needs the per-node depth / distance / clade size first.
+    // `metrics` -- needs the per-node depth / distance / clade size first;
+    // `clade` -- what the field says on an internal node it says OF THE
+    // CLADE (its name, its taxon, its size, its branch, its support, where
+    // it is in the tree), so a hit there stands for every tip below
+    // (forester.searchTips); without the flag the field states something a
+    // tip can state too and differently (a host, a region, a date, a
+    // sequence), and a tip that carries the field speaks for itself.
     function textField(label, extract, flags) {
         return Object.assign({label: label, numeric: false, extract: extract}, flags || {});
     }
@@ -10342,13 +10348,13 @@
     }
 
     // The text fields of a node; the labels are the desktop's, verbatim.
-    const SEARCH_NODE_NAME = textField('Node Name', n => (n.name ? [n.name] : []), {always: true, anyText: true});
-    const SEARCH_TAXONOMY_SCIENTIFIC_NAME = textField('Taxonomy Scientific', n => searchTaxa(n).map(t => t.scientific_name).filter(Boolean), {anyText: true});
-    const SEARCH_TAXONOMY_COMMON_NAME = textField('Taxonomy Common', n => searchTaxa(n).map(t => t.common_name).filter(Boolean), {anyText: true});
-    const SEARCH_TAXONOMY_CODE = textField('Taxonomy Code', n => searchTaxa(n).map(t => t.code).filter(Boolean), {anyText: true});
-    const SEARCH_TAXONOMY_ID = textField('Taxonomy Identifier', n => searchTaxa(n).map(t => t.id && t.id.value).filter(Boolean), {anyText: true});
-    const SEARCH_TAXONOMY_SYNONYM = textField('Taxonomy Synonym', n => searchTaxa(n).reduce((a, t) => a.concat(t.synonyms || []), []).filter(Boolean), {anyText: true});
-    const SEARCH_TAXONOMY_LINEAGE = textField('Taxonomy Lineage', n => searchTaxa(n).reduce((a, t) => a.concat(t.lineage || []), []).filter(Boolean), {anyText: true});
+    const SEARCH_NODE_NAME = textField('Node Name', n => (n.name ? [n.name] : []), {always: true, anyText: true, clade: true});
+    const SEARCH_TAXONOMY_SCIENTIFIC_NAME = textField('Taxonomy Scientific', n => searchTaxa(n).map(t => t.scientific_name).filter(Boolean), {anyText: true, clade: true});
+    const SEARCH_TAXONOMY_COMMON_NAME = textField('Taxonomy Common', n => searchTaxa(n).map(t => t.common_name).filter(Boolean), {anyText: true, clade: true});
+    const SEARCH_TAXONOMY_CODE = textField('Taxonomy Code', n => searchTaxa(n).map(t => t.code).filter(Boolean), {anyText: true, clade: true});
+    const SEARCH_TAXONOMY_ID = textField('Taxonomy Identifier', n => searchTaxa(n).map(t => t.id && t.id.value).filter(Boolean), {anyText: true, clade: true});
+    const SEARCH_TAXONOMY_SYNONYM = textField('Taxonomy Synonym', n => searchTaxa(n).reduce((a, t) => a.concat(t.synonyms || []), []).filter(Boolean), {anyText: true, clade: true});
+    const SEARCH_TAXONOMY_LINEAGE = textField('Taxonomy Lineage', n => searchTaxa(n).reduce((a, t) => a.concat(t.lineage || []), []).filter(Boolean), {anyText: true, clade: true});
     const SEARCH_SEQUENCE_NAME = textField('Seq Name', n => searchSeqs(n).map(s => s.name).filter(Boolean), {anyText: true});
     const SEARCH_GENE_NAME = textField('Gene Name', n => searchSeqs(n).map(s => s.gene_name).filter(Boolean), {anyText: true});
     // phyloXML <sequence><symbol>: the gene symbol
@@ -10387,18 +10393,18 @@
         return out;
     }, {suggest: false});
 
-    const SEARCH_BRANCH_LENGTH = numericField('Branch Length', n => (typeof n.branch_length === 'number') ? [n.branch_length] : []);
+    const SEARCH_BRANCH_LENGTH = numericField('Branch Length', n => (typeof n.branch_length === 'number') ? [n.branch_length] : [], {clade: true});
     // support only: a MAD value rates a root position, not the clade
-    const SEARCH_CONFIDENCE = numericField('Confidence', n => n.confidences ? n.confidences.filter(c => c.type !== forester.MAD_CONFIDENCE_TYPE).map(c => c.value).filter(v => typeof v === 'number') : []);
-    const SEARCH_CLADE_SIZE = numericField('Clade Size (tips)', n => [n._srchClade], {metrics: true});
-    const SEARCH_CHILD_COUNT = numericField('Number of Children', n => [n.children ? n.children.length : 0]);
-    const SEARCH_DEPTH = numericField('Depth from Root', n => [n._srchDepth], {metrics: true});
-    const SEARCH_DISTANCE_FROM_ROOT = numericField('Distance from Root', n => [n._srchDist], {metrics: true});
+    const SEARCH_CONFIDENCE = numericField('Confidence', n => n.confidences ? n.confidences.filter(c => c.type !== forester.MAD_CONFIDENCE_TYPE).map(c => c.value).filter(v => typeof v === 'number') : [], {clade: true});
+    const SEARCH_CLADE_SIZE = numericField('Clade Size (tips)', n => [n._srchClade], {metrics: true, clade: true});
+    const SEARCH_CHILD_COUNT = numericField('Number of Children', n => [n.children ? n.children.length : 0], {clade: true});
+    const SEARCH_DEPTH = numericField('Depth from Root', n => [n._srchDepth], {metrics: true, clade: true});
+    const SEARCH_DISTANCE_FROM_ROOT = numericField('Distance from Root', n => [n._srchDist], {metrics: true, clade: true});
     const SEARCH_NODE_TYPE = textField('Node Type', function (node, root) {
         let kids = node.children;
         let isLeaf = !kids || kids.length === 0;
         return [isLeaf ? 'leaf' : (node === root ? 'root' : 'internal')];
-    });
+    }, {clade: true});
 
     // The built-in fields by name, for a caller that asks "does this tree
     // carry X?" -- the viewer's label presets test whether a field object is
@@ -10432,8 +10438,17 @@
 
     // One field per custom property ref; numeric when its declared datatype
     // or, failing that, every one of its values says so.
+    // `companionOf`: the ref this one describes the uncertainty of. A
+    // reconstruction states, on ancestors only, the set of states a trait
+    // may have there and their probabilities (our Nextstrain reader's
+    // "region_set" / "region_set_prob" beside "region"; a BEAST or TreeTime
+    // file's "location.set", "location.set.prob", "location.prob"): a tip
+    // that states the trait has spoken in these too (forester.searchTips).
+    const PROPERTY_COMPANION = /^(.+?)(?:[._]set(?:[._]prob)?|[._]prob)$/;
+
     function propertyField(ref, numeric) {
-        return {label: ref, numeric: numeric, extract: function (node) {
+        let companion = PROPERTY_COMPANION.exec(ref);
+        return {label: ref, numeric: numeric, companionOf: companion ? companion[1] : undefined, extract: function (node) {
             let out = [];
             if (node.properties) {
                 for (let i = 0; i < node.properties.length; ++i) {
@@ -10598,14 +10613,11 @@
         return root;
     }
 
-    forester.searchWithSpec = function (root, spec) {
-        let result = new Set();
-        if (!root || !spec || !spec.field) return result;
-        // Metrics stay relative to what the caller passed, so depth and distance
-        // values are unchanged; only the set of nodes considered is narrowed.
-        let nodes = realRootOf(root);
+    // What a spec asks, as a test of a node's values in a field: null where
+    // it can match nothing (no value, an invalid number or regex).
+    function compileSearchMatch(spec) {
+        let result = null;
         let field = spec.field;
-        if (field.metrics) computeSearchMetrics(root);
 
         let v = (spec.value === null || spec.value === undefined) ? '' : String(spec.value);
         v = v.replace(/\s+/g, ' ').trim();
@@ -10617,14 +10629,14 @@
             if (a === null || (spec.mode === 'range' && b === null)) return result; // invalid -> reset
             let lo = (b !== null) ? Math.min(a, b) : a;
             let hi = (b !== null) ? Math.max(a, b) : a;
-            test = function (n) {
-                let vals = field.extract(n, root);
+            test = function (vals) {
                 for (let i = 0; i < vals.length; ++i) {
                     let x = (typeof vals[i] === 'number') ? vals[i] : forester.parseFiniteDouble(vals[i]);
                     if (x !== null && numMatches(x, spec.mode, a, lo, hi)) return true;
                 }
                 return false;
             };
+            test.anyTerm = test;
         } else {
             if (v.length < 1) return result;
             let splittable = spec.mode !== 'regex';
@@ -10646,8 +10658,7 @@
                 if (!bad && tests.length) compiled.push(tests);
             }
             if (!compiled.length) return result;
-            test = function (n) {
-                let vals = field.extract(n, root);
+            test = function (vals) {
                 for (let oi = 0; oi < compiled.length; ++oi) {
                     let ands = compiled[oi], ok = true;
                     for (let ai = 0; ai < ands.length; ++ai) {
@@ -10659,9 +10670,30 @@
                 }
                 return false;
             };
+            // does ANY one term match in these values? (which fields an AND
+            // across several fields was found in)
+            test.anyTerm = function (vals) {
+                return compiled.some(function (ands) {
+                    return ands.some(function (t) { return vals.some(t); });
+                });
+            };
         }
 
-        forester.preOrderTraversalAll(nodes, function (n) { if (test(n)) result.add(n); });
+        return test;
+    }
+
+    forester.searchWithSpec = function (root, spec) {
+        let result = new Set();
+        if (!root || !spec || !spec.field) return result;
+        // Metrics stay relative to what the caller passed, so depth and distance
+        // values are unchanged; only the set of nodes considered is narrowed.
+        let nodes = realRootOf(root);
+        let field = spec.field;
+        if (field.metrics) computeSearchMetrics(root);
+        let test = compileSearchMatch(spec);
+        if (!test) return result;
+
+        forester.preOrderTraversalAll(nodes, function (n) { if (test(field.extract(n, root))) result.add(n); });
 
         if (spec.inverse) {
             // Complement, scoped to nodes that actually carry this field.
@@ -10670,6 +10702,113 @@
                 if (!result.has(n) && field.extract(n, root).length > 0) inv.add(n);
             });
             return inv;
+        }
+        return result;
+    };
+
+    // The TIPS a search speaks for: what "show only the matches" shows.
+    //
+    // A TIP SPEAKS FOR ITSELF; AN ANCESTOR SPEAKS ONLY FOR THE TIPS THAT SAY
+    // NOTHING. A tip that is a hit is in. A hit on an internal node is one of
+    // two things, and the FIELD it was found in says which:
+    //   - a `clade` field (the name, a taxon, the clade's size): the node
+    //     names its clade, and every tip below is in, whatever the tips call
+    //     themselves (a genus above tips stating their species);
+    //   - any other field (a host, a region, a date: a state, which a file
+    //     may state or reconstruct on ancestors too): the node stands only
+    //     for the tips below that carry NOTHING in that field. A tip stating
+    //     another value is out: an ancestor placed in Europe above tips
+    //     sampled in Asia shows no Asian tip.
+    // A state reaches a silent tip from its NEAREST ancestor stating one: an
+    // internal node on the way that states another value ends the claim.
+    // "Any Text" is taken apart into the fields it reads: the ones the
+    // internal node matches in on their own, or, where only several together
+    // match (an AND across fields), the ones a term was found in.
+    // Under Inverse the tips alone count: there nearly every internal node
+    // is a hit, and each would stand for its clade.
+    forester.searchTips = function (root, spec) {
+        let result = new Set();
+        if (!root || !spec || !spec.field) return result;
+        let field = spec.field;
+        if (spec.inverse) {
+            forester.searchWithSpec(root, spec).forEach(function (n) {
+                if (!n.children || n.children.length === 0) result.add(n);
+            });
+            return result;
+        }
+        if (field.metrics) computeSearchMetrics(root);
+        let test = compileSearchMatch(spec);
+        if (!test) return result;
+        let propFields = new Map();   // ref -> its field, made once
+        let partsOf = function (n) {
+            if (field !== SEARCH_ANY_TEXT) return [field];
+            let parts = SEARCH_TEXT_FIELDS.filter(function (f) { return f.anyText; });
+            if (n.properties) {
+                for (let i = 0; i < n.properties.length; ++i) {
+                    let ref = n.properties[i].ref;
+                    if (isInternalPropRef(ref)) continue;
+                    if (!propFields.has(ref)) propFields.set(ref, propertyField(ref, false));
+                    if (parts.indexOf(propFields.get(ref)) < 0) parts.push(propFields.get(ref));
+                }
+            }
+            return parts;
+        };
+        // what a found internal node says: true where it names its clade,
+        // else the fields it speaks in (for the tips silent in one of them)
+        let claimOf = function (n) {
+            let parts = partsOf(n);
+            let own = parts.filter(function (f) { return test(f.extract(n, root)); });
+            if (own.length === 0) {
+                own = parts.filter(function (f) { return test.anyTerm(f.extract(n, root)); });
+            }
+            return own.some(function (f) { return f.clade === true; }) ? true : own;
+        };
+        // a tip says nothing in a field where it carries no value in it, nor
+        // in the trait the field is the reconstruction's companion of
+        let silentIn = function (f, n) {
+            if (f.extract(n, root).length > 0) return false;
+            if (f.companionOf && n.properties) {
+                for (let i = 0; i < n.properties.length; ++i) {
+                    let p = n.properties[i];
+                    if (p.ref === f.companionOf && p.value !== null && p.value !== undefined && p.value !== '') return false;
+                }
+            }
+            return true;
+        };
+        let nodes = [realRootOf(root)];
+        let claims = [[]];   // per node: true, or the fields its found ancestors speak in
+        while (nodes.length > 0) {
+            let n = nodes.pop();
+            let above = claims.pop();
+            let hit = test(field.extract(n, root));
+            if (!n.children || n.children.length === 0) {
+                if (hit || above === true || above.some(function (f) { return silentIn(f, n); })) {
+                    result.add(n);
+                }
+                continue;
+            }
+            let below = above;
+            if (above !== true && above.length > 0) {
+                // a state claimed from above ends at a node stating another
+                below = above.filter(function (f) {
+                    let vals = f.extract(n, root);
+                    return vals.length === 0 || test(vals);
+                });
+                above = below;
+            }
+            if (hit && above !== true) {
+                let claim = claimOf(n);
+                if (claim === true) {
+                    below = true;
+                } else {
+                    let more = claim.filter(function (f) { return above.indexOf(f) < 0; });
+                    if (more.length > 0) below = above.concat(more);
+                }
+            }
+            for (let i = 0; i < n.children.length; ++i) {
+                nodes.push(n.children[i]);
+                claims.push(below);
+            }
         }
         return result;
     };

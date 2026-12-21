@@ -11032,53 +11032,74 @@ function (root, d3, forester, phyloXml) {
         return was;
     }
 
-    function tipFilterAnyTipFound() {
-        let any = false;
-        let look = function (n) {
-            if (!any && !n.children && !n._children) {
-                // (a hit of the view: the searches ran on _root)
-                any = true;
-            }
-        };
-        if (_foundNodes0) { _foundNodes0.forEach(look); }
-        if (!any && _foundNodes1) { _foundNodes1.forEach(look); }
-        return any;
+    // The tips the searches SPEAK FOR (forester.searchTips): the hits among
+    // the tips, and the tips a found internal node stands for. Kept as what
+    // was ASKED, not as the tips: a re-rooting puts other tips under a found
+    // node, and every narrowing reads the tree as it is then. Written
+    // wherever the found sets are.
+    let _tipFilterAsked = null;   // {specs, combine, tips: a fixed set of tips to add (the representatives)}
+
+    function tipFilterTips() {
+        let asked = _tipFilterAsked;
+        if (!asked) {
+            return null;
+        }
+        let sets = asked.specs.map(function (spec) {
+            return forester.searchTips(_root, spec);
+        });
+        let tips = new Set(sets[0] || []);
+        if (sets.length > 1 && asked.combine === 'and') {
+            // both searches have to speak for a tip: a clade one names, a
+            // host the other finds, is the tips of that host in that clade
+            // (no node is a hit of both there, and the filter still holds)
+            tips.forEach(function (n) {
+                if (!sets[1].has(n)) {
+                    tips.delete(n);
+                }
+            });
+        } else if (sets.length > 1) {
+            sets[1].forEach(function (n) {
+                tips.add(n);
+            });
+        }
+        (asked.tips || []).forEach(function (n) {
+            tips.add(n);
+        });
+        return tips;
     }
 
     // Narrows the view to its search hits. On the whole tree only (lift first).
     function tipFilterNarrow() {
         if (_state.searchShowOnlyMatches !== true || !_root
-            || !((_foundNodes0 && _foundNodes0.size > 0) || (_foundNodes1 && _foundNodes1.size > 0))) {
+            || !_tipFilterAsked) {
             return false;
         }
-        // THE TIPS DECIDE: a tip is shown where it is a hit itself. A found
-        // clade keeps its tips only where the search found NO tip at all in
-        // the view (a clade's name, a rank an internal node states), and not
-        // under Inverse, where every node WITHOUT the text is found, nearly
-        // every internal node among them. Until 2026-12-20 a found clade
-        // always kept its tips: one hit on a node near the root (a host or a
-        // subtype stated there too) kept the whole tree, and the switch did
-        // nothing (Christian: "looks like it is not working").
-        let cladeHits = _state.searchNegateResult !== true && !tipFilterAnyTipFound();
-        // preorder, each node knowing whether it or an ancestor counts
+        let spoken = tipFilterTips();
+        if (spoken.size === 0) {
+            // no hit, or hits that speak for no tip (a region only an
+            // ancestor states, above tips stating others): nothing is hidden
+            return false;
+        }
+        // A TIP SPEAKS FOR ITSELF, AN ANCESTOR ONLY FOR THE TIPS THAT SAY
+        // NOTHING (forester.searchTips has the rule). Before it, two rules
+        // that each failed one kind of tree: until 2026-12-20 a found clade
+        // always kept its tips, so one hit on a node near the root (a host or
+        // a region stated there too) kept the whole tree (Christian: "looks
+        // like it is not working"); then a found clade counted only where no
+        // tip at all was found, so one stray tip hit took a named clade out.
         let order = [];
-        let under = [];
         let stack = [_root];
-        let flags = [false];
         while (stack.length > 0) {
             let n = stack.pop();
-            let u = flags.pop() || ((cladeHits || !n.children) && isNodeFound(n));
             order.push(n);
-            under.push(u);
             if (n.children) {
                 for (let i = n.children.length - 1; i >= 0; --i) {
                     stack.push(n.children[i]);
-                    flags.push(u);
                 }
             }
         }
-        // children before parents: a tip stays where it is a hit or under
-        // one, a clade where any of its children stays
+        // children before parents: a tip stays where a search speaks for
+        // it, a clade where any of its children stays
         let stays = new Set();
         let whole = new Map();
         let kept = new Map();
@@ -11088,7 +11109,7 @@ function (root, d3, forester, phyloXml) {
             let n = order[i];
             if (!n.children) {
                 ++total;
-                if (under[i]) {
+                if (spoken.has(n)) {
                     ++shown;
                     stays.add(n);
                 }
@@ -17603,6 +17624,12 @@ function (root, d3, forester, phyloXml) {
         openPanelSection('Search');   // the tips kept are search A's hits: its navigator has to be visible
         let filterWas = tipFilterLift();
         _foundNodes0 = new Set(result.keptTips);
+        // search B's hits stay hits, and stay shown
+        _tipFilterAsked = {
+            specs: (_foundNodes1 && _foundNodes1.size > 0) ? [currentSearchSpec(1)] : [],
+            combine: 'or',
+            tips: result.keptTips
+        };
         _searchBox0Empty = false;
         _searchHitIndex = -1;
         afterSearch(filterWas);
@@ -17755,6 +17782,7 @@ function (root, d3, forester, phyloXml) {
 
         _foundNodes0 = new Set();
         _foundNodes1 = new Set();
+        _tipFilterAsked = null;
         _searchHitIndex = -1; // new results restart the step-through
         _searchBox0Empty = !aActive;
         _searchBox1Empty = !bActive;
@@ -17773,9 +17801,15 @@ function (root, d3, forester, phyloXml) {
             _foundNodes0 = combined;
             _searchBox0Empty = false;
             _searchBox1Empty = true;
+            _tipFilterAsked = {specs: [specA, specB], combine: combine};
         } else {
             if (aActive) _foundNodes0 = forester.searchWithSpec(_root, specA);
             if (bActive) _foundNodes1 = forester.searchWithSpec(_root, specB);
+            if (aActive || bActive) {
+                _tipFilterAsked = {specs: [specA, specB].filter(function (spec, i) {
+                    return i === 0 ? aActive : bActive;
+                }), combine: 'or'};
+            }
         }
         afterSearch(filterWas);
     }

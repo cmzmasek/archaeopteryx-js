@@ -19,7 +19,7 @@
 //   A (a1 cow, a2 cow)  B (b1 cow, b2 pig)  C (c1 pig, c2 pig, c3 -)  D=cow (d1 pig, d2 pig)
 //   E (e1..e4 cow)  F (f1..f4 pig)                                     17 tips
 //   "cow": a1 a2 b1 e1-e4 (7; the clade D is found too, and its pig tips stay out: the tips decide).
-//   "pig": b2 c1 c2 d1 d2 f1-f4 (9).  "farm": only the clade F states it, so its four tips are shown.
+//   "pig": b2 c1 c2 d1 d2 f1-f4 (9).  "farm": only the clade F states it and its tips state no site, so its four tips are shown, beside a tip hit elsewhere too.
 //
 //   (no query)          the rule, the chip, the layout, the legend, files, the view, a fold, a subtree, a re-rooting
 //   ?layout=circular    the same picture rule in the circular layout
@@ -157,6 +157,20 @@
         await type('farm');
         check('a search that finds no tip, only the clade F: its four tips are shown', same(drawn(), ['f1', 'f2', 'f3', 'f4'])
             && chipText() === '4 of 17 tips shown', drawn().join(' ') + ' / ' + chipText());
+        await type('farm,cow');
+        check('the clade F beside the cow tips found elsewhere: F still stands for its four tips, D (cow itself, its tips pig) for none',
+            same(drawn(), COW.concat(['f1', 'f2', 'f3', 'f4'])) && chipText() === '11 of 17 tips shown', drawn().join(' ') + ' / ' + chipText());
+        // two searches, both required: F by its site, c1 c2 by name, pig everywhere
+        const typeB = async (text) => { const f = byId('sf1'); f.value = text;
+            f.dispatchEvent(new KeyboardEvent('keyup', {key: 'w', bubbles: true})); await settle(); };
+        const combine = async (how) => { const c = byId('scmb'); c.value = how;
+            c.dispatchEvent(new Event('change', {bubbles: true})); await settle(); };
+        await type('farm,c1,c2,cow'); await typeB('pig');
+        check('search B beside A, each on its own: the cow tips, F, and every pig tip', same(drawn(), COW.concat(PIG)), drawn().join(' '));
+        await combine('and');
+        check('A and B: the pig tips A speaks for, the four under F (no node is a hit of both) and c1 c2',
+            same(drawn(), ['c1', 'c2', 'f1', 'f2', 'f3', 'f4']) && chipText() === '6 of 17 tips shown', drawn().join(' ') + ' / ' + chipText());
+        await combine('independent'); await typeB('');
         await type('zebra');
         check('a search without a hit hides nothing, and there is no chip', same(drawn(), ALL) && !chip() && cb().checked, drawn().length);
         await type('cow');

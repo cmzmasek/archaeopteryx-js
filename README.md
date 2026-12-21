@@ -730,10 +730,19 @@ and one stop.
 **Show Only Matches** (under the search boxes) turns the search into a
 filter: while it is ticked and the view holds a hit, every tip that is not a
 hit is taken out of the picture and the tree is laid out on the rest, so
-forty tips out of thirteen thousand fill the window. The tips decide: a hit
-on an internal node (a tree that states a value on its clades too) keeps
-nothing by itself, except where the search found no tip at all, when a found
-clade's tips are the ones shown (not under Inverse). A
+forty tips out of thirteen thousand fill the window. A tip speaks for
+itself, and an ancestor only for the tips that say nothing: a hit on an
+internal node by its name, its taxonomy or a number of its own (branch
+length, confidence, clade size, depth) means the clade, and all its tips
+are shown; a hit there in a metadata or sequence field (a host or a region
+the file states on ancestors too) stands only for the tips below that carry
+nothing in that field, up to the next ancestor stating another value, so an
+ancestor placed in Europe shows no tip sampled in Asia (nor does the set of
+states a reconstruction gives an ancestor, `region_set` beside `region`:
+a tip stating the trait has spoken there too). With two searches
+combined by AND a tip is shown where both speak for it (a clade one names,
+a host the other finds). Under Inverse the tips alone count, and hits that
+speak for no tip hide nothing. A
 clade left with one branch is drawn straight through, every length as it is,
 so each tip keeps its distance from the root; a collapsed clade stays a fold
 where it holds a hit. A chip at the head of the legends, **"40 of 13,246 tips

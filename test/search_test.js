@@ -146,6 +146,7 @@ runTest("phylogeny wrapper skipped  : ", testPhylogenyWrapperNotSearchable);
 runTest("super-root not a tree node : ", testSuperRootNotCountedAsNode);
 runTest("no field prefix in a query  : ", testNoFieldPrefixSyntax);
 runTest("built-in fields by identity: ", testBuiltInFieldsByIdentity);
+runTest("the tips a search speaks for: ", testSearchTips);
 runTest("molecular sequence, as read: ", testMolecularSequenceAsRead);
 
 if (_testFailures > 0) {
@@ -554,6 +555,75 @@ function testNoFieldPrefixSyntax() {
         }
     }
     return true;
+}
+
+// forester.searchTips: the tips a search SPEAKS FOR (Show Only Matches).
+// A tip speaks for itself; a found internal node stands for its whole clade
+// where the field names the clade (name, taxon, size), and otherwise only
+// for the tips below that carry nothing in the field.
+function testSearchTips() {
+    var f = makeTestTree();
+    var b = f.byName;
+    var tips = function (key, mode, value, opts) {
+        return names(forester.searchTips(f.phy, spec(f.phy, key, mode, value, opts)));
+    };
+    // a state, stated on ancestors too: AB is "Europe" above A (Europe) and B (Asia);
+    // CDE is "Europe" above C (Asia) and D, E (nothing)
+    b.AB.properties = [{ref: 'x:Region', value: 'Europe', applies_to: 'node'}];
+    b.A.properties = [{ref: 'x:Region', value: 'Europe', applies_to: 'node'}];
+    b.B.properties.push({ref: 'x:Region', value: 'Asia', applies_to: 'node'});
+    b.CDE.properties = [{ref: 'x:Region', value: 'Europe', applies_to: 'node'}];
+    b.C.properties.push({ref: 'x:Region', value: 'Asia', applies_to: 'node'});
+    // a taxon naming a clade, above tips stating their own species
+    b.AB.taxonomies = [{scientific_name: 'Euarchontoglires'}];
+    var ok = true;
+    var expect = function (what, got, want) {
+        if (got !== want) {
+            console.log('    ' + what + ': got "' + got + '", expected "' + want + '"');
+            ok = false;
+        }
+    };
+    expect('a state: the tips stating it, and the ones stating nothing under an ancestor that does', tips('x:Region', 'contains', 'Europe'), 'A,D,E');
+    expect('... the same through Any Text', tips('Any Text', 'contains', 'Europe'), 'A,D,E');
+    expect('... Asia: its two tips, no ancestor involved', tips('x:Region', 'contains', 'Asia'), 'B,C');
+    expect('a clade by its name: every tip of it, though each has a name of its own', tips('Node Name', 'contains', 'CDE'), 'C,D,E');
+    expect('... through Any Text', tips('Any Text', 'contains', 'CDE'), 'C,D,E');
+    expect('a clade by its taxon, above tips stating their species', tips('Taxonomy Scientific', 'contains', 'Euarchonto'), 'A,B');
+    expect('... through Any Text', tips('Any Text', 'contains', 'Euarchonto'), 'A,B');
+    expect('a named clade beside a stray tip hit: both', tips('Any Text', 'contains', 'CDE,sapiens'), 'A,C,D,E');
+    expect('a state and a tip elsewhere', tips('Any Text', 'contains', 'Asia,sapiens'), 'A,B,C');
+    expect('terms found only in a name and a state together: the node names its clade', tips('Any Text', 'contains', 'AB+Europe'), 'A,B');
+    expect('a clade by its size', tips('Clade Size (tips)', 'eq', '3'), 'C,D,E');
+    expect('a support value: the tips carry none', tips('Confidence', 'ge', '90'), 'A,B');
+    expect('a branch length: the clade on that branch', tips('Branch Length', 'ge', '0.35'), 'C,D,E');
+    expect('a depth: the clades there', tips('Depth from Root', 'eq', '1'), 'A,B,C,D,E');
+    // a state ends at a nearer ancestor stating another: Root says Europe, CDE now Asia
+    f.phy.children[0].properties = [{ref: 'x:Region', value: 'Europe', applies_to: 'node'}];
+    b.CDE.properties = [{ref: 'x:Region', value: 'Asia', applies_to: 'node'}];
+    expect('a nearer ancestor stating another value ends the claim', tips('x:Region', 'contains', 'Europe'), 'A');
+    expect('... and makes its own', tips('x:Region', 'contains', 'Asia'), 'B,C,D,E');
+    b.CDE.properties = [{ref: 'x:Region', value: 'Europe', applies_to: 'node'}];
+    f.phy.children[0].properties = [];
+    // a reconstruction's companion field, on ancestors only: the tips stating the trait have spoken
+    b.CDE.properties.push({ref: 'x:Region_set', value: '{Europe,Asia}', applies_to: 'node'});
+    expect('a trait\'s set of states on an ancestor claims no tip stating the trait', tips('x:Region_set', 'contains', 'Asia'), 'D,E');
+    expect('... through Any Text: the Asia tips, and the two silent in both', tips('Any Text', 'contains', 'Asia'), 'B,C,D,E');
+    b.CDE.properties.pop();
+    // an AND across two state fields is no clade, whatever the node is called
+    b.CDE.properties.push({ref: 'x:Host', value: 'cow', applies_to: 'node'});
+    b.C.properties.push({ref: 'x:Host', value: 'pig', applies_to: 'node'});
+    expect('terms found in two state fields together: only the tips silent in one', tips('Any Text', 'contains', 'Europe+cow'), 'D,E');
+    b.D.properties = [{ref: 'x:Region', value: 'Asia', applies_to: 'node'}, {ref: 'x:Host', value: 'pig', applies_to: 'node'}];
+    expect('... and not a tip stating both otherwise', tips('Any Text', 'contains', 'Europe+cow'), 'E');
+    b.D.properties = undefined;
+    b.CDE.properties.pop();
+    b.C.properties.pop();
+    expect('Inverse: tips only, the ones carrying the field', tips('x:Region', 'contains', 'Europe', {inverse: true}), 'B,C');
+    expect('nothing asked', tips('Any Text', 'contains', ''), '');
+    expect('no hit', tips('Any Text', 'contains', 'zebra'), '');
+    // the found set itself is what it was
+    expect('searchWithSpec is unchanged: nodes, not tips', names(forester.searchWithSpec(f.phy, spec(f.phy, 'x:Region', 'contains', 'Europe'))), 'A,AB,CDE');
+    return ok;
 }
 
 // The viewer's label presets ask "does this tree carry a taxonomy code?" by
