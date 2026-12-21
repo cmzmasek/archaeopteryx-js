@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true">
+  <name>&lt;img src=x onerror="window.__pwned=1"&gt;</name>
+  <description>&lt;script&gt;window.__pwned=2&lt;/script&gt;&lt;img src=x onerror="window.__pwned=3"&gt;</description>
+  <clade>
+    <clade>
+      <name>&lt;img src=x onerror="window.__pwned=4"&gt;</name>
+      <branch_length>0.1</branch_length>
+      <property ref="t:Link" datatype="xsd:string" applies_to="node">javascript:window.__pwned=5</property>
+      <property ref="t:Host" datatype="xsd:string" applies_to="node">&lt;svg onload="window.__pwned=6"&gt;</property>
+    </clade>
+    <clade>
+      <name>plain_b</name>
+      <branch_length>0.2</branch_length>
+      <property ref="t:Link" datatype="xsd:string" applies_to="node">data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;</property>
+      <property ref="t:Host" datatype="xsd:string" applies_to="node">Cow</property>
+    </clade>
+    <clade>
+      <name>plain_c</name>
+      <branch_length>0.3</branch_length>
+      <property ref="t:Host" datatype="xsd:string" applies_to="node">Cow</property>
+    </clade>
+  </clade>
+</phylogeny>
+</phyloxml>

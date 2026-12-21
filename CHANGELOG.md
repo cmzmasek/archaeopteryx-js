@@ -8,6 +8,11 @@ users see a change only when a version is cut.
 ## Unreleased
 
 ### Added
+- **A tree at a web address** on the open page: `open.html?url=<address>` opens the
+  tree there, with the view in the link's hash, and the landing card has a field for
+  an address. While such a tree is open the address bar is a link to it. The browser
+  fetches the file itself (no cookies, no referrer); the address must be https
+  and its server must allow other pages to read the file.
 - **Create tree from the tips shown.** A button under the Show Only Matches
   switch cuts the tips the filter is showing out into a tree of their own,
   which joins the tree menu and opens, as Select Representative Tips does

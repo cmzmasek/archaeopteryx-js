@@ -1,0 +1,176 @@
+<!doctype html>
+<meta charset="utf-8"><title>aptx: a tree opened from a web address (docs/open.html?url=)</title>
+<style>html,body{margin:0;height:100%}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
+<iframe id="f"></iframe>
+<script>
+// docs/open.html opens the tree at a web address: as a link
+// (open.html?url=<address>#<view>) and from the field on its landing card.
+// Driven here as it is served, in a frame. The file is then somebody
+// else's choice, so a hostile one is opened too (?hostile=1).
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const frame = document.getElementById('f');
+    const until = async (f, ms) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = f(); if (v) { return v; } } catch (e) { /* not yet */ } await sleep(100); } return null; };
+    const params = new URLSearchParams(location.search);
+    const here = new URL('.', location.href).href;            // …/test/browser/
+    const abs = (rel) => new URL(rel, here).href;
+    const load = (src) => new Promise((res) => { frame.onload = () => res(); frame.src = src; });
+    const doc = () => frame.contentDocument, win = () => frame.contentWindow;
+    const tips = () => [...doc().querySelectorAll('#phylogram1 svg.aptx-tree g.node')].filter((g) => g.__data__ && !g.__data__.children && !g.__data__._children).length;
+    const drawn = async (n) => until(() => tips() === n, 20000);
+    const err = () => { const e = doc().getElementById('errbox'); return e.style.display === 'block' ? e.textContent : ''; };
+    const urlOf = () => new URLSearchParams(win().location.search).get('url');
+    const type = async (address) => { doc().getElementById('urlBox').value = address; doc().getElementById('urlBtn').click(); };
+    try {
+        if (params.get('hostile')) {
+            await load('../../docs/open.html?url=' + encodeURIComponent(abs('../data/hostile_tree.xml')));
+            check('the hostile file opens as a tree of three tips', await drawn(3), tips());
+            const labels = [...doc().querySelectorAll('#phylogram1 svg.aptx-tree g.node text')].map((t) => t.textContent).join(' | ');
+            check('... its markup is drawn as the text it is', labels.indexOf('<img src') >= 0, labels.slice(0, 80));
+            // the tree's name and description are shown by the "i" dialog
+            const info = [...doc().querySelectorAll('button')].find((b) => /^Tree properties/.test(b.getAttribute('aria-label') || ''));
+            check('the tree properties button is there', !!info);
+            if (info) { info.click(); await sleep(800); }
+            const dlg = doc().querySelector('dialog[open]');
+            check('... and its dialog shows the name as text', !!dlg && dlg.textContent.indexOf('onerror=') >= 0, dlg && dlg.textContent.slice(0, 60));
+            const closer = dlg && dlg.querySelector('button'); if (closer) { closer.click(); }
+            // the hover readout writes the node's data as HTML
+            const g = [...doc().querySelectorAll('#phylogram1 svg.aptx-tree g.node')].find((x) => x.__data__ && /img/.test(x.__data__.name || ''));
+            const r = g.getBoundingClientRect();
+            for (const type of ['mouseover', 'mouseenter', 'mousemove']) {
+                (g.querySelector('circle, path') || g).dispatchEvent(new (win().MouseEvent)(type, {bubbles: true, clientX: r.left + 2, clientY: r.top + 2, view: win()}));
+            }
+            await sleep(600);
+            check('the hover readout shows the node\'s data, markup as text', [...doc().querySelectorAll('body *')].some((e) => e.children.length < 12 && /Host/.test(e.textContent) && /<svg onload=/.test(e.textContent) && getComputedStyle(e).display !== 'none'));
+            check('no element came out of the file: no <img>, no <script>, no handler',
+                doc().querySelectorAll('img[src="x"], svg[onload], #phylogram1 script, dialog script').length === 0);
+            check('nothing of it ran', win().__pwned === undefined, String(win().__pwned));
+            const spans = win().forester.propertySpans('t:Link', 'javascript:window.__pwned=5')
+                .concat(win().forester.propertySpans('t:Link', 'data:text/html,<script>alert(1)<\/script>'));
+            check('a javascript: or data: value is no link', spans.length === 0, spans.length);
+            check('... while an https one is', win().forester.propertySpans('t:Link', 'https://example.org/x').length === 1);
+        } else {
+            // 1. the link, with a view in its hash
+            const first = abs('../../docs/data/apaf.xml');
+            await load('../../docs/open.html?url=' + encodeURIComponent(first) + '#layout=circular');
+            await until(() => tips() > 10, 20000);
+            const n1 = tips();
+            check('open.html?url= draws the tree at the address', n1 > 10, n1 + ' tips');
+            check('... the landing card is gone and the toolbar names the file', doc().getElementById('landing').hidden
+                && /Viewing: apaf\.xml/.test(doc().getElementById('viewingLine').textContent), doc().getElementById('viewingLine').textContent);
+            check('... the view in the link is applied: the layout is circular', await until(() => /layout=circular/.test(win().location.hash), 5000), win().location.hash.slice(0, 60));
+            const turned = () => [...doc().querySelectorAll('#phylogram1 svg.aptx-tree g.node text')].filter((t) => /rotate\((?!0\))/.test(t.getAttribute('transform') || '')).length;
+            check('... (circular is seen in the picture: labels are turned)', turned() > 5, turned());
+            check('... the address still names the tree', urlOf() === first, urlOf());
+            check('... and the field holds it', doc().getElementById('urlBox').value === first);
+
+            // 2. the field: another tree, an address without a scheme
+            doc().getElementById('openAnother').click();
+            await type('../test/data/pdb_links.xml');
+            const second = abs('../data/pdb_links.xml');
+            check('the field opens another tree', await until(() => tips() !== n1 && tips() > 1 && /pdb_links\.xml/.test(doc().getElementById('viewingLine').textContent), 20000), tips() + ' tips');
+            const n2 = tips();
+            await sleep(1200);
+            check('... it is drawn in its own layout, no label turned', turned() === 0, turned());
+            check('... the address now names it, whole', urlOf() === second, urlOf());
+            check('... and the first tree\'s view is not carried over to it', !/layout=circular/.test(win().location.hash), win().location.hash.slice(0, 60));
+
+            // 3. an address with no file behind it: the tree on screen stays
+            doc().getElementById('openAnother').click();
+            await type(abs('../data/no_such_tree.xml'));
+            check('a missing file: the server\'s answer is given', await until(() => /answered 404/.test(err()), 10000), err().slice(0, 90));
+            check('... without the hint about tree formats', err().indexOf('could not be read as') < 0);
+            check('... the tree on screen stays, and so does the address', tips() === n2 && urlOf() === second, tips() + ' / ' + urlOf());
+            check('... the "Fetching" line is cleared', doc().getElementById('urlStatus').textContent === '');
+
+            // 4. not a web address
+            for (const bad of ['javascript:alert(1)', 'file:///etc/hosts', 'data:text/plain,(a,b);', 'ftp://example.org/t.nwk']) {
+                await type(bad);
+                await sleep(300);
+                check('refused, nothing fetched: ' + bad, /is not a web address this page can open/.test(err()) && tips() === n2, err().slice(0, 50));
+            }
+            await type('   ');
+            await sleep(200);
+            check('an empty address says so', /The address is empty/.test(err()), err().slice(0, 40));
+
+            // 5. a server that does not let this page read the file: the same
+            //    server under another name is another origin, and it sends no
+            //    permission
+            const other = second.replace('127.0.0.1', 'localhost');
+            check('(the other origin really is another)', other !== second);
+            await type(other);
+            check('another site without permission: said plainly, with the way out', await until(() => /does not let other web pages read the file\. Download it and drop it here instead\./.test(err()), 10000), err().slice(0, 80));
+            check('... the tree on screen stays', tips() === n2 && urlOf() === second);
+
+            check('(... and that other origin does answer: it is permission that is missing)', await fetch(other, {mode: 'no-cors'}).then(() => true, () => false));
+            await type('https://user:secret@example.org/t.nwk');
+            await sleep(200);
+            check('an address carrying a password is refused before anything is sent', /user name or a password/.test(err()), err().slice(0, 50));
+            check('... and is echoed nowhere', doc().body.textContent.indexOf('secret') < 0 && win().location.href.indexOf('secret') < 0);
+
+            // 5b. a fetch in flight (held back here) is ended only by another tree
+            const realFetch = win().fetch; let release = null;
+            let sent = null;
+            win().fetch = function () { const a = arguments; sent = a[1]; return new Promise((res) => { release = () => res(realFetch.apply(win(), a)); }); };
+            const status = () => doc().getElementById('urlStatus').textContent;
+            await type(first);
+            check('in flight: the page says what it is fetching', /^Fetching .*apaf\.xml/.test(status()), status().slice(0, 60));
+            await type('nonsense:address');           // a refused address
+            win().updateJsonAndRelaunch();            // a config change
+            await sleep(500);
+            check('... a refused address and a config change leave it alone', /^Fetching/.test(status()));
+            check('... the config change kept the address of the tree on screen', urlOf() === second, urlOf());
+            check('... the request carries no cookies and no referrer', !!sent && sent.credentials === 'omit' && sent.referrerPolicy === 'no-referrer', sent && sent.credentials + ' / ' + sent.referrerPolicy);
+            release();
+            check('... and the tree arrives', await until(() => urlOf() === first && /apaf\.xml/.test(doc().getElementById('viewingLine').textContent), 15000), urlOf());
+            check('... the line is cleared', status() === '');
+            doc().getElementById('openAnother').click();
+            await type(second);
+            check('in flight again', /^Fetching .*pdb_links/.test(status()));
+            doc().getElementById('pasteBox').value = '((A:1,B:1):1,(C:1,D:1):1,(E:2,F:2):1);';
+            doc().getElementById('pasteBtn').click();
+            check('a pasted tree ends it: the line is cleared at once', await drawn(6) && status() === '', tips() + ' / ' + status());
+            release(); await sleep(1500);
+            check('... and the fetched tree does not come in over it', tips() === 6 && urlOf() === null && !/pdb_links/.test(doc().getElementById('viewingLine').textContent), tips() + ' / ' + urlOf());
+            check('... nor does an error about it', err() === '' && doc().getElementById('landing').hidden, err().slice(0, 60));
+            check('... the field names no address now', doc().getElementById('urlBox').value === '');
+            win().fetch = realFetch;
+            await type(second);
+            await until(() => urlOf() === second, 15000);
+            // give the tree on screen a view, so its loss would show
+            win().history.replaceState(null, '', win().location.pathname + win().location.search + '#layout=circular');
+            const hashBefore = win().location.hash;
+
+            // 6. a file that is no tree
+            await type(abs('open_url.html'));
+            check('a page that is no tree: the parser\'s refusal, with the hint', await until(() => /could not be read as/.test(err()) || /fewer than two tips/.test(err()), 10000), err().slice(0, 70));
+            check('... the address still names the tree on screen, with its view', urlOf() === second && win().location.hash === hashBefore && hashBefore !== '', urlOf() + win().location.hash);
+            await type('127.0.0.1:1/t.nwk');   // no scheme: read as https://127.0.0.1:1/…, not against this page
+            check('an address without a scheme is taken as https, not as a file beside this page', await until(() => /Could not read https:\/\/127\.0\.0\.1:1\/t\.nwk/.test(err()), 10000), err().slice(0, 60));
+
+            // 7. a pasted tree takes the address off: the link would lie
+            doc().getElementById('pasteBox').value = '((A:1,B:1):1,(C:1,D:1):1,E:2);';
+            doc().getElementById('pasteBtn').click();
+            check('a pasted tree opens', await drawn(5), tips());
+            check('... and the address names no file any more', urlOf() === null, win().location.search);
+
+            // 8. the link again, same tree: its hash view survives a reload
+            await load('about:blank');
+            await load('../../docs/open.html?url=' + encodeURIComponent(first) + '#layout=unrooted');
+            // in the unrooted layout a hidden label takes its group with it:
+            // the tips are counted in the data
+            const inData = () => { let r = doc().querySelector('#phylogram1 svg.aptx-tree g.node').__data__; while (r.parent) { r = r.parent; } return win().forester.getAllExternalNodes(r).length; };
+            await until(() => inData() === n1, 20000);
+            await sleep(1500);
+            check('the link opened afresh: the same tree, its own view', inData() === n1 && /layout=unrooted/.test(win().location.hash), inData() + ' of ' + n1 + ' ' + win().location.hash.slice(0, 50));
+        }
+    } catch (e) {
+        check('the harness ran to its end', false, e && e.message);
+    }
+    window.__benchResult = {report: out.join('\n'), failures: failures};
+    window.__benchDone = true;
+}());
+</script>

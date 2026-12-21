@@ -663,6 +663,26 @@ The grouping and the tips kept are the desktop's: they match its own results
 on 129 generated trees in 5,666 settings (`test/fixtures/rep-contract.tsv`,
 made by running the desktop's code).
 
+## A tree at a web address
+
+The [open page](https://cmzmasek.github.io/archaeopteryx-js/open.html) opens a tree
+straight from a web address, typed into its *open a tree from a web address* field or
+given in a link:
+
+```
+https://cmzmasek.github.io/archaeopteryx-js/open.html?url=https://example.org/trees/my_tree.xml
+```
+
+Every format the page reads is read this way, and the view travels in the link's hash as
+it does elsewhere (`…?url=…#layout=circular&colorBy=…`), so a link can show a tree exactly
+as you left it: the address bar is that link while the tree is open, and copying it from
+there is the safe way to make one (an address holding `&`, `#` or `+` must be
+percent-encoded inside `?url=`, which the page does). The browser fetches
+the file itself; nothing passes through a server of ours, and no cookies or referrer are
+sent. The address must be `https://` (a browser lets an https page read nothing from `http://`), and **its server must allow other web
+pages to read the file** (CORS): GitHub's raw files and gists do, many others do not, and
+then the page says so and the file has to be downloaded and dropped in.
+
 ## Metadata tables
 
 A **metadata table** adds data to a tree's tips: tab-, comma- or semicolon-separated text, a header

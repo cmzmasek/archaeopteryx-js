@@ -177,6 +177,51 @@
         #pasteBtn:hover {
             background: #eaf4ff;
         }
+        #landing .urlwrap {
+            border-top: 1px solid #e2e8ee;
+            margin-top: 14px;
+            padding-top: 14px;
+        }
+        #landing .urlwrap label {
+            display: block;
+            color: #5b6b78;
+            font-size: 13.5px;
+            margin-bottom: 6px;
+        }
+        #landing .urlrow {
+            display: flex;
+            gap: 8px;
+        }
+        #urlBox {
+            flex: 1;
+            min-width: 0;
+            box-sizing: border-box;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            border: 1px solid #e2e8ee;
+            border-radius: 6px;
+            padding: 7px 8px;
+        }
+        #urlBtn {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #2590fd;
+            background: #fff;
+            border: 1px solid #2590fd;
+            border-radius: 6px;
+            padding: 6px 16px;
+            cursor: pointer;
+        }
+        #urlBtn:hover {
+            background: #eaf4ff;
+        }
+        #urlStatus {
+            margin: 6px 0 0;
+            min-height: 1.2em;
+            color: #5b6b78;
+            font-size: 12.5px;
+            overflow-wrap: anywhere;
+        }
         .orexample {
             margin-left: 10px;
             font-size: 13px;
@@ -412,8 +457,18 @@
             <span class="orexample">or <a href="#" id="exampleLink">try an example</a></span>
         </div>
 
+        <div class="urlwrap">
+            <label for="urlBox">…or open a tree from a web address:</label>
+            <div class="urlrow">
+                <input type="url" id="urlBox" spellcheck="false" autocomplete="off" placeholder="https://…">
+                <button id="urlBtn" type="button">Open</button>
+            </div>
+            <p id="urlStatus"></p>
+        </div>
+
         <p class="privacy">&#128274;&nbsp;Your tree is read locally, in this browser tab.
-            Nothing is uploaded — this page has no server.</p>
+            Nothing is uploaded — this page has no server. A tree opened from a web address
+            is fetched by your browser straight from that address.</p>
         <p class="alldemos"><a href="index.html">← all demos</a> &nbsp;·&nbsp;
             <a href="#" id="expertToggleL">Expert options</a> <span style="color:#8a99a6">(for web developers)</span></p>
     </div>
@@ -444,6 +499,7 @@
     var loadSeq = 0;     // drops a slow file read finishing after a newer pick
     var lastFileName = null;   // what is on screen, for config relaunches
     var lastText = null;
+    var lastUrl = null;        // the web address the tree on screen came from, if any
     var lastGoodConfig = null; // restores the view when a new config throws
 
     var landing = document.getElementById('landing');
@@ -452,7 +508,9 @@
     var errbox = document.querySelector('#landing #errbox');
     var viewingLine = document.getElementById('viewingLine');
 
-    function showError(msg) {
+    // `fetching`: the trouble is in getting the file, not in reading it as a
+    // tree, so the hint about tree formats is left off.
+    function showError(msg, fetching) {
         var xpBox = document.getElementById('xpErr');
         if (!msg) {
             errbox.style.display = 'none';
@@ -470,12 +528,14 @@
             return;
         }
         errbox.textContent = msg;
-        var hint = document.createElement('span');
-        hint.className = 'hint';
-        hint.textContent = 'The tree could not be read as Newick/NH, NHX, Nexus, phyloXML or '
-            + 'Auspice JSON. If you think this is a bug in Archaeopteryx.js, please report it '
-            + 'together with the message above and (if possible) the file itself.';
-        errbox.appendChild(hint);
+        if (!fetching) {
+            var hint = document.createElement('span');
+            hint.className = 'hint';
+            hint.textContent = 'The tree could not be read as Newick/NH, NHX, Nexus, phyloXML or '
+                + 'Auspice JSON. If you think this is a bug in Archaeopteryx.js, please report it '
+                + 'together with the message above and (if possible) the file itself.';
+            errbox.appendChild(hint);
+        }
         errbox.style.display = 'block';
         // an error means the landing card is the place to be
         landing.hidden = false;
@@ -534,10 +594,10 @@
         pendingMetadata = {name: fileName || 'pasted table', text: text};
         if (lastText !== null) {
             ++loadSeq;
-            openTree(lastFileName, lastText);   // relaunch: the join happens in openTreeNow
+            openTree(lastFileName, lastText, lastUrl);   // relaunch: the join happens in openTreeNow
         } else {
             describeMetadata(null);
-            showError('Metadata table "' + pendingMetadata.name + '" is ready and will be joined to the next tree you open.');
+            showError('Metadata table "' + pendingMetadata.name + '" is ready and will be joined to the next tree you open.', true);
         }
     }
 
@@ -560,7 +620,10 @@
             + (report.unmatchedTips.length > 12 ? ', …' : '') : '');
     }
 
-    function openTree(fileName, text) {
+    // `url`: the web address the text was fetched from, when it was -- the
+    // page's own address then carries it (?url=), so the address bar is a
+    // link to this tree; a tree from a file or the paste box takes it off.
+    function openTree(fileName, text, url) {
         showError('');
         if (looksLikeTable(text)) {
             openMetadata(fileName, text);
@@ -578,29 +641,42 @@
             archaeopteryx.busy(document.body,
                 'Reading ' + (fileName || 'pasted tree'), mb + ' MB',
                 function () {
-                    openTreeNow(fileName, text);
+                    openTreeNow(fileName, text, url);
                 });
             return;
         }
-        openTreeNow(fileName, text);
+        openTreeNow(fileName, text, url);
     }
 
-    function openTreeNow(fileName, text) {
+    // The page's query with ?url= naming `url`, or without it.
+    function searchNaming(url) {
+        var q = new URLSearchParams(window.location.search);
+        if (url) {
+            q.set('url', url);
+        } else {
+            q.delete('url');
+        }
+        var t = q.toString();
+        return t ? '?' + t : '';
+    }
+
+    function openTreeNow(fileName, text, url) {
         var config = currentConfig();
         // The view rides in the URL hash, as on demo.html: reopening the
         // same file at that address brings the view back, and every change
         // rewrites the hash. A DIFFERENT file starts without one -- a view
         // names nodes by their position, which would be some other clade
         // here.
-        if (lastText !== null && text !== lastText && window.location.hash) {
-            history.replaceState(null, '', window.location.pathname + window.location.search);
-        }
-        var view = archaeopteryx.decodeViewState(window.location.hash);
+        // Dropped only once the new tree is accepted: a file that turns
+        // out to be no tree leaves the one on screen with its view.
+        var another = lastText !== null && text !== lastText;
+        var view = another ? null : archaeopteryx.decodeViewState(window.location.hash);
         if (view) {
             config.view = view;
         }
+        var search = searchNaming(url);
         config.onViewChange = function (state, encoded) {
-            history.replaceState(null, '', window.location.pathname + window.location.search + (encoded ? '#' + encoded : ''));
+            history.replaceState(null, '', window.location.pathname + search + (encoded ? '#' + encoded : ''));
         };
         var trees;
         try {
@@ -618,6 +694,9 @@
             showError('The input parsed, but fewer than two tips were found '
                 + '— it does not look like a phylogenetic tree.');
             return;
+        }
+        if (another && window.location.hash) {
+            history.replaceState(null, '', window.location.pathname + window.location.search);
         }
         var metadataReport = null;
         if (pendingMetadata) {
@@ -654,7 +733,12 @@
         }
         lastFileName = fileName;
         lastText = text;
+        lastUrl = url || null;
+        document.getElementById('urlBox').value = lastUrl || '';   // the field names the tree on screen, or nothing
         lastGoodConfig = config;
+        if (search !== window.location.search) {
+            history.replaceState(null, '', window.location.pathname + search + window.location.hash);
+        }
         landing.hidden = true;
         toolbar.hidden = false;
         viewingLine.textContent = 'Viewing: ' + (fileName || 'pasted tree')
@@ -670,6 +754,9 @@
         var seq = ++loadSeq;
         f.text().then(function (text) {
             if (seq === loadSeq) {
+                if (!looksLikeTable(text)) {
+                    cancelFetch();   // a tree: it takes the place of the one being fetched
+                }
                 openTree(f.name, text);
             }
         }, function () {
@@ -678,6 +765,122 @@
             }
         });
     }
+
+    // ---- a tree at a web address -----------------------------------------
+    // open.html?url=<address>, or the field on the landing card. The
+    // browser fetches the file itself (this page has no server), so the
+    // other server must allow pages of other sites to read it (CORS); where
+    // it does not, the browser says nothing more than "failed", and neither
+    // can this page. http and https only; an address without a scheme is
+    // read against this page's own. No cookies and no referrer are sent:
+    // the address may be somebody else's choice (a link), and where the
+    // reader came from is not that server's business.
+    var urlStatus = document.getElementById('urlStatus');
+
+    function nameOfAddress(u) {
+        var parts = u.pathname.split('/').filter(function (x) { return x; });
+        var last = parts.length ? parts[parts.length - 1] : u.hostname;
+        try {
+            return decodeURIComponent(last);
+        } catch (e) {
+            return last;
+        }
+    }
+
+    // The one fetch in flight. It is ended only by what opens ANOTHER tree
+    // (a second address, a file, the paste box): a config change or a
+    // metadata table arriving meanwhile leaves it alone.
+    var fetching = null;
+
+    function cancelFetch() {
+        if (fetching) {
+            fetching.abort();
+            fetching = null;
+            urlStatus.textContent = '';
+        }
+    }
+
+    // What was typed or linked, as an address: "example.org/t.nwk" means
+    // https://example.org/t.nwk; one starting with "/" or "." is read
+    // against this page's own address.
+    function addressOf(given) {
+        var t = given;
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(t) && !/^[./]/.test(t)) {
+            t = 'https://' + t;
+        }
+        try {
+            return new URL(t, window.location.href);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function openUrl(address) {
+        showError('');
+        var given = (address || '').trim();
+        if (!given) {
+            showError('The address is empty. Paste the web address of a tree file.', true);
+            return;
+        }
+        var u = addressOf(given);
+        if (!u || (u.protocol !== 'http:' && u.protocol !== 'https:')) {
+            showError('"' + given + '" is not a web address this page can open: it must start with https:// or http://.', true);
+            return;
+        }
+        if (u.username || u.password) {
+            showError('An address with a user name or a password in it is not opened.', true);
+            return;
+        }
+        if (window.location.protocol === 'https:' && u.protocol === 'http:'
+            && u.hostname !== 'localhost' && u.hostname !== '127.0.0.1') {
+            showError('This page is served over https, and a browser does not let such a page read an http:// address.'
+                + ' Try the address with https://, or download the file and drop it here.', true);
+            return;
+        }
+        cancelFetch();
+        ++loadSeq;   // beats any file read still in flight
+        var mine = fetching = new AbortController();
+        urlStatus.textContent = 'Fetching ' + u.href + ' …';
+        var done = function (fn) {
+            if (fetching === mine) {
+                fetching = null;
+                urlStatus.textContent = '';
+                fn();
+            }
+        };
+        var unreachable = function () {
+            done(function () {
+                showError('Could not read ' + u.href + '. Either the address could not be reached, or its server'
+                    + ' does not let other web pages read the file. Download it and drop it here instead.', true);
+            });
+        };
+        // the failure branches are the fetch's own: whatever openTree may
+        // throw is not reported as a server that could not be reached
+        fetch(u.href, {credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'follow', signal: mine.signal}).then(function (r) {
+            if (!r.ok) {
+                done(function () {
+                    showError('The server at ' + u.host + ' answered ' + r.status
+                        + (r.statusText ? ' (' + r.statusText + ')' : '') + ' for ' + u.href + '.', true);
+                });
+                return;
+            }
+            r.text().then(function (text) {
+                done(function () {
+                    openTree(nameOfAddress(u), text, u.href);
+                });
+            }, unreachable);
+        }, unreachable);
+    }
+
+    document.getElementById('urlBtn').addEventListener('click', function () {
+        openUrl(document.getElementById('urlBox').value);
+    });
+    document.getElementById('urlBox').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            openUrl(this.value);
+        }
+    });
 
     document.getElementById('fileInput').addEventListener('change', function () {
         if (this.files && this.files[0]) {
@@ -705,6 +908,7 @@
 
     document.getElementById('pasteBtn').addEventListener('click', function () {
         ++loadSeq;   // a click beats any file read still in flight
+        cancelFetch();
         openTree('', document.getElementById('pasteBox').value);
     });
 
@@ -713,6 +917,7 @@
         var example = '((Human:0.06,Chimp:0.05):0.02,(Mouse:0.30,Rat:0.28):0.09,Dog:0.25);';
         document.getElementById('pasteBox').value = example;
         ++loadSeq;   // beats any file read still in flight
+        cancelFetch();
         openTree('', example);
     });
 
@@ -815,7 +1020,7 @@
             JSON.stringify(currentConfig(), null, 2);
         if (lastText !== null) {
             ++loadSeq;
-            openTree(lastFileName, lastText);
+            openTree(lastFileName, lastText, lastUrl);
         }
     }
 
@@ -981,6 +1186,15 @@
     });
 
     buildExpertControls();
+
+    // a link to a tree: open.html?url=<address>#<view>
+    (function () {
+        var asked = new URLSearchParams(window.location.search).get('url');
+        if (asked) {
+            document.getElementById('urlBox').value = asked;
+            openUrl(asked);
+        }
+    }());
 
     // Drag-and-drop works everywhere on the page, landing card or tree view.
     var overlay = document.getElementById('dropOverlay');
