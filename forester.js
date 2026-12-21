@@ -1374,6 +1374,75 @@
         return (name === null || name === undefined) ? null : String(name).replace(/\.[^.]{1,5}$/, '');
     };
 
+    // A SEARCH IN WORDS, for the provenance of a tree made from the tips a
+    // search showed (forester.filteredTreeDescription). The mode words are
+    // the search panel's own, so the sentence reads as the panel does.
+    const SEARCH_MODE_TEXT = {
+        contains: 'contains', starts_with: 'starts with', ends_with: 'ends with',
+        whole_word: 'whole word', regex: 'regex',
+        eq: 'equals', ne: 'not equal', lt: 'less than', le: 'at most',
+        gt: 'greater than', ge: 'at least', range: 'range'
+    };
+
+    forester.searchSpecText = function (spec) {
+        if (!spec || !spec.field) {
+            return '';
+        }
+        let v = (spec.value === null || spec.value === undefined) ? '' : String(spec.value).trim();
+        if (v.length < 1) {
+            return '';
+        }
+        let value = '"' + v + '"';
+        if (spec.mode === 'range') {
+            let v2 = (spec.value2 === null || spec.value2 === undefined) ? '' : String(spec.value2).trim();
+            value = value + ' to "' + v2 + '"';
+        }
+        let how = [SEARCH_MODE_TEXT[spec.mode] || String(spec.mode || '')];
+        if (spec.caseSensitive === true) {
+            how.push('case-sensitive');
+        }
+        if (spec.inverse === true) {
+            how.push('inverted');
+        }
+        return value + ' in ' + spec.field.label + ' (' + how.join(', ') + ')';
+    };
+
+    // The name of a tree cut out of the tips a search showed: the parent's
+    // name and the count, beside representativeTreeName's "_40reps".
+    forester.filteredTreeName = function (parentName, count) {
+        let stripped = forester.stripShortExtension(parentName);
+        return (stripped ? stripped : 'tree') + '_' + count + (count === 1 ? 'tip' : 'tips');
+    };
+
+    // Its provenance, written into the new tree's description: which search
+    // showed the tips, and what it was cut from.
+    // `representatives` says the tips shown were chosen by Select
+    // Representative Tips (with or without a search beside it): what showed
+    // them is named, never called a search it was not.
+    forester.filteredTreeDescription = function (specs, combine, count, parentName, parentTipCount, representatives) {
+        let texts = (specs || []).map(forester.searchSpecText).filter(function (t) {
+            return t.length > 0;
+        });
+        let search;
+        if (texts.length === 0) {
+            search = representatives === true ? 'representative-tip selection' : 'a search';
+        } else if (texts.length === 1) {
+            search = 'the search for ' + texts[0];
+        } else if (combine === 'and') {
+            search = 'the searches for ' + texts[0] + ' AND ' + texts[1];
+        } else if (combine === 'or') {
+            search = 'the searches for ' + texts[0] + ' OR ' + texts[1];
+        } else {
+            search = 'the searches for ' + texts[0] + ' and for ' + texts[1];
+        }
+        if (representatives === true && texts.length > 0) {
+            search = 'representative-tip selection and ' + search;
+        }
+        return 'Kept the ' + count + (count === 1 ? ' tip' : ' tips') + ' shown by ' + search
+            + ' in tree named "' + (parentName ? parentName : 'tree') + '" with '
+            + parentTipCount + (parentTipCount === 1 ? ' tip.' : ' tips.');
+    };
+
     /**
      * The desktop's name for a tree of representative tips: the parent's name
      * without its file suffix, then the count -- mammals_233reps, _1rep --

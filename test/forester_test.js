@@ -118,6 +118,7 @@ runTest("representative tips       : ", testRepresentativeDesktopUnitTests);
 runTest("representatives contract  : ", testRepresentativeDesktopContract);
 runTest("representatives extracted : ", testRepresentativeExtraction);
 runTest("representatives texts     : ", testRepresentativeTexts);
+runTest("filtered-tree texts      : ", testFilteredTreeTexts);
 
 // ---- representative tips ----------------------------------------------------
 
@@ -496,6 +497,49 @@ function testRepresentativeExtraction() {
     } catch {
         return true;
     }
+}
+
+// The texts of a tree cut out of the tips a search showed: its name beside
+// a representatives tree's, and a provenance sentence naming the search.
+function testFilteredTreeTexts() {
+    var name = forester.filteredTreeName;
+    var desc = forester.filteredTreeDescription;
+    var spec = function (label, mode, value, opts) {
+        return Object.assign({field: {label: label}, mode: mode, value: value}, opts || {});
+    };
+    var host = spec('Any Text', 'contains', 'cow');
+    var year = spec('Year', 'range', '2003', {value2: '2009'});
+    var cases = [
+        [name('swine_flu', 40), 'swine_flu_40tips'],
+        [name('swine_flu', 1), 'swine_flu_1tip'],
+        [name('mammals.xml', 233), 'mammals_233tips'],
+        [name(null, 3), 'tree_3tips'],
+        [forester.searchSpecText(host), '"cow" in Any Text (contains)'],
+        [forester.searchSpecText(spec('Host', 'whole_word', 'cow', {caseSensitive: true, inverse: true})),
+            '"cow" in Host (whole word, case-sensitive, inverted)'],
+        [forester.searchSpecText(year), '"2003" to "2009" in Year (range)'],
+        [forester.searchSpecText(spec('Host', 'contains', '')), ''],
+        [forester.searchSpecText(null), ''],
+        [desc([host], 'independent', 40, 'swine_flu', 13246),
+            'Kept the 40 tips shown by the search for "cow" in Any Text (contains) in tree named "swine_flu" with 13246 tips.'],
+        [desc([host], 'independent', 1, 'swine_flu', 2),
+            'Kept the 1 tip shown by the search for "cow" in Any Text (contains) in tree named "swine_flu" with 2 tips.'],
+        [desc([host, year], 'and', 7, 'x', 20).indexOf('the searches for "cow" in Any Text (contains) AND "2003" to "2009" in Year (range) in') > 0, true],
+        [desc([host, year], 'or', 7, 'x', 20).indexOf('(contains) OR "2003"') > 0, true],
+        [desc([host, year], 'independent', 7, 'x', 20).indexOf('(contains) and for "2003"') > 0, true],
+        // a box emptied since the filter was made: the sentence still reads
+        [desc([spec('Host', 'contains', '')], 'independent', 7, null, 20),
+            'Kept the 7 tips shown by a search in tree named "tree" with 20 tips.'],
+        // the tips kept by Select Representative Tips are not called a search
+        [desc([], 'independent', 5, 'x', 20, true),
+            'Kept the 5 tips shown by representative-tip selection in tree named "x" with 20 tips.'],
+        [desc([host], 'independent', 5, 'x', 20, true).indexOf('by representative-tip selection and the search for "cow"') > 0, true]
+    ];
+    var bad = cases.filter(function (c) { return c[0] !== c[1]; });
+    if (bad.length > 0) {
+        return repFail(bad.length + ' texts differ, first: ' + JSON.stringify(bad[0][0]) + ' vs ' + JSON.stringify(bad[0][1]));
+    }
+    return true;
 }
 
 // The desktop's texts, which print numbers the Java way: its

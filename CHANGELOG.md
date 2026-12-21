@@ -8,6 +8,14 @@ users see a change only when a version is cut.
 ## Unreleased
 
 ### Added
+- **Create tree from the tips shown.** A button under the Show Only Matches
+  switch cuts the tips the filter is showing out into a tree of their own,
+  which joins the tree menu and opens, as Select Representative Tips does
+  with the tips it keeps: named `<parent>_40tips`, its description naming
+  the search it came from, a clade left with one branch having its lengths
+  summed into the branch above. The tree it came from is left as it is. New
+  `forester.filteredTreeName`, `forester.filteredTreeDescription` and
+  `forester.searchSpecText`.
 - **Show Only Matches: the search as a filter.** A new checkbox under the
   search boxes takes every tip that is not a hit out of the picture and lays
   the tree out on the rest; a tip speaks for itself and an ancestor only

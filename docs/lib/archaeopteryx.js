@@ -541,6 +541,7 @@ function (root, d3, forester, phyloXml) {
     const SEARCH_NAV_LABEL = 'searchnavlabel';
     const SEARCH_OPTIONS_CASE_SENSITIVE_CB = 'so_cs_cb';
     const SEARCH_OPTIONS_GROUP = 'search_opts_g';
+    const FILTERED_TREE_BUTTON = 'filt_tree_b';
     const SEARCH_OPTIONS_NEGATE_RES_CB = 'so_neg_cb';
     const SEARCH_OPTIONS_ONLY_MATCHES_CB = 'so_only_cb';
     const SEARCH_FIELD_SELECT_0 = 'sfs0';
@@ -17636,6 +17637,73 @@ function (root, d3, forester, phyloXml) {
         updateSearchHitNavigation();
     }
 
+    const FILTERED_TREE_BUTTON_TOOLTIP = 'cut the tips shown out into a new tree, added to the tree menu and opened'
+        + ' (this tree is left as it is)';
+
+    const FILTERED_TREE_IN_SUBTREE = 'return to the whole tree to create a tree from the tips shown';
+
+    function filteredTreeBlockedReason() {
+        if (_in_subtree) {
+            return FILTERED_TREE_IN_SUBTREE;
+        }
+        if (!_tipFilter) {
+            // a refusal that still says what the control is: it is the
+            // wording the control reference reads off the demos
+            return 'cut the tips shown out into a new tree: tick Show Only Matches first, so that a search'
+                + ' is holding tips back';
+        }
+        return null;
+    }
+
+    // "Create tree from the tips shown": the tips in the picture cut out
+    // into a tree of their own, as Select Representative Tips does with the
+    // tips it keeps -- the filter is a drawing, and this is how it is kept.
+    // The tips come from the NARROWED tree (what is drawn, a fold's tips
+    // included), the cut from the WHOLE one, so a clade left with one branch
+    // has its lengths summed into the branch above rather than becoming a
+    // chain of single-child nodes. This tree, and its filter, are left as
+    // they are.
+    function filteredTreeButtonPressed() {
+        if (filteredTreeBlockedReason()) {
+            return;
+        }
+        let shown = [];
+        forester.preOrderTraversalAll(_root, function (n) {
+            if (!n.children || n.children.length === 0) {
+                shown.push(n);
+            }
+        });
+        if (shown.length < 1) {
+            return;
+        }
+        let phy = _treeData;
+        let parentName = (typeof phy.name === 'string' && phy.name.length > 0) ? phy.name : null;
+        // what the filter was MADE of, never the boxes as they stand: a
+        // combined search leaves box B's state saying "empty", and the tips
+        // kept as representatives are no search at all
+        let asked = _tipFilterAsked || {specs: [], combine: 'independent'};
+        let specs = asked.specs || [];
+        let combine = asked.combine || 'independent';
+        let representatives = !!(asked.tips && asked.tips.length > 0);
+        let copy = readWholeTree(function () {
+            return forester.copyTreeKeepingTips(phy, shown);
+        });
+        forester.preOrderTraversalAll(copy, function (n) {
+            VIEW_NODE_FIELDS.forEach(function (f) {
+                delete n[f];
+            });
+        });
+        forester.addParents(copy);
+        copy.name = forester.filteredTreeName(parentName, shown.length);
+        let provenance = forester.filteredTreeDescription(specs, combine, shown.length,
+            forester.stripShortExtension(parentName), _tipFilter.total, representatives);
+        copy.description = copy.description ? copy.description + ' ' + provenance : provenance;
+        _trees.push(copy);
+        // as a representatives tree is opened: this tree's geometry, and the
+        // tree it came from is remembered as it stands
+        switchToTree(_trees.length - 1, null);
+    }
+
     // The desktop's summary, and its offer of a new tree of the tips kept.
     function showRepresentativesResult(phy, result, byCutoff, cutoff, target, pick) {
         let shell = makeDialogShell(REPRESENTATIVES_DIALOG, 'Representative tips selected', 360);
@@ -22687,6 +22755,7 @@ function (root, d3, forester, phyloXml) {
         on(SEARCH_OPTIONS_CASE_SENSITIVE_CB, 'click', searchOptionsCaseSenstiveCbClicked);
         on(SEARCH_OPTIONS_NEGATE_RES_CB, 'click', searchOptionsNegateResultCbClicked);
         on(SEARCH_OPTIONS_ONLY_MATCHES_CB, 'click', searchOptionsOnlyMatchesCbClicked);
+        on(FILTERED_TREE_BUTTON, 'click', filteredTreeButtonPressed);
 
         on(RESET_SEARCH_A_BTN, 'click', resetSearch0);
         on(RESET_SEARCH_B_BTN, 'click', resetSearch1);
@@ -23440,6 +23509,11 @@ function (root, d3, forester, phyloXml) {
             h = h.concat(makeCheckboxItem('Inverse', SEARCH_OPTIONS_NEGATE_RES_CB, 'select the nodes that do NOT match'));
             h = h.concat(makeCheckboxItem('Show Only Matches', SEARCH_OPTIONS_ONLY_MATCHES_CB, 'to take every tip that does not match out of the picture, and lay the tree out on the ones that do (the tree itself is not changed)'));
             h = h.concat('</div>');
+            // greyed until the filter holds something back, as the panel
+            // greys Uncollapse all and Re-root (updateButtonEnabledState)
+            h = h.concat('<input type="button" class="aptx-widebtn" value="Create tree from the tips shown" name="'
+                + FILTERED_TREE_BUTTON + '" id="' + FILTERED_TREE_BUTTON + '" title="'
+                + FILTERED_TREE_BUTTON_TOOLTIP + '">');
             return h;
         }
 
@@ -23706,6 +23780,18 @@ function (root, d3, forester, phyloXml) {
                 || (_in_subtree ? 'return to the whole tree to re-root it'
                     : (bestClockRootOffered() ? 're-root the tree: MAD, midpoint or the best clock root'
                         : 're-root the tree: MAD or midpoint'));
+        }
+        let filtButton = byId(FILTERED_TREE_BUTTON);
+        if (filtButton) {
+            // the button exists only while tips are held back: it is the one
+            // moment when "the tips shown" names something smaller than the tree
+            let filtBlocked = filteredTreeBlockedReason();
+            if (filtBlocked) {
+                disableButton(filtButton);
+            } else {
+                enableButton(filtButton);
+            }
+            filtButton.title = filtBlocked || FILTERED_TREE_BUTTON_TOOLTIP;
         }
         let repsButton = byId(REPRESENTATIVES_BUTTON);
         if (repsButton) {

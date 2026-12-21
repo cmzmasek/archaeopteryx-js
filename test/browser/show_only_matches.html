@@ -92,6 +92,9 @@
         const F = dataOf('F'), C = dataOf('C');   // found now: a walk of the tree does not reach what the switch has taken out
 
         check('Show Only Matches is offered in the Search section, unticked; no chip', !!cb() && !cb().checked && !chip());
+        check('... and "Create tree from the tips shown" is there, greyed while nothing is held back',
+            !!byId('filt_tree_b') && byId('filt_tree_b').disabled === true
+            && /tick Show Only Matches first/.test(byId('filt_tree_b').title), byId('filt_tree_b').title);
         check('the fixture: 17 tips drawn', same(drawn(), ALL), drawn().length);
         if (layout !== 'rectangular') {
             cb().click(); await sleep(200);
@@ -200,9 +203,47 @@
         viewer.applyViewState(Object.assign({}, viewer.getViewState(), {collapsed: [], subtree: C.viewId})); await settle();
         check('in the subtree view of C: c1 and c2, "2 of 3 tips shown"', same(drawn(), ['c1', 'c2']) && chipText() === '2 of 3 tips shown',
             drawn().join(' ') + ' / ' + chipText());
+        check('... and "Create tree from the tips shown" is offered but refused there', !!byId('filt_tree_b')
+            && byId('filt_tree_b').disabled === true && /return to the whole tree/.test(byId('filt_tree_b').title), byId('filt_tree_b').title);
         const back = Object.assign({}, viewer.getViewState()); delete back.subtree;
         viewer.applyViewState(back); await settle();
         check('back in the whole tree: the nine pig tips', same(drawn(), PIG) && chipText() === '9 of 17 tips shown', drawn().join(' '));
+
+        // ---- the tips shown, cut out into a tree of their own ----
+        const btn = () => byId('filt_tree_b');
+        const dataRoot = () => { let n = qa('g.node')[0].__data__; while (n.parent) { n = n.parent; } return n; };
+        const distOf = (root, name) => { let x = null, d = 0;
+            forester.preOrderTraversalAll(root, (k) => { if (k.name === name) { x = k; } });
+            while (x && x.parent) { d += (x.branch_length || 0); x = x.parent; } return d; };
+        const b2Was = distOf(treeRoot, 'b2'), d1Was = distOf(treeRoot, 'd1');
+        check('while tips are held back the button is enabled', !!btn() && btn().disabled === false);
+        btn().click(); await settle(); await sleep(300);
+        check('a second tree is in the picker and open', viewer.getTreeCount() === 2 && viewer.getTreeIndex() === 1,
+            viewer.getTreeCount() + ' / ' + viewer.getTreeIndex());
+        check('... named for its tip count', [...byId('tree_select').options].map((o) => o.textContent).join(' | ') === 'Tree 1 | tree_9tips',
+            [...byId('tree_select').options].map((o) => o.textContent).join(' | '));
+        check('... its description names the search it came from',
+            /^Kept the 9 tips shown by the search for "pig" in Any Text \(contains\) in tree named "tree" with 17 tips\.$/
+                .test(q('.aptx-tree-descr').textContent.trim()), q('.aptx-tree-descr').textContent.trim());
+        check('... it holds the nine tips and no other, every one of them drawn', same(drawn(), PIG)
+            && same(forester.getAllExternalNodes(dataRoot()).map((t) => t.name), PIG), drawn().join(' '));
+        check('... it is a tree of its own: no chip, the switch unticked, nothing held back',
+            !chip() && !cb().checked);
+        // the super-root (no parent, one child) is the format's, not a clade
+        const unary = () => { let n = 0; forester.preOrderTraversalAll(dataRoot(), (k) => {
+            if (k.parent && k.children && k.children.length === 1) { ++n; } }); return n; };
+        check('... the clades the cutting emptied are gone, not left as single-child nodes (the cut is made on the whole tree)',
+            unary() === 0, unary());
+        check('... a clade left with one branch had its lengths summed in, so each tip keeps its distance from the root',
+            Math.abs(distOf(dataRoot(), 'b2') - b2Was) < 1e-9 && Math.abs(distOf(dataRoot(), 'd1') - d1Was) < 1e-9,
+            distOf(dataRoot(), 'b2').toFixed(5) + ' / ' + b2Was.toFixed(5));
+        viewer.showTree(0); await settle(); await sleep(200);
+        treeRoot = forester.getTreeRoot(tree);
+        check('the tree it came from opens as it was left, filter and all', same(drawn(), PIG) && cb().checked
+            && chipText() === '9 of 17 tips shown', drawn().join(' ') + ' / ' + chipText());
+        cb().click(); await settle();
+        check('... and it lost nothing to the cutting: its 17 tips are all there', same(tipsOfTree(), ALL), tipsOfTree().length);
+        cb().click(); await settle();
 
         // ---- a re-rooting is the whole tree's ----
         document.body.click(); await sleep(120);

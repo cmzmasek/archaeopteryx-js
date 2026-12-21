@@ -757,6 +757,18 @@ keeps the whole tree's columns and scale. Deleting a subtree is not offered
 while tips are taken out. A search without a hit hides nothing.
 A shared view carries it as `onlyMatches`.
 
+**Create tree from the tips shown** (the button under the switch, greyed
+until a search is holding tips back) keeps what the filter is showing: the
+tips in the picture are cut out into a tree of their own, which joins the
+tree menu and opens, exactly as *Select Representative Tips* does with the
+tips it keeps. The new tree is named `<parent>_40tips` and its description
+says how it was made — *Kept the 40 tips shown by the search for "cow" in
+Any Text (contains) in tree named "swine_flu" with 13,246 tips.* — so a
+phyloXML download carries the provenance. A clade left with one branch has
+its lengths summed into the branch above, so every tip keeps its distance
+from the root. The tree it came from is left as it is, filter and all; the
+button is not offered in a subtree view.
+
 ## Keyboard
 
 The same actions on every platform; only the modifier differs: **⌘** on
