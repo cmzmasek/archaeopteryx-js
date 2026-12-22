@@ -177,6 +177,13 @@ users see a change only when a version is cut.
   subtree changes nothing.
 
 ### Fixed
+- **A tip table joined back no longer damages a tip's branch events.** The
+  downloaded tip table has a column with each tip's branch events. Opened
+  again as a metadata table, that text was written over the tip's first
+  event, which became an ordinary field: one event was gone from the
+  branch. A table now leaves alone what a tip states of its branch, and a
+  column named `aptx:branch_event` adds nothing; `joinMetadataTable`
+  reports the cells left alone as `onBranch`.
 - **The root's branch events are drawn inside the tree.** The label of the
   events stated on the root (an Auspice root states its own mutations) was
   centred on the root, so its left half lay outside the tree, under the

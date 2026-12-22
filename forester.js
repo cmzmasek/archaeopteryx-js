@@ -10599,8 +10599,18 @@
     // every filled cell of the column is such a number, xsd:string
     // otherwise). A property the tip already carries under the same ref is
     // replaced -- the table wins. Returns what happened:
-    //   {columns: [{header, ref, datatype, filled}], tips, matchedTips,
-    //    unmatchedTips: [names], unmatchedRows: [keys], properties}
+    //   {columns: [{header, ref, datatype, filled, onBranch}], tips,
+    //    matchedTips, unmatchedTips: [names], unmatchedRows: [keys], properties}
+    //
+    // What a tip states of its BRANCH is never changed by a table (onBranch
+    // counts the cells left alone). The tip table this library writes
+    // (externalNodeDataTable) has a column for every ref, a branch's events
+    // among them, joined by "; "; joined back, that text was written over
+    // the tip's first event, which was made a node's property: one event
+    // gone from the branch, the rest beside a node field holding all of
+    // them. So a cell is skipped where the tip carries the column's ref with
+    // applies_to="parent_branch", and a column named aptx:branch_event
+    // makes no property at all: a node cannot hold a branch's event.
     forester.joinMetadataTable = function (tree, text) {
         let table = forester.parseDelimitedTable(text);
         let tips = forester.getAllExternalNodes(tree);
@@ -10631,7 +10641,7 @@
                 }
             }
             columns.push({header: table.columns[j], ref: forester.metadataColumnRef(table.columns[j], j),
-                datatype: datatype, filled: 0});
+                datatype: datatype, filled: 0, onBranch: 0});
         }
         let matched = new Set();
         let unmatchedRows = [];
@@ -10656,11 +10666,22 @@
                     tip.properties = [];
                 }
                 let existing = null;
+                let onBranch = col.ref === BRANCH_EVENT_REF;
                 for (let i = 0; i < tip.properties.length; ++i) {
                     if (tip.properties[i].ref === col.ref) {
-                        existing = tip.properties[i];
-                        break;
+                        if (tip.properties[i].applies_to === BRANCH_EVENT_APPLIES_TO) {
+                            onBranch = true;
+                        } else if (existing === null) {
+                            existing = tip.properties[i];
+                        }
                     }
+                }
+                if (onBranch) {
+                    col.onBranch++;
+                    if (tip.properties.length === 0) {
+                        delete tip.properties;
+                    }
+                    return;
                 }
                 if (existing) {
                     existing.value = v;

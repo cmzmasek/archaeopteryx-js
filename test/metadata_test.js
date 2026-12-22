@@ -230,6 +230,60 @@ function testExternalNodeDataTable() {
         console.log('    round trip: ' + JSON.stringify({matched: report.matchedTips, hostH: hostH, hostD: hostD, year: year}));
         return false;
     }
+    // What a tip states of its BRANCH survives the round trip: the table has
+    // a column of the events joined by "; ", and joined back it was written
+    // over the first event, which became a node's property (2026-12-22).
+    var withEvents = function () {
+        var t = forester.parseNewHampshire('((A:1[&mutations="A1G,C2T,G3A"],B:1[&mutations="T4C"])X:1,C:2)r;', true, false);
+        tip(t, 'A').properties.push({ref: 'x:dnds', value: '0.2', datatype: 'xsd:decimal', applies_to: 'parent_branch'});
+        tip(t, 'A').properties.push({ref: 'x:host', value: 'bat', datatype: 'xsd:string', applies_to: 'node'});
+        return t;
+    };
+    var picture = function (t) {
+        return JSON.stringify(forester.getAllExternalNodes(t).map(function (n) {
+            // the table's own columns (branch_length ...) come back as meta: fields: not what is asked here
+            return [n.name, (n.properties || []).filter(function (q) {
+                return q.ref.indexOf('meta:') !== 0;
+            })];
+        }));
+    };
+    var ev = withEvents();
+    var before = picture(ev);
+    var tsv = forester.externalNodeDataTsv(forester.getAllExternalNodes(ev));
+    if (tsv.indexOf('A1G; C2T; G3A') < 0) {
+        console.log('    the tip table does not list a tip\'s events: ' + tsv);
+        return false;
+    }
+    var back = forester.joinMetadataTable(ev, tsv);
+    if (picture(ev) !== before) {
+        console.log('    a tip\'s branch data changed on the round trip:\n      ' + before + '\n      ' + picture(ev));
+        return false;
+    }
+    var col = function (ref) {
+        return back.columns.filter(function (c) {
+            return c.ref === ref;
+        })[0];
+    };
+    if (col('aptx:branch_event').onBranch !== 2 || col('aptx:branch_event').filled !== 0
+        || col('x:dnds').onBranch !== 1 || col('x:host').filled !== 1 || col('x:host').onBranch !== 0) {
+        console.log('    the report: ' + JSON.stringify(back.columns));
+        return false;
+    }
+    // a column of that name on a tip WITHOUT events makes no property; another ref does, beside none on the branch
+    var plain = forester.parseNewHampshire('((A:1,B:1)X:1,C:2)r;', true, false);
+    var made = forester.joinMetadataTable(plain, 'id\taptx:branch_event\tx:dnds\nA\tA1G\t0.4\n');
+    if (tip(plain, 'A').properties.length !== 1 || tip(plain, 'A').properties[0].ref !== 'x:dnds'
+        || tip(plain, 'A').properties[0].applies_to !== 'node' || made.properties !== 1) {
+        console.log('    a branch-event column made a property: ' + JSON.stringify(tip(plain, 'A').properties));
+        return false;
+    }
+    // ... and leaves a tip that had no property without an empty list
+    var bare = forester.parseNewHampshire('((A:1,B:1)X:1,C:2)r;', true, false);
+    forester.joinMetadataTable(bare, 'id\taptx:branch_event\nA\tA1G\n');
+    if (tip(bare, 'A').properties !== undefined) {
+        console.log('    an empty property list was left on a tip');
+        return false;
+    }
     return true;
 }
 

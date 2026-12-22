@@ -737,7 +737,10 @@ tips under a node as a tab-separated table, header first, with the desktop
 Archaeopteryx's column names (`name`, `taxonomy_scientific_name`, …,
 `branch_length`, then one column per property ref). A column no tip fills
 is left out, and a `node_id` column comes first when tip names are blank or
-repeated. Such a file opens again as a metadata table.
+repeated. Such a file opens again as a metadata table. What a tip states of
+its branch is not changed by a table: a cell is left alone where the tip
+carries that field with `applies_to="parent_branch"`, and a column named
+`aptx:branch_event` adds nothing (the report counts both as `onBranch`).
 
 Embedders do the same in two lines, before `launch()`
 (`joinMetadataTable` throws on a table without a header or with fewer than
@@ -745,7 +748,7 @@ two columns):
 
 ```js
 const tree = archaeopteryx.parseTree(name, treeText);
-const report = forester.joinMetadataTable(tree, tableText);  // {columns, tips, matchedTips, unmatchedTips, unmatchedRows, properties}
+const report = forester.joinMetadataTable(tree, tableText);  // {columns: [{header, ref, datatype, filled, onBranch}], tips, matchedTips, unmatchedTips, unmatchedRows, properties}
 archaeopteryx.launch('#tree', tree, config);
 ```
 
