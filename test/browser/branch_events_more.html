@@ -68,8 +68,8 @@
         const v2 = archaeopteryx.launch('#p', four, {});
         await v2.ready; await settled();
         l = labels();
-        check('exactly three are shown whole', l.A === 'nuc:A1G, nuc:C2T, nuc:G3A', l.A);
-        check('four are three and "+1 more"', l.B === 'nuc:A1G, nuc:C2T, nuc:G3A, +1 more', l.B);
+        check('exactly three are shown whole', l.A === 'A1G, C2T, G3A', l.A);
+        check('four are three and "+1 more"', l.B === 'A1G, C2T, G3A, +1 more', l.B);
         // an event without a text (the branch-events demo has eight) is no
         // event to draw: it adds neither a comma nor to the count
         const ev = (t) => '<property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">' + t + '</property>';
@@ -103,12 +103,12 @@
         };
         let h = await hover('A');
         check('the hover card of a branch with 64 events lists ten and "+54 more"',
-            !!h && h.rows.length === 11 && h.rows[0][1] === 'nuc:A1G' && h.rows[9][1] === 'nuc:A10G' && h.rows[10][1] === '+54 more',
+            !!h && h.rows.length === 11 && h.rows[0][1] === 'A1G' && h.rows[9][1] === 'A10G' && h.rows[10][1] === '+54 more',
             h ? h.rows.length + ' rows, last ' + JSON.stringify(h.rows[h.rows.length - 1]) : 'no card');
         check('and stays inside the window', !!h && h.box.top >= 0 && h.box.bottom <= window.innerHeight,
             h ? Math.round(h.box.top) + '..' + Math.round(h.box.bottom) + ' of ' + window.innerHeight : 'no card');
         h = await hover('B');
-        check('a branch with two events lists both, no count', !!h && h.rows.length === 2 && h.rows[1][1] === 'nuc:C2T',
+        check('a branch with two events lists both, no count', !!h && h.rows.length === 2 && h.rows[1][1] === 'C2T',
             h ? JSON.stringify(h.rows) : 'no card');
     } catch (e) {
         check('the harness ran', false, e && e.stack ? e.stack : e);

@@ -5606,9 +5606,11 @@
                 if (kl === 'mutations') {
                     // and each of them as a branch event, right after the
                     // text they were made from (which stays as it is).
-                    // TreeTime lists nucleotide changes, so a piece is
-                    // written "nuc:A123G"; a piece that names its own gene
-                    // ("S:D614G", another producer's) is kept as written.
+                    // A piece is written AS THE FILE STATES IT, "A123G" or
+                    // "S:D614G": the list does not say whether its changes
+                    // are of nucleotides or of amino acids (the key is also
+                    // written for protein alignments), and a "nuc:" put
+                    // in front made "nuc:N501Y" of one (see below).
                     // Only a piece that READS as a mutation becomes one: the
                     // key is anybody's, and mutations=3 (a count) or
                     // mutations="none" made the events "nuc:3" and
@@ -5619,9 +5621,7 @@
                     }
                     list.split(',').forEach(function (piece) {
                         let m = piece.trim();
-                        if (MUTATION_BARE.test(m)) {
-                            addBranchEvent(node, NUCLEOTIDE_PREFIX + m);
-                        } else if (MUTATION_SHORT.test(m)) {
+                        if (MUTATION_BARE.test(m) || MUTATION_SHORT.test(m)) {
                             addBranchEvent(node, m);
                         }
                     });
@@ -7059,13 +7059,19 @@
     //    parsers are sure to share), a list in its own order; they follow the
     //    node's other properties;
     //  - a Nexus annotation mutations="A123G,G468A" (TreeTime): split on
-    //    commas, "nuc:<piece>" for a piece that reads as a mutation, a piece
-    //    with its own prefix as it is, anything else left to the text;
-    //    directly after the text property, which stays.
-    // Always with a prefix, so that an event says what it is a change of: a
-    // bare "A33R" may as well be a gene's name. An entry that is no text, or
-    // empty, is skipped; nothing else is judged.
-    const NUCLEOTIDE_PREFIX = 'nuc:';
+    //    commas; a piece that reads as a mutation, bare or with a prefix
+    //    ("S:D614G"), is written as it stands, anything else is left to the
+    //    text; directly after the text property, which stays.
+    // An entry that is no text, or empty, is skipped; nothing else is judged.
+    //
+    // NO PREFIX IS ADDED to a Nexus piece (Christian, 2026-12-22, both
+    // programs). For a day a bare one was written "nuc:A123G", so that a
+    // re-rooting knew what it might turn; nothing is turned any more, and
+    // the claim was false for a protein alignment ("nuc:N501Y"). Telling the
+    // two apart by their letters cannot be right: 14 of the 20 amino acids
+    // share a letter with a nucleotide code. So the same TreeTime run reads
+    // "nuc:A123G" from its JSON, whose key says so, and "A123G" from its
+    // Nexus, which does not.
 
     function addBranchEvent(node, value) {
         if (!node.properties) {

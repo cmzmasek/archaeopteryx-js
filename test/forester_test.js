@@ -1353,14 +1353,14 @@ function testNexusMutationsBecomeBranchEvents() {
         });
         return out.sort();
     };
-    // split on commas, trimmed, empty pieces skipped, "nuc:" in front; a
+    // split on commas, trimmed, empty pieces skipped, no prefix added; a
     // piece with a colon as it is; the text stays; an empty list gives nothing
     var t = read('mutations', 'S:D614G, A123G,,:A1G', '');
     var expected = [
+        'A aptx:branch_event=A123G [parent_branch]',
         'A aptx:branch_event=S:D614G [parent_branch]',
-        'A aptx:branch_event=nuc:A123G [parent_branch]',
         'A treetime:mutations=S:D614G, A123G,,:A1G [node]',
-        'X aptx:branch_event=nuc:G7T [parent_branch]',
+        'X aptx:branch_event=G7T [parent_branch]',
         'X treetime:mutations=G7T [node]'
     ];
     if (JSON.stringify(all(t)) !== JSON.stringify(expected)) {
@@ -1371,19 +1371,21 @@ function testNexusMutationsBecomeBranchEvents() {
     var a = forester.findByNodeName(t, 'A')[0].properties.map(function (p) {
         return p.value;
     });
-    if (a.join(' ; ') !== 'S:D614G, A123G,,:A1G ; S:D614G ; nuc:A123G') {
+    if (a.join(' ; ') !== 'S:D614G, A123G,,:A1G ; S:D614G ; A123G') {
         console.log('    order on A: ' + a.join(' ; '));
         ok = false;
     }
     // only a piece that reads as a mutation: the key is anybody's
-    var cases = {'3': '', 'none': '', 'A1G;C2T': '', '{A1G,C2T}': 'nuc:A1G | nuc:C2T', '{A1G': '',
-        'G451R, Y409-, *5Q, a1g': 'nuc:G451R | nuc:Y409- | nuc:*5Q | nuc:a1g', 'PB1-F2:N66S,del69-70,S:': 'PB1-F2:N66S',
+    var cases = {'3': '', 'none': '', 'A1G;C2T': '', '{A1G,C2T}': 'A1G | C2T', '{A1G': '',
+        'G451R, Y409-, *5Q, a1g': 'G451R | Y409- | *5Q | a1g', 'PB1-F2:N66S,del69-70,S:': 'PB1-F2:N66S',
         // under a key that says mutations, the shape is taken at its word (the desktop's pin)
-        'A33R': 'nuc:A33R',
+        'A33R': 'A33R',
         // the desktop's pins (2026-12-22)
-        '{}': '', '{': '', ' {A1G,C2T} ': 'nuc:A1G | nuc:C2T',
+        '{}': '', '{': '', ' {A1G,C2T} ': 'A1G | C2T',
         // BOTH braces are needed to take them off: one alone stays on its piece
-        '{A1G,C2T': 'nuc:C2T', 'A1G,C2T}': 'nuc:A1G'};
+        '{A1G,C2T': 'C2T', 'A1G,C2T}': 'A1G',
+        // as the file states it: nothing says what "N501Y" is a change of
+        'N501Y,K5R': 'N501Y | K5R', 'n501y': 'n501y'};
     Object.keys(cases).forEach(function (v) {
         var lineA = branchEventLines(read('mutations', v, '')).filter(function (l) {
             return l.indexOf('A: ') === 0;
@@ -1396,7 +1398,7 @@ function testNexusMutationsBecomeBranchEvents() {
     // the key in any case; the text's ref is whatever it was before
     ['Mutations', 'MUTATIONS'].forEach(function (key) {
         var lines = branchEventLines(read(key, 'A1G', 'C2T'));
-        if (lines.join(' ; ') !== 'X: nuc:G7T ; B: nuc:C2T ; A: nuc:A1G' && lines.join(' ; ') !== 'X: nuc:G7T ; A: nuc:A1G ; B: nuc:C2T') {
+        if (lines.join(' ; ') !== 'X: G7T ; B: C2T ; A: A1G' && lines.join(' ; ') !== 'X: G7T ; A: A1G ; B: C2T') {
             console.log('    key ' + key + ': ' + lines.join(' ; '));
             ok = false;
         }

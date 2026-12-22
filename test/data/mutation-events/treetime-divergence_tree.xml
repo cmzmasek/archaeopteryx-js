@@ -15,14 +15,14 @@
         <desc>1994.73</desc>
       </date>
       <property ref="treetime:mutations" datatype="xsd:string" applies_to="node">T52G,T85C,A88G,T125G,G277A,A439G,T498A,A580G</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T52G</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T85C</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A88G</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T125G</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G277A</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A439G</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T498A</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A580G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T52G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T85C</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A88G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T125G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G277A</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A439G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T498A</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A580G</property>
       <clade>
         <name>New_York/182/2000</name>
         <branch_length>0.003339</branch_length>
@@ -30,8 +30,8 @@
           <desc>2000.13</desc>
         </date>
         <property ref="treetime:mutations" datatype="xsd:string" applies_to="node">G198A,G468A</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G198A</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G468A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G198A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G468A</property>
       </clade>
       <clade>
         <name>Canterbury/58/2000</name>
@@ -40,8 +40,8 @@
           <desc>2000.68</desc>
         </date>
         <property ref="treetime:mutations" datatype="xsd:string" applies_to="node">C33T,A76G</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C33T</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A76G</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">C33T</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A76G</property>
       </clade>
     </clade>
     <clade>
@@ -51,14 +51,14 @@
         <desc>1995.59</desc>
       </date>
       <property ref="treetime:mutations" datatype="xsd:string" applies_to="node">C67T,T69C,C319A,G428T,A449G,T505C,A510G,G595A</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C67T</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T69C</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C319A</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G428T</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A449G</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T505C</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A510G</property>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G595A</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">C67T</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T69C</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">C319A</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G428T</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A449G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T505C</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A510G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G595A</property>
       <clade>
         <name>NODE_0000000</name>
         <branch_length>0.008396</branch_length>
@@ -66,11 +66,11 @@
           <desc>2009.01</desc>
         </date>
         <property ref="treetime:mutations" datatype="xsd:string" applies_to="node">T242C,G267A,A278G,T300C,C471T</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T242C</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G267A</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A278G</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T300C</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C471T</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T242C</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G267A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A278G</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T300C</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">C471T</property>
         <clade>
           <name>Hawaii/02/2013</name>
           <branch_length>0.003356</branch_length>
@@ -78,9 +78,9 @@
             <desc>2013.41</desc>
           </date>
           <property ref="treetime:mutations" datatype="xsd:string" applies_to="node">A127G,G315A,G451R</property>
-          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A127G</property>
-          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G315A</property>
-          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G451R</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A127G</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G315A</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G451R</property>
         </clade>
         <clade>
           <name>Boston/DOA2_107/2012</name>
@@ -89,7 +89,7 @@
             <desc>2012.84</desc>
           </date>
           <property ref="treetime:mutations" datatype="xsd:string" applies_to="node">T579C</property>
-          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T579C</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T579C</property>
         </clade>
       </clade>
       <clade>
@@ -99,9 +99,9 @@
           <desc>2005.02</desc>
         </date>
         <property ref="treetime:mutations" datatype="xsd:string" applies_to="node">A288G,G429A,G489A</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A288G</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G429A</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G489A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A288G</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G429A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G489A</property>
         <clade>
           <name>Oregon/15/2009</name>
           <branch_length>0.005037</branch_length>
@@ -109,10 +109,10 @@
             <desc>2009.48</desc>
           </date>
           <property ref="treetime:mutations" datatype="xsd:string" applies_to="node">C183T,A249G,T375C,A452R</property>
-          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C183T</property>
-          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A249G</property>
-          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T375C</property>
-          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A452R</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">C183T</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A249G</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T375C</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A452R</property>
         </clade>
         <clade>
           <name>Hong_Kong/H090_695_V10/2009</name>

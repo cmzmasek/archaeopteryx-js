@@ -14,7 +14,9 @@ users see a change only when a version is cut.
   an Auspice / Nextstrain JSON's `branch_attrs.mutations` become one event
   each, the gene lists first (`S:D614G`), the nucleotides last
   (`nuc:A123G`); a Nexus annotation `mutations="A123G,G468A"` (TreeTime)
-  becomes `nuc:A123G`, `nuc:G468A`, and its text field stays as it was.
+  becomes `A123G`, `G468A`, written as the file states them (it does not
+  say whether they are nucleotide or amino-acid changes), and its text
+  field stays as it was.
   A saved phyloXML carries them as `aptx:branch_event` properties. The rule
   is agreed with Archaeopteryx for the desktop.
 - **A branch shows three of its events, then "+N more".** A branch with

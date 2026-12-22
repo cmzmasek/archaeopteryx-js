@@ -1503,11 +1503,13 @@ hover readout lists the first ten. From an Auspice / Nextstrain JSON
 (`branch_attrs.mutations`): `<gene>:<mutation>` for each gene list, the
 genes in code-unit order of their names, then `nuc:<mutation>` for the
 nucleotide list. From a Nexus annotation `mutations="A123G,G468A"`
-(TreeTime): `nuc:A123G`, `nuc:G468A`, a piece that names its own gene
-(`S:D614G`) kept as written, and a piece that does not read as a mutation
-(`3`, `none`) left out; the text field (`treetime:mutations`) stays beside
-them as the file wrote it, also after a re-rooting, which moves and turns
-only the events. An entry that is empty or no text is skipped. A tree written
+(TreeTime): `A123G`, `G468A`, each as the file states it, with or without
+a gene of its own (`S:D614G`); a piece that does not read as a mutation
+(`3`, `none`) is left out. No `nuc:` is put in front: such a list does not
+say whether its changes are of nucleotides or of amino acids, so the same
+TreeTime run reads `nuc:A123G` from its JSON and `A123G` from its Nexus.
+The text field (`treetime:mutations`) stays beside the events as the file
+wrote it. An entry that is empty or no text is skipped. A tree written
 to Newick or Nexus does not carry them; phyloXML does.
 
 Both entry points take **exactly** the arguments shown, and `config` is
