@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8"><title>open page: a table does not change a tip's branch data, and the message says so</title>
+<style>html,body{margin:0;height:100%}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
+<iframe id="f"></iframe>
+<script>
+// The open page as it is served, in a frame. A tree whose tips carry branch
+// events (mutations read from the file) is pasted, then a table with a column
+// of those events, a per-branch field and an ordinary one. The line under
+// the page's controls counts the cells left alone (Christian's wording,
+// 2026-12-22) and the tree's events are as they were.
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const frame = document.getElementById('f');
+    const until = async (f, ms) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = f(); if (v) { return v; } } catch (e) { /* not yet */ } await sleep(100); } return null; };
+    const doc = () => frame.contentDocument;
+    const tipData = () => [...doc().querySelectorAll('#phylogram1 svg.aptx-tree g.node')].map((g) => g.__data__).filter((d) => d && !d.children && d.name);
+    const paste = async (text) => { doc().getElementById('pasteBox').value = text; doc().getElementById('pasteBtn').click(); await sleep(1200); };
+    const line = () => doc().getElementById('metadataLine');
+    const events = () => tipData().sort((a, b) => a.name < b.name ? -1 : 1).map((d) => d.name + ':' + (d.properties || [])
+        .filter((p) => p.ref === 'aptx:branch_event').map((p) => p.value + '/' + p.applies_to).join(','));
+    try {
+        await new Promise((res) => { frame.onload = () => res(); frame.src = '../../docs/open.html'; });
+        await until(() => doc().getElementById('pasteBtn'), 10000);
+        await paste('((A:1[&mutations="A1G,C2T,G3A"],B:1[&mutations="T4C"])X:1,C:2)r;');
+        await until(() => tipData().length === 3, 15000);
+        const before = events().join(' ');
+        check('the tree is drawn with its events', tipData().length === 3 && /A:A1G\/parent_branch,C2T\/parent_branch,G3A\/parent_branch/.test(before), before);
+        // a table without branch data: the message as it always was
+        await paste('name\tHost\nA\tbat\nB\tcamel\nC\thuman\n');
+        await until(() => /^Metadata: /.test(line().textContent), 15000);
+        check('no branch data in the table: the message is as before', line().textContent === 'Metadata: 1 column joined to 3 of 3 tips', line().textContent);
+        // the table this viewer downloads: a column of events, joined by "; "
+        await paste('name\taptx:branch_event\tHost\nA\tA1G; C2T; G3A\tbat\nB\tT4C\tcamel\nC\t\thuman\n');
+        await until(() => /left as/.test(line().textContent), 15000);
+        check('two cells of events: counted, and the events column is no column joined',
+            line().textContent === 'Metadata: 1 column joined to 3 of 3 tips; 2 cells of branch data left as they were', line().textContent);
+        check('hovering names the column', /left as they were, because a table does not change what a tip states of its branch: aptx:branch_event \(2 cells\)$/.test(line().title), line().title);
+        await until(() => tipData().length === 3, 15000);
+        check('the tree\'s events are as they were', events().join(' ') === before, events().join(' '));
+        const host = tipData().find((d) => d.name === 'A').properties.filter((p) => p.ref.indexOf('Host') >= 0).map((p) => p.value).join();
+        check('the ordinary column was joined', host === 'bat', host);
+        await paste('name\taptx:branch_event\nA\tA1G; C2T; G3A\n');
+        await until(() => /left as it was/.test(line().textContent), 15000);
+        check('one cell: singular, and no column joined',
+            line().textContent === 'Metadata: 0 columns joined to 1 of 3 tips; 1 cell of branch data left as it was'
+            && /(^|\n)left as it was, because [^\n]*aptx:branch_event \(1 cell\)$/.test(line().title), line().textContent + ' | ' + line().title);
+    } catch (e) {
+        check('the harness ran', false, e && e.stack ? e.stack : e);
+    }
+    window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true;
+})();
+</script>

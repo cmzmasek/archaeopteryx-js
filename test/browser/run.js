@@ -72,6 +72,7 @@ const CASES = {
     'autohide_events': [''],
     'branch_events_more': [''],
     'reroot_refused_events': [''],
+    'open_table_branch_data': [''],
     'autohide_tiebreak': [''],
     'crowding': [''],
     'zero_labels': [''],

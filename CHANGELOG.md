@@ -184,6 +184,9 @@ users see a change only when a version is cut.
   branch. A table now leaves alone what a tip states of its branch, and a
   column named `aptx:branch_event` adds nothing; `joinMetadataTable`
   reports the cells left alone as `onBranch`.
+  The open page says so after a join ("2 cells of branch data left as they
+  were"; hovering names the columns) and counts only the columns that
+  wrote something.
 - **The root's branch events are drawn inside the tree.** The label of the
   events stated on the root (an Auspice root states its own mutations) was
   centred on the root, so its left half lay outside the tree, under the

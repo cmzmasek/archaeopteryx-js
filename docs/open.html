@@ -607,17 +607,38 @@
             line.textContent = '';
             return;
         }
-        var text = 'Metadata: ' + report.columns.length + (report.columns.length === 1 ? ' column' : ' columns')
+        // A table does not change what a tip states of its BRANCH (the tip
+        // table this viewer downloads has a column of each tip's branch
+        // events; joined back it used to overwrite them). Those cells are
+        // counted apart, and a column that wrote nothing is no column
+        // joined. Christian's wording, 2026-12-22.
+        var onBranch = report.columns.filter(function (c) {
+            return c.onBranch > 0;
+        });
+        var left = onBranch.reduce(function (sum, c) {
+            return sum + c.onBranch;
+        }, 0);
+        var joined = left === 0 ? report.columns.length : report.columns.filter(function (c) {
+            return c.filled > 0;
+        }).length;
+        var text = 'Metadata: ' + joined + (joined === 1 ? ' column' : ' columns')
             + ' joined to ' + report.matchedTips + ' of ' + report.tips + ' tips';
         if (report.unmatchedRows.length > 0) {
             text += '; ' + report.unmatchedRows.length + (report.unmatchedRows.length === 1 ? ' row' : ' rows')
                 + ' matched no tip';
         }
+        if (left > 0) {
+            text += '; ' + left + (left === 1 ? ' cell of branch data left as it was' : ' cells of branch data left as they were');
+        }
         line.textContent = text;
         line.title = (report.unmatchedRows.length ? 'rows without a tip: ' + report.unmatchedRows.slice(0, 12).join(', ')
             + (report.unmatchedRows.length > 12 ? ', …' : '') + '\n' : '')
             + (report.unmatchedTips.length ? 'tips without a row: ' + report.unmatchedTips.slice(0, 12).join(', ')
-            + (report.unmatchedTips.length > 12 ? ', …' : '') : '');
+            + (report.unmatchedTips.length > 12 ? ', …' : '') + (left > 0 ? '\n' : '') : '')
+            + (left > 0 ? (left === 1 ? 'left as it was' : 'left as they were') + ', because a table does not change what a tip states of its branch: '
+            + onBranch.map(function (c) {
+                return c.ref + ' (' + c.onBranch + (c.onBranch === 1 ? ' cell)' : ' cells)');
+            }).join(', ') : '');
     }
 
     // `url`: the web address the text was fetched from, when it was -- the
