@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true" rerootable="true">
+  <clade>
+    <name>X</name>
+    <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C7T</property>
+    <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G9A</property>
+    <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T5C</property>
+    <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:W34J</property>
+    <clade>
+      <name>A</name>
+      <branch_length>1</branch_length>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A1G</property>
+      <property ref="my:host" datatype="xsd:string" applies_to="node">camel</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C5T</property>
+    </clade>
+    <clade>
+      <name>B</name>
+      <branch_length>1</branch_length>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C2T</property>
+    </clade>
+  </clade>
+</phylogeny>
+</phyloxml>

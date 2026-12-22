@@ -117,6 +117,9 @@ runTest("reRoot: support moves     : ", testReRootBranchDataRules);
 runTest("mutations: Auspice reader  : ", testAuspiceMutationsBecomeBranchEvents);
 runTest("mutations: Nexus reader    : ", testNexusMutationsBecomeBranchEvents);
 runTest("mutations: the files      : ", testMutationEventFiles);
+runTest("merge: branch event rules : ", testMergeBranchEventRules);
+runTest("merge: events stay on path: ", testMergeBranchEventsStayOnThePath);
+runTest("merge: the files          : ", testMergeBranchEventFiles);
 runTest("reRoot: no stale support  : ", testReRootBranchDataStaysOnItsBranch);
 runTest("MAD rooting exact cases   : ", testMadRootExactCases);
 runTest("MAD branch values         : ", testMadBranchValues);
@@ -1404,6 +1407,174 @@ function testMutationEventFiles() {
         var path = pth.join(maker.DIR, w.file);
         if (!fs.existsSync(path) || fs.readFileSync(path, 'utf8') !== w.text) {
             console.log('    mutation-events/' + w.file + ' differs from what this library writes');
+            ok = false;
+        }
+    });
+    return ok;
+}
+
+// ---- branch events on a merge (his word 2026-12-22; joint rule M1-M4): a
+// node removed because one child is left gives that child its events, ahead
+// of the child's own. Until then they were dropped: a path with two
+// mutations was saved with one.
+
+// The parent_branch properties met from the root down to each tip, in order.
+function eventsToTips(root) {
+    var out = {};
+    var walk = function (n, above) {
+        var here = above.concat((n.properties || []).filter(function (p) {
+            return p.applies_to === 'parent_branch' && p.ref === 'aptx:branch_event';
+        }).map(function (p) {
+            return p.ref + '=' + p.value;
+        }));
+        if (n.children && n.children.length > 0) {
+            n.children.forEach(function (c) {
+                walk(c, here);
+            });
+        } else {
+            out[n.name] = here.join(' | ');
+        }
+    };
+    walk(root, []);
+    return out;
+}
+
+function testMergeBranchEventRules() {
+    var maker = require('./make_merge_branch_events');
+    var ok = true;
+    var props = function (phy, name) {
+        return propertyValues(maker.named(phy, name));
+    };
+    var expect = function (what, got, want) {
+        if (got !== want) {
+            console.log('    ' + what + ': ' + got + ', expected ' + want);
+            ok = false;
+        }
+    };
+    // M1, M2: X is merged into A; X's events ahead of A's own, A's node data first, nothing turned
+    var phy = maker.read();
+    forester.deleteSubtree(phy, maker.named(phy, 'B'));
+    expect('delete B, A', props(phy, 'A'), '["[node] camel","nuc:T5C","S:W34J","nuc:A1G","nuc:C5T"]');
+    expect('delete B, A length', String(maker.named(phy, 'A').branch_length), '2');
+    expect('delete B, Y untouched', props(phy, 'Y'), '["nuc:G9A","[node] bat","gain of a gene"]');
+    expect('delete B, X is gone', String(maker.named(phy, 'X')), 'null');
+    // no merge where two children are left: nothing moves
+    phy = maker.read();
+    forester.deleteSubtree(phy, maker.named(phy, 'E'));
+    expect('delete E, T', props(phy, 'T'), '["123: A -> G"]');
+    expect('delete E, F', props(phy, 'F'), '["nuc:G4A"]');
+    // M3, chained, and a property under another ref moves too; the source is not changed
+    phy = maker.read();
+    var copy = forester.copyTreeKeepingTips(phy, [maker.named(phy, 'A'), maker.named(phy, 'D')]);
+    expect('keep A D, A', props(copy, 'A'), '["[node] camel","nuc:G9A","nuc:T5C","S:W34J","nuc:A1G","nuc:C5T"]');
+    expect('keep A D, source A', props(phy, 'A'), '["nuc:A1G","[node] camel","nuc:C5T"]');
+    expect('keep A D, source X', props(phy, 'X'), '["nuc:T5C","S:W34J"]');
+    // a child without events of its own, and one without any property
+    copy = forester.copyTreeKeepingTips(phy, [maker.named(phy, 'E'), maker.named(phy, 'D')]);
+    expect('keep E D, E', props(copy, 'E'), '["[node] human","nuc:G9A","123: A -> G"]');
+    copy = forester.copyTreeKeepingTips(phy, [maker.named(phy, 'C'), maker.named(phy, 'D')]);
+    expect('keep C D, C', props(copy, 'C'), '["nuc:G9A"]');
+    // a parent_branch property under another ref is no event list: the child
+    // keeps its own and does not take the removed node's (it came out twice)
+    var two = forester.parseNewHampshire('(((A:1,B:1)X:1,C:2)Y:1,D:3)R;', true, false);
+    forester.addParents(two);
+    var dnds = function (v) {
+        return {ref: 'x:dnds', value: v, datatype: 'xsd:decimal', applies_to: 'parent_branch'};
+    };
+    maker.named(two, 'X').properties = [dnds('0.2')];
+    maker.named(two, 'A').properties = [dnds('1.4')];
+    forester.deleteSubtree(two, maker.named(two, 'B'));
+    expect('another ref is not doubled', props(two, 'A'), '["1.4"]');
+    // M4: a root replaced by its one child
+    copy = forester.copyTreeKeepingTips(phy, [maker.named(phy, 'A'), maker.named(phy, 'B')]);
+    expect('keep A B, new root', propertyValues(forester.getTreeRoot(copy)), '["nuc:C7T","nuc:G9A","nuc:T5C","S:W34J"]');
+    expect('keep A B, root name', forester.getTreeRoot(copy).name, 'X');
+    // the moved property is a copy with everything on it
+    var moved = maker.named(copy, 'X').properties[1];
+    expect('moved property', JSON.stringify([moved.ref, moved.value, moved.datatype, moved.applies_to]),
+        '["aptx:branch_event","nuc:G9A","xsd:string","parent_branch"]');
+    return ok;
+}
+
+// Whatever is deleted or kept, every tip left is reached from the root
+// through the same events in the same order.
+function testMergeBranchEventsStayOnThePath() {
+    var maker = require('./make_merge_branch_events');
+    var fs = require('fs');
+    var ok = true;
+    var checked = 0;
+    var compare = function (what, before, after) {
+        Object.keys(after).forEach(function (tip) {
+            ++checked;
+            if (after[tip] !== before[tip]) {
+                console.log('    ' + what + ', tip ' + tip + ': ' + after[tip] + ', was ' + before[tip]);
+                ok = false;
+            }
+        });
+    };
+    var trees = [maker.read];
+    ['timetree.nexus', 'divergence_tree.nexus'].forEach(function (f) {
+        trees.push(function () {
+            var phy = forester.parseNexus(fs.readFileSync(pth.join(__dirname, 'data', 'treetime', f), 'utf8'), true, false)[0];
+            forester.addParents(phy);
+            return phy;
+        });
+    });
+    trees.forEach(function (read, t) {
+        var whole = read();
+        var before = eventsToTips(forester.getTreeRoot(whole));
+        var nodes = [];
+        forester.preOrderTraversalAll(forester.getTreeRoot(whole), function (n) {
+            nodes.push(n);
+        });
+        // every node that may be deleted, each on a fresh tree
+        nodes.forEach(function (n, i) {
+            if (n.parent && n.parent.parent && n.parent.parent.parent) {
+                var phy = read();
+                var all = [];
+                forester.preOrderTraversalAll(forester.getTreeRoot(phy), function (m) {
+                    all.push(m);
+                });
+                forester.deleteSubtree(phy, all[i]);
+                compare('tree ' + t + ' delete node ' + i, before, eventsToTips(forester.getTreeRoot(phy)));
+            }
+        });
+        // every tip set of a small tree, 200 drawn ones of a larger
+        var tips = nodes.filter(function (n) {
+            return !n.children || n.children.length === 0;
+        });
+        var seed = 12345 + t;
+        var sets = tips.length <= 8 ? (1 << tips.length) - 1 : 200;
+        for (var k = 1; k <= sets; ++k) {
+            var keep = tips.filter(function (tip, j) {
+                if (tips.length <= 8) {
+                    return (k >> j) & 1;
+                }
+                seed = (seed * 1103515245 + 12345) >>> 0;
+                return ((seed >>> 16) % 3) === 0;
+            });
+            if (keep.length > 0) {
+                var copy = forester.copyTreeKeepingTips(whole, keep);
+                compare('tree ' + t + ' kept set ' + k, before, eventsToTips(forester.getTreeRoot(copy)));
+            }
+        }
+    });
+    if (checked < 900) {
+        console.log('    only ' + checked + ' tips compared');
+        ok = false;
+    }
+    return ok;
+}
+
+function testMergeBranchEventFiles() {
+    var fs = require('fs');
+    var maker = require('./make_merge_branch_events');
+    var made = maker.written();
+    var ok = made.length === 14;
+    made.forEach(function (w) {
+        var path = pth.join(maker.DIR, w.file);
+        if (!fs.existsSync(path) || fs.readFileSync(path, 'utf8') !== w.text) {
+            console.log('    merge-branch-events/' + w.file + ' differs from what this library writes');
             ok = false;
         }
     });

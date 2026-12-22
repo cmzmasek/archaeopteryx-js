@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true" rerootable="true">
+  <clade>
+    <name>r</name>
+    <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C7T</property>
+    <clade>
+      <name>C</name>
+      <branch_length>3</branch_length>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G9A</property>
+    </clade>
+    <clade>
+      <name>D</name>
+      <branch_length>3</branch_length>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A8G</property>
+    </clade>
+  </clade>
+</phylogeny>
+</phyloxml>

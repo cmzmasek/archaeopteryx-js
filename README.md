@@ -589,6 +589,12 @@ on the half nearer the node it was placed on. Where the old root is taken
 out, its two branches become one, carrying both sets. Events on the root
 itself stay on the root.
 
+Deleting works the same way: when **Delete Subtree**, **Create tree from
+the tips shown** or the representatives copy leaves a node with one child,
+the child's branch takes the node's length and its branch events, the
+node's ahead of its own, so that a tip is still reached through every event
+of its path.
+
 A tree its file declares unrooted (phyloXML `rooted="false"`, Nexus `[&U]`),
 shown in the unrooted layout, has no root to measure from. There the hover
 card and Display Node Data show an internal node's **Tips around**, the tips

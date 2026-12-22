@@ -167,6 +167,12 @@ users see a change only when a version is cut.
   subtree changes nothing.
 
 ### Fixed
+- **Deleting or pruning keeps the mutations of the path.** When Delete
+  Subtree, Create tree from the tips shown or the representatives copy
+  left a node with one child, the child took the node's branch length and
+  lost its branch events: a path with two mutations was saved with one.
+  The child now takes them, ahead of its own. The rule is agreed with
+  Archaeopteryx for the desktop.
 - **Re-rooting keeps branch events on their branches.** A property with
   `applies_to="parent_branch"` (a branch event, such as a mutation) stayed
   on its node when the tree was re-rooted, so every branch whose direction

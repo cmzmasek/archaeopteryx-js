@@ -276,6 +276,7 @@
                 x._timeLength = (stated(x._timeLength) && stated(p._timeLength))
                     ? (x._timeLength + p._timeLength) : undefined;
             }
+            mergeBranchEventsInto(x, p);
             x.parent = pp;
             pp.children[cni] = x;
             x.branch_length = nbl;
@@ -350,6 +351,37 @@
 
     function branchEventsOf(n) {
         return n.properties ? n.properties.filter(isBranchEvent) : [];
+    }
+
+    // Branch events on a MERGE (joint with the desktop, rule M1-M4; Christian,
+    // 2026-12-22): a node removed because one child is left (Delete Subtree,
+    // a copy keeping some tips) gives that child its events, ahead of the
+    // child's own, since they are nearer the root; not turned, the direction
+    // is the same. The child's other properties come first, as after a
+    // re-rooting. A root replaced by its one child: the same. Until this the
+    // child's branch gained the removed node's length and lost its events: a
+    // path with two mutations was saved with one. Nothing is cancelled or
+    // merged (A1G then G1A stay two): a branch lists what its pieces stated.
+    // ONLY aptx:branch_event, where a re-rooting moves every parent_branch
+    // property: there each goes to one branch, here two branches become
+    // one, and a per-branch measurement under another ref (a dN/dS on every
+    // clade) came out stated twice, the removed branch's first. Such a
+    // property is left as support, width and colour are: the child keeps
+    // its own.
+    function mergeBranchEventsInto(child, removed) {
+        let isEvent = function (q) {
+            return isBranchEvent(q) && q.ref === BRANCH_EVENT_REF;
+        };
+        let events = (removed.properties || []).filter(isEvent);
+        if (events.length === 0) {
+            return;
+        }
+        let own = child.properties || [];
+        child.properties = own.filter(function (q) {
+            return !isEvent(q);
+        }).concat(events.map(function (q) {
+            return Object.assign({}, q);
+        }), own.filter(isEvent));
     }
 
     // An event read the other way along its branch. Only aptx:branch_event, and
@@ -1483,6 +1515,7 @@
             if (parentOf.get(p) === copyTop) {
                 if (p.children.length === 2) {
                     let other = p.children[1 - i];
+                    mergeBranchEventsInto(other, p);
                     copyTop.children[0] = other;
                     parentOf.set(other, copyTop);
                 } else {
@@ -1492,6 +1525,7 @@
                 let pp = parentOf.get(p);
                 if (p.children.length === 2) {
                     let other = p.children[1 - i];
+                    mergeBranchEventsInto(other, p);
                     let length = add(p.branch_length, other.branch_length);
                     if (length === undefined) {
                         delete other.branch_length;
