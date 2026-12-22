@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true" branch_length_unit="subs/site" rerootable="true">
+  <name>Mutations as branch events: gene and nucleotide lists, hand-made</name>
+  <clade>
+    <name>root</name>
+    <branch_length>0</branch_length>
+    <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0</property>
+    <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C5T</property>
+    <clade>
+      <name>X</name>
+      <branch_length>2</branch_length>
+      <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">2</property>
+      <property ref="nextstrain:country" datatype="xsd:string" applies_to="node">Peru</property>
+      <property ref="nextstrain:clade_label" datatype="xsd:string" applies_to="node">20A</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">NUC:A1C</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">ORF1a:T265I</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">PB1-F2:N66S</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:D614G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:Y409-</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nsp1:K5R</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A123G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G7T</property>
+      <clade>
+        <name>A</name>
+        <branch_length>1</branch_length>
+        <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">3</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:Q9*</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T9C</property>
+      </clade>
+      <clade>
+        <name>B</name>
+        <branch_length>2</branch_length>
+        <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">4</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G8A</property>
+      </clade>
+    </clade>
+    <clade>
+      <name>C</name>
+      <branch_length>1</branch_length>
+      <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">1</property>
+    </clade>
+    <clade>
+      <name>D</name>
+      <branch_length>2</branch_length>
+      <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">2</property>
+    </clade>
+    <clade>
+      <name>E</name>
+      <branch_length>3</branch_length>
+      <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">3</property>
+    </clade>
+  </clade>
+</phylogeny>
+</phyloxml>

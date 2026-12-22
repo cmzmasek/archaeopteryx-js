@@ -1,0 +1,33 @@
+{
+  "version": "v2",
+  "meta": {"title": "Mutations as branch events: gene and nucleotide lists, hand-made"},
+  "tree": {
+    "name": "root",
+    "node_attrs": {"div": 0},
+    "branch_attrs": {"mutations": {"nuc": ["C5T"]}},
+    "children": [
+      {
+        "name": "X",
+        "node_attrs": {"div": 2, "country": {"value": "Peru"}},
+        "branch_attrs": {
+          "labels": {"clade": "20A"},
+          "mutations": {
+            "nuc": ["A123G", "G7T"],
+            "nsp1": ["K5R"],
+            "S": ["D614G", "Y409-"],
+            "ORF1a": ["T265I"],
+            "NUC": ["A1C"],
+            "PB1-F2": ["N66S"]
+          }
+        },
+        "children": [
+          {"name": "A", "node_attrs": {"div": 3}, "branch_attrs": {"mutations": {"nuc": ["T9C"], "S": ["Q9*"]}}},
+          {"name": "B", "node_attrs": {"div": 4}, "branch_attrs": {"mutations": {"nuc": ["", "G8A"], "bad": "A2C"}}}
+        ]
+      },
+      {"name": "C", "node_attrs": {"div": 1}, "branch_attrs": {"mutations": {}}},
+      {"name": "D", "node_attrs": {"div": 2}, "branch_attrs": {"mutations": ["A9C"]}},
+      {"name": "E", "node_attrs": {"div": 3}}
+    ]
+  }
+}

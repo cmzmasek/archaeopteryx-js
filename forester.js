@@ -341,6 +341,7 @@
     // through forester.reRoot (Reroot, midpoint, MAD, best clock root), so
     // every one of them follows the rule.
     const MUTATION_SHORT = /^((?:(?![A-Za-z*-]\d+[A-Za-z*-][^A-Za-z0-9:])[A-Za-z0-9_.-]+:)+)([A-Za-z*-])(\d+)([A-Za-z*-])$/;
+    const MUTATION_BARE = /^[A-Za-z*-]\d+[A-Za-z*-]$/;
     const MUTATION_ARROW = /^(\d+): (\S+) -> (\S+)$/;
 
     function isBranchEvent(p) {
@@ -5535,6 +5536,29 @@
                 // clade label that happens to be "3", is not a measurement,
                 // and typing it decimal offers it to Color-by as a gradient
                 addNodeProperty(node, 'beast:' + beastRefKey(key), value, 'xsd:string');
+                if (kl === 'mutations') {
+                    // and each of them as a branch event, right after the
+                    // text they were made from (which stays as it is).
+                    // TreeTime lists nucleotide changes, so a piece is
+                    // written "nuc:A123G"; a piece that names its own gene
+                    // ("S:D614G", another producer's) is kept as written.
+                    // Only a piece that READS as a mutation becomes one: the
+                    // key is anybody's, and mutations=3 (a count) or
+                    // mutations="none" made the events "nuc:3" and
+                    // "nuc:none". A set's braces, {A1G,C2T}, are taken off.
+                    let list = String(value).trim();
+                    if (list.charAt(0) === '{' && list.charAt(list.length - 1) === '}') {
+                        list = list.substring(1, list.length - 1);
+                    }
+                    list.split(',').forEach(function (piece) {
+                        let m = piece.trim();
+                        if (MUTATION_BARE.test(m)) {
+                            addBranchEvent(node, NUCLEOTIDE_PREFIX + m);
+                        } else if (MUTATION_SHORT.test(m)) {
+                            addBranchEvent(node, m);
+                        }
+                    });
+                }
             } else {
                 addNodeProperty(node, 'beast:' + beastRefKey(key), value);
             }
@@ -6957,6 +6981,62 @@
         return d.toFixed(20).replace(/0+$/, '').replace(/\.$/, '');
     }
 
+    // ---- mutations as branch events -----------------------------------------
+    //
+    // Both programs read the mutations a file states for a branch into one
+    // aptx:branch_event each, on the branch above the node (Christian,
+    // 2026-12-21; the rule is joint with the desktop, as tree I/O is):
+    //  - Auspice / Nextstrain JSON, branch_attrs.mutations = {nuc: [...],
+    //    <gene>: [...]}: "<key>:<mutation>", the gene keys first in code-unit
+    //    order, "nuc" last (a JSON object's own order is not something two
+    //    parsers are sure to share), a list in its own order; they follow the
+    //    node's other properties;
+    //  - a Nexus annotation mutations="A123G,G468A" (TreeTime): split on
+    //    commas, "nuc:<piece>" for a piece that reads as a mutation, a piece
+    //    with its own prefix as it is, anything else left to the text;
+    //    directly after the text property, which stays.
+    // Always with a prefix: a re-rooting turns a prefixed mutation and leaves a
+    // bare one alone (see turnedBranchEvent), so "nuc:" is what makes a
+    // nucleotide change follow its branch's direction. An entry that is no
+    // text, or empty, is skipped; nothing else is judged.
+    const NUCLEOTIDE_PREFIX = 'nuc:';
+
+    function addBranchEvent(node, value) {
+        if (!node.properties) {
+            node.properties = [];
+        }
+        node.properties.push({
+            ref: BRANCH_EVENT_REF,
+            value: value,
+            datatype: BRANCH_EVENT_DATATYPE,
+            applies_to: BRANCH_EVENT_APPLIES_TO
+        });
+    }
+
+    function addAuspiceMutations(node, mutations) {
+        if (!mutations || typeof mutations !== 'object' || Array.isArray(mutations)) {
+            return;
+        }
+        let keys = Object.keys(mutations).filter(function (k) {
+            return k !== 'nuc';
+        }).sort(function (a, b) {
+            return a < b ? -1 : (a > b ? 1 : 0);
+        });
+        if (Object.prototype.hasOwnProperty.call(mutations, 'nuc')) {
+            keys.push('nuc');
+        }
+        keys.forEach(function (k) {
+            if (!Array.isArray(mutations[k])) {
+                return;
+            }
+            mutations[k].forEach(function (m) {
+                if (typeof m === 'string' && m.trim().length > 0) {
+                    addBranchEvent(node, k + ':' + m.trim());
+                }
+            });
+        });
+    }
+
     // `datatype` is for the few values whose type is decided by what they ARE
     // rather than by what they look like (see mutations / mcc).
     function addNodeProperty(node, ref, value, datatype) {
@@ -7093,6 +7173,7 @@
             if (labels && typeof labels.clade === 'string' && labels.clade.length > 0) {
                 addNodeProperty(node, NEXTSTRAIN_PREFIX + 'clade_label', labels.clade);
             }
+            addAuspiceMutations(node, jn.branch_attrs && jn.branch_attrs.mutations);
             if (Array.isArray(jn.children) && jn.children.length > 0) {
                 node.children = [];
                 jn.children.forEach(function (c) {

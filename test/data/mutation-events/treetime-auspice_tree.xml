@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true" branch_length_unit="year" rerootable="true">
+  <name>Auspice visualization of TreeTime (v0.12.1) analysis</name>
+  <clade>
+    <name>NODE_0000001</name>
+    <branch_length>0</branch_length>
+    <date unit="year">
+      <value>1972.1705287679945</value>
+    </date>
+    <property ref="nextstrain:num_date" datatype="xsd:decimal" applies_to="node">1972.1705287679945</property>
+    <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0.001</property>
+    <property ref="nextstrain:bad_branch" datatype="xsd:string" applies_to="node">No</property>
+    <property ref="nextstrain:confidence" datatype="xsd:decimal" applies_to="node">0</property>
+    <clade>
+      <name>NODE_0000004</name>
+      <branch_length>22.559338</branch_length>
+      <date unit="year">
+        <value>1994.7298671961448</value>
+      </date>
+      <property ref="nextstrain:num_date" datatype="xsd:decimal" applies_to="node">1994.7298671961448</property>
+      <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0.014440224631014402</property>
+      <property ref="nextstrain:bad_branch" datatype="xsd:string" applies_to="node">No</property>
+      <property ref="nextstrain:confidence" datatype="xsd:decimal" applies_to="node">1</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T52G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T85C</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A88G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T125G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G277A</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A439G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T498A</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A580G</property>
+      <clade>
+        <name>New_York/182/2000</name>
+        <branch_length>5.404287</branch_length>
+        <date unit="year">
+          <value>2000.13415469</value>
+        </date>
+        <property ref="nextstrain:num_date" datatype="xsd:decimal" applies_to="node">2000.13415469</property>
+        <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0.017778976564389298</property>
+        <property ref="nextstrain:bad_branch" datatype="xsd:string" applies_to="node">No</property>
+        <property ref="nextstrain:confidence" datatype="xsd:decimal" applies_to="node">1</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G198A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G468A</property>
+      </clade>
+      <clade>
+        <name>Canterbury/58/2000</name>
+        <branch_length>5.951858</branch_length>
+        <date unit="year">
+          <value>2000.68172485</value>
+        </date>
+        <property ref="nextstrain:num_date" datatype="xsd:decimal" applies_to="node">2000.68172485</property>
+        <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0.01777459901844408</property>
+        <property ref="nextstrain:bad_branch" datatype="xsd:string" applies_to="node">No</property>
+        <property ref="nextstrain:confidence" datatype="xsd:decimal" applies_to="node">1</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C33T</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A76G</property>
+      </clade>
+    </clade>
+    <clade>
+      <name>NODE_0000002</name>
+      <branch_length>23.417398</branch_length>
+      <date unit="year">
+        <value>1995.5879265469314</value>
+      </date>
+      <property ref="nextstrain:num_date" datatype="xsd:decimal" applies_to="node">1995.5879265469314</property>
+      <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0.014509399700353934</property>
+      <property ref="nextstrain:bad_branch" datatype="xsd:string" applies_to="node">No</property>
+      <property ref="nextstrain:confidence" datatype="xsd:decimal" applies_to="node">1</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C67T</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T69C</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C319A</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G428T</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A449G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T505C</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A510G</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G595A</property>
+      <clade>
+        <name>NODE_0000000</name>
+        <branch_length>13.426592</branch_length>
+        <date unit="year">
+          <value>2009.014518218012</value>
+        </date>
+        <property ref="nextstrain:num_date" datatype="xsd:decimal" applies_to="node">2009.014518218012</property>
+        <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0.022905434768375282</property>
+        <property ref="nextstrain:bad_branch" datatype="xsd:string" applies_to="node">No</property>
+        <property ref="nextstrain:confidence" datatype="xsd:decimal" applies_to="node">0.993</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T242C</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G267A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A278G</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T300C</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C471T</property>
+        <clade>
+          <name>Hawaii/02/2013</name>
+          <branch_length>4.390684</branch_length>
+          <date unit="year">
+            <value>2013.40520192</value>
+          </date>
+          <property ref="nextstrain:num_date" datatype="xsd:decimal" applies_to="node">2013.40520192</property>
+          <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0.02626132780428073</property>
+          <property ref="nextstrain:bad_branch" datatype="xsd:string" applies_to="node">No</property>
+          <property ref="nextstrain:confidence" datatype="xsd:decimal" applies_to="node">1</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A127G</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G315A</property>
+        </clade>
+        <clade>
+          <name>Boston/DOA2_107/2012</name>
+          <branch_length>3.823264</branch_length>
+          <date unit="year">
+            <value>2012.83778234</value>
+          </date>
+          <property ref="nextstrain:num_date" datatype="xsd:decimal" applies_to="node">2012.83778234</property>
+          <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0.02457767906773097</property>
+          <property ref="nextstrain:bad_branch" datatype="xsd:string" applies_to="node">No</property>
+          <property ref="nextstrain:confidence" datatype="xsd:decimal" applies_to="node">1</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T579C</property>
+        </clade>
+      </clade>
+      <clade>
+        <name>NODE_0000003</name>
+        <branch_length>9.436678</branch_length>
+        <date unit="year">
+          <value>2005.0246049170544</value>
+        </date>
+        <property ref="nextstrain:num_date" datatype="xsd:decimal" applies_to="node">2005.0246049170544</property>
+        <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0.019538600047162402</property>
+        <property ref="nextstrain:bad_branch" datatype="xsd:string" applies_to="node">No</property>
+        <property ref="nextstrain:confidence" datatype="xsd:decimal" applies_to="node">0.95</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A288G</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G429A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G489A</property>
+        <clade>
+          <name>Oregon/15/2009</name>
+          <branch_length>4.457257</branch_length>
+          <date unit="year">
+            <value>2009.48186174</value>
+          </date>
+          <property ref="nextstrain:num_date" datatype="xsd:decimal" applies_to="node">2009.48186174</property>
+          <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0.024575550091071312</property>
+          <property ref="nextstrain:bad_branch" datatype="xsd:string" applies_to="node">No</property>
+          <property ref="nextstrain:confidence" datatype="xsd:decimal" applies_to="node">1</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C183T</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:A249G</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T375C</property>
+        </clade>
+        <clade>
+          <name>Hong_Kong/H090_695_V10/2009</name>
+          <branch_length>4.498325</branch_length>
+          <date unit="year">
+            <value>2009.5229295</value>
+          </date>
+          <property ref="nextstrain:num_date" datatype="xsd:decimal" applies_to="node">2009.5229295</property>
+          <property ref="nextstrain:div" datatype="xsd:decimal" applies_to="node">0.019538600047162402</property>
+          <property ref="nextstrain:bad_branch" datatype="xsd:string" applies_to="node">No</property>
+          <property ref="nextstrain:confidence" datatype="xsd:decimal" applies_to="node">1</property>
+        </clade>
+      </clade>
+    </clade>
+  </clade>
+</phylogeny>
+</phyloxml>

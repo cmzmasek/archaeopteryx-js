@@ -114,6 +114,9 @@ runTest("reRoot: events stay put   : ", testReRootBranchEventsStayOnTheirBranch)
 runTest("reRoot: events, the files : ", testReRootBranchEventFiles);
 runTest("reRoot: event forms        : ", testReRootBranchEventForms);
 runTest("reRoot: support moves     : ", testReRootBranchDataRules);
+runTest("mutations: Auspice reader  : ", testAuspiceMutationsBecomeBranchEvents);
+runTest("mutations: Nexus reader    : ", testNexusMutationsBecomeBranchEvents);
+runTest("mutations: the files      : ", testMutationEventFiles);
 runTest("reRoot: no stale support  : ", testReRootBranchDataStaysOnItsBranch);
 runTest("MAD rooting exact cases   : ", testMadRootExactCases);
 runTest("MAD branch values         : ", testMadBranchValues);
@@ -1175,6 +1178,234 @@ function testReRootBranchEventFiles() {
         });
     });
     return ok && maker.FIXTURES.length === 2;
+}
+
+// ---- mutations read into branch events (forester.js, "mutations as branch
+// events"; joint with the desktop, Christian 2026-12-21) --------------------
+
+// "name: value | value" for every node carrying a branch event, in preorder
+function branchEventLines(phy) {
+    var out = [];
+    forester.preOrderTraversalAll(forester.getTreeRoot(phy), function (n) {
+        var events = (n.properties || []).filter(function (p) {
+            return p.ref === 'aptx:branch_event';
+        });
+        if (events.length > 0) {
+            out.push((n.name || '?') + ': ' + events.map(function (p) {
+                return p.value;
+            }).join(' | '));
+        }
+    });
+    return out;
+}
+
+function testAuspiceMutationsBecomeBranchEvents() {
+    var ok = true;
+    var doc = {version: 'v2', meta: {}, tree: {
+        name: 'root', node_attrs: {div: 0},
+        branch_attrs: {mutations: {nuc: ['C5T']}},
+        children: [
+            {name: 'A', node_attrs: {div: 1, country: {value: 'Peru'}},
+                branch_attrs: {labels: {clade: '20A'},
+                    mutations: {nuc: ['A123G', ' G7T ', '', 5], nsp1: ['K5R'], S: ['D614G', 'Y409-'], ORF1a: ['T265I'],
+                        NUC: ['A1C'], bad: 'A2C'}}},
+            {name: 'B', node_attrs: {div: 2}, branch_attrs: {mutations: {}}},
+            {name: 'C', node_attrs: {div: 2}, branch_attrs: {mutations: ['A9C']}},
+            {name: 'D', node_attrs: {div: 2}, branch_attrs: {mutations: 'A9C'}},
+            {name: 'E', node_attrs: {div: 3}}
+        ]}};
+    var phy = forester.parseAuspiceJson(JSON.stringify(doc));
+    // gene keys in code-unit order (capitals first; NUC is a gene key), nuc
+    // last; a list in its own order; an entry that is no text, or empty, and
+    // a key or a "mutations" that is no list / no object, are skipped
+    var expected = ['root: nuc:C5T', 'A: NUC:A1C | ORF1a:T265I | S:D614G | S:Y409- | nsp1:K5R | nuc:A123G | nuc:G7T'];
+    var got = branchEventLines(phy);
+    if (JSON.stringify(got) !== JSON.stringify(expected)) {
+        console.log('    events ' + JSON.stringify(got) + ', expected ' + JSON.stringify(expected));
+        ok = false;
+    }
+    // each is the full branch-event triple, and they follow the node's other
+    // properties, clade_label included
+    var a = forester.findByNodeName(phy, 'A')[0];
+    var refs = a.properties.map(function (p) {
+        return p.ref;
+    });
+    var first = refs.indexOf('aptx:branch_event');
+    if (first < 0 || refs.slice(0, first).indexOf('nextstrain:clade_label') < 0
+        || refs.slice(first).some(function (r) {
+            return r !== 'aptx:branch_event';
+        })) {
+        console.log('    the events do not come last: ' + refs.join(' '));
+        ok = false;
+    }
+    a.properties.slice(first).forEach(function (p) {
+        if (p.datatype !== 'xsd:string' || p.applies_to !== 'parent_branch' || Object.keys(p).length !== 4) {
+            console.log('    not a branch event as both programs write one: ' + JSON.stringify(p));
+            ok = false;
+        }
+    });
+    // TreeTime's own dataset: 34 nucleotide entries, every one an event
+    var fs = require('fs');
+    var au = forester.parseAuspiceJson(fs.readFileSync(pth.join(__dirname, 'data', 'treetime', 'auspice_tree.json'), 'utf8'));
+    var count = 0;
+    branchEventLines(au).forEach(function (line) {
+        line.split(': ')[1].split(' | ').forEach(function (v) {
+            if (!/^nuc:[A-Z][0-9]+[A-Z]$/.test(v)) {
+                console.log('    auspice_tree.json: an event reads ' + v);
+                ok = false;
+            }
+            count++;
+        });
+    });
+    if (count !== 34) {
+        console.log('    auspice_tree.json: ' + count + ' events, 34 expected');
+        ok = false;
+    }
+    // written as phyloXML and read back: the same events; then a re-rooting
+    // turns a prefixed one
+    var px = require('./lib/phyloxml').phyloXml;
+    var back = px.parse(px.toPhyloXML(phy, 6), {trim: true, normalize: true})[0];
+    if (JSON.stringify(branchEventLines(back)) !== JSON.stringify(expected)) {
+        console.log('    after phyloXML: ' + JSON.stringify(branchEventLines(back)));
+        ok = false;
+    }
+    return ok;
+}
+
+function testNexusMutationsBecomeBranchEvents() {
+    var ok = true;
+    var read = function (key, a, b) {
+        return forester.parseNexus('#NEXUS\nbegin trees;\n\ttree t = ((A:1[&' + key + '="' + a + '"],B:1[&' + key + '="' + b
+            + '"])X:1[&' + key + '="G7T"],C:2);\nend;\n')[0];
+    };
+    var all = function (phy) {
+        var out = [];
+        forester.preOrderTraversalAll(forester.getTreeRoot(phy), function (n) {
+            (n.properties || []).forEach(function (p) {
+                out.push(n.name + ' ' + p.ref + '=' + p.value + ' [' + p.applies_to + ']');
+            });
+        });
+        return out.sort();
+    };
+    // split on commas, trimmed, empty pieces skipped, "nuc:" in front; a
+    // piece with a colon as it is; the text stays; an empty list gives nothing
+    var t = read('mutations', 'S:D614G, A123G,,:A1G', '');
+    var expected = [
+        'A aptx:branch_event=S:D614G [parent_branch]',
+        'A aptx:branch_event=nuc:A123G [parent_branch]',
+        'A treetime:mutations=S:D614G, A123G,,:A1G [node]',
+        'X aptx:branch_event=nuc:G7T [parent_branch]',
+        'X treetime:mutations=G7T [node]'
+    ];
+    if (JSON.stringify(all(t)) !== JSON.stringify(expected)) {
+        console.log('    read ' + JSON.stringify(all(t)));
+        ok = false;
+    }
+    // directly after the text they were made from, in list order
+    var a = forester.findByNodeName(t, 'A')[0].properties.map(function (p) {
+        return p.value;
+    });
+    if (a.join(' ; ') !== 'S:D614G, A123G,,:A1G ; S:D614G ; nuc:A123G') {
+        console.log('    order on A: ' + a.join(' ; '));
+        ok = false;
+    }
+    // only a piece that reads as a mutation: the key is anybody's
+    var cases = {'3': '', 'none': '', 'A1G;C2T': '', '{A1G,C2T}': 'nuc:A1G | nuc:C2T', '{A1G': '',
+        'G451R, Y409-, *5Q, a1g': 'nuc:G451R | nuc:Y409- | nuc:*5Q | nuc:a1g', 'PB1-F2:N66S,del69-70,S:': 'PB1-F2:N66S'};
+    Object.keys(cases).forEach(function (v) {
+        var lineA = branchEventLines(read('mutations', v, '')).filter(function (l) {
+            return l.indexOf('A: ') === 0;
+        }).join('').replace('A: ', '');
+        if (lineA !== cases[v]) {
+            console.log('    mutations=' + v + ' gave "' + lineA + '", expected "' + cases[v] + '"');
+            ok = false;
+        }
+    });
+    // the key in any case; the text's ref is whatever it was before
+    ['Mutations', 'MUTATIONS'].forEach(function (key) {
+        var lines = branchEventLines(read(key, 'A1G', 'C2T'));
+        if (lines.join(' ; ') !== 'X: nuc:G7T ; B: nuc:C2T ; A: nuc:A1G' && lines.join(' ; ') !== 'X: nuc:G7T ; A: nuc:A1G ; B: nuc:C2T') {
+            console.log('    key ' + key + ': ' + lines.join(' ; '));
+            ok = false;
+        }
+    });
+    // TreeTime's own two files: one event per listed mutation, no more
+    var fs = require('fs');
+    ['timetree.nexus', 'divergence_tree.nexus'].forEach(function (f) {
+        var phy = forester.parseNexus(fs.readFileSync(pth.join(__dirname, 'data', 'treetime', f), 'utf8'), true, false)[0];
+        var listed = 0;
+        var events = 0;
+        forester.preOrderTraversalAll(forester.getTreeRoot(phy), function (n) {
+            (n.properties || []).forEach(function (p) {
+                if (p.ref === 'treetime:mutations') {
+                    listed += p.value.split(',').filter(function (x) {
+                        return x.trim().length > 0;
+                    }).length;
+                } else if (p.ref === 'aptx:branch_event') {
+                    events++;
+                }
+            });
+        });
+        // 36: counted in the file itself (its JSON twin lists 34)
+        if (listed !== 36 || events !== 36) {
+            console.log('    ' + f + ': ' + listed + ' listed, ' + events + ' events, 36 expected of each');
+            ok = false;
+        }
+        // written to Nexus and read again, nothing is doubled
+        var again = forester.parseNexus(forester.toNexus(phy, 9), true, false)[0];
+        var eventsAgain = 0;
+        branchEventLines(again).forEach(function (line) {
+            eventsAgain += line.split(': ')[1].split(' | ').length;
+        });
+        if (eventsAgain !== 0 && eventsAgain !== 36) {
+            console.log('    ' + f + ': ' + eventsAgain + ' events after Nexus and back');
+            ok = false;
+        }
+    });
+    // divergence_tree.nexus may be re-rooted: an event on a turned branch is
+    // turned, since the reader wrote it with its prefix
+    var dv = forester.parseNexus(fs.readFileSync(pth.join(__dirname, 'data', 'treetime', 'divergence_tree.nexus'), 'utf8'), true, false)[0];
+    forester.addParents(dv);
+    var before = branchEventPicture(dv);
+    var tips = forester.getAllExternalNodes(forester.getTreeRoot(dv));
+    var deepest = tips[0];
+    var depthOf = function (n) {
+        var d = 0;
+        while (n.parent && n.parent.parent) {
+            d++;
+            n = n.parent;
+        }
+        return d;
+    };
+    tips.forEach(function (x) {
+        if (depthOf(x) > depthOf(deepest)) {
+            deepest = x;
+        }
+    });
+    var textBefore = JSON.stringify(branchEventLines(dv));
+    forester.reRoot(dv, deepest, -1);
+    if (branchEventPicture(dv) !== before || JSON.stringify(branchEventLines(dv)) === textBefore) {
+        console.log('    divergence_tree.nexus re-rooted at ' + deepest.name + ': events not on their branches, or none turned');
+        ok = false;
+    }
+    return ok;
+}
+
+// The files the desktop compares with its own (test/make_mutation_events.js
+// writes them; regenerate only on purpose).
+function testMutationEventFiles() {
+    var fs = require('fs');
+    var maker = require('./make_mutation_events');
+    var made = maker.written();
+    var ok = made.length === 4;
+    made.forEach(function (w) {
+        var path = pth.join(maker.DIR, w.file);
+        if (!fs.existsSync(path) || fs.readFileSync(path, 'utf8') !== w.text) {
+            console.log('    mutation-events/' + w.file + ' differs from what this library writes');
+            ok = false;
+        }
+    });
+    return ok;
 }
 
 // ---- support, width and colour on a re-rooting (his word 2026-12-21, the
@@ -3627,10 +3858,8 @@ function testTreeTimeOutput() {
             dualRefs.push(p.ref);
         });
     });
-    if (dualRefs.length !== 2
-        || dualRefs.some(function (r) {
-            return r !== "beast:mutations";
-        })) {
+    // (each mutations= is followed by its branch event since 2026-12-21)
+    if (dualRefs.join(" ") !== "beast:mutations aptx:branch_event beast:mutations aptx:branch_event") {
         return false;
     }
     // ... and an annotation that names no producer at all stays generic:
@@ -4061,7 +4290,7 @@ function testNumberGrammar() {
             ++zeros;
         }
     });
-    if (zeros !== 3 || (za.properties || []).map(function (p) { return p.ref; }).join() !== "beast:mutations") {
+    if (zeros !== 3 || (za.properties || []).map(function (p) { return p.ref; }).join() !== "beast:mutations,aptx:branch_event") {
         console.log("    height=0: " + zeros + " tips dated at 0, A has "
             + (za.properties || []).map(function (p) { return p.ref; }).join());
         return false;
@@ -4266,7 +4495,7 @@ function testTaxlabelColours() {
     forester.preOrderTraversalAll(tt, function (n) {
         (n.properties || []).forEach(function (p) { ttRefs.push(p.ref); });
     });
-    if (ttRefs.sort().join(" ") !== "treetime:_color treetime:mutations treetime:mutations") {
+    if (ttRefs.sort().join(" ") !== "aptx:branch_event aptx:branch_event treetime:_color treetime:mutations treetime:mutations") {
         console.log("    a TreeTime tree with a refused taxlabel colour: " + ttRefs.join(" "));
         return false;
     }
@@ -4280,7 +4509,7 @@ function testTaxlabelColours() {
     var took = mixed.map(function (tr) {
         return (forester.findByNodeName(tr, "A")[0].properties || []).map(function (p) { return p.ref; }).join("+");
     }).join(" | ");
-    if (took !== "treetime:mutations+treetime:_color | beast:rate+beast:_color | treetime:mutations+treetime:_color") {
+    if (took !== "treetime:mutations+aptx:branch_event+treetime:_color | beast:rate+beast:_color | treetime:mutations+aptx:branch_event+treetime:_color") {
         console.log("    per tree: " + took);
         return false;
     }

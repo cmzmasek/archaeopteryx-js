@@ -8,6 +8,16 @@ users see a change only when a version is cut.
 ## Unreleased
 
 ### Added
+- **Mutations are read as branch events.** The mutations a file states for
+  a branch are now drawn on that branch, under the Branch Events switch,
+  where they were kept as one text field (TreeTime) or dropped (Auspice):
+  an Auspice / Nextstrain JSON's `branch_attrs.mutations` become one event
+  each, the gene lists first (`S:D614G`), the nucleotides last
+  (`nuc:A123G`); a Nexus annotation `mutations="A123G,G468A"` (TreeTime)
+  becomes `nuc:A123G`, `nuc:G468A`, and its text field stays as it was.
+  A saved phyloXML carries them as `aptx:branch_event` properties, and a
+  re-rooting turns them where it turns their branch. The rule is agreed
+  with Archaeopteryx for the desktop.
 - **A tree at a web address** on the open page: `open.html?url=<address>` opens the
   tree there, with the view in the link's hash, and the landing card has a field for
   an address. While such a tree is open the address bar is a link to it. The browser

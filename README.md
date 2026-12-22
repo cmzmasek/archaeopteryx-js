@@ -1486,6 +1486,19 @@ name: Nexus, Auspice (Nextstrain) JSON, phyloXML, otherwise Newick. The
 parsers can also be called directly: `archaeopteryx.parsePhyloXML(data)`,
 `parseNewHampshire(data)`, `parseNexus(data)` and `parseAuspiceJson(data)`.
 
+The mutations a file states for a branch are read as branch events, one
+`aptx:branch_event` property each on the branch above the node, and drawn
+under the **Branch Events** switch. From an Auspice / Nextstrain JSON
+(`branch_attrs.mutations`): `<gene>:<mutation>` for each gene list, the
+genes in code-unit order of their names, then `nuc:<mutation>` for the
+nucleotide list. From a Nexus annotation `mutations="A123G,G468A"`
+(TreeTime): `nuc:A123G`, `nuc:G468A`, a piece that names its own gene
+(`S:D614G`) kept as written, and a piece that does not read as a mutation
+(`3`, `none`) left out; the text field (`treetime:mutations`) stays beside
+them as the file wrote it, also after a re-rooting, which moves and turns
+only the events. An entry that is empty or no text is skipped. A tree written
+to Newick or Nexus does not carry them; phyloXML does.
+
 Both entry points take **exactly** the arguments shown, and `config` is
 optional (`archaeopteryx.launch('#phylogram1', tree)` works). A call with the
 trailing arguments of version 2 (the separate settings bag,
