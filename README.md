@@ -582,11 +582,14 @@ nearer the new root wins. A branch event (any property with
 colon, then from, position, to; from and to one letter, `-` or `*`), or as
 `123: A -> G`, is turned where the new root turns its branch (`S:G614D`).
 A bare `A123G` is left as written, because a name such as the gene `A33R`
-looks the same; write nucleotide mutations as `nuc:A123G`. The order of the
-events of one branch carries no meaning. Any
+looks the same; write nucleotide mutations as `nuc:A123G`. A branch lists
+its events from the root outward, so the events of a turned branch are
+also put in reverse order. Any
 other text moves unturned. On the branch that takes the new root the events stay
 on the half nearer the node it was placed on. Where the old root is taken
-out, its two branches become one, carrying both sets. Events on the root
+out, its two branches become one, carrying the branch events of both; of any
+other per-branch field it keeps its own, and takes the other branch's
+only where it has none. Events on the root
 itself stay on the root.
 
 Deleting works the same way: when **Delete Subtree**, **Create tree from

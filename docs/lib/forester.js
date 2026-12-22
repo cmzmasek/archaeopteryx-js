@@ -329,16 +329,28 @@
     // programs by Christian (2026-12-21), with X a node and P its parent before
     // the re-rooting:
     //  R1 X still hangs from P: nothing changes, X's properties untouched.
-    //  R2 P now hangs from X (the branch turned): the events move to P, TURNED.
+    //  R2 P now hangs from X (the branch turned): the events move to P, TURNED,
+    //     and the aptx:branch_event ones REVERSED among themselves (every one
+    //     counted, also one whose text is not turned; a property under another
+    //     ref keeps its place): a branch lists its events from the root
+    //     outward since a merge puts them so (rule M1-M4 below), and read from
+    //     its other end the list runs the other way.
     //  R3 the branch that takes the new root (X and P both hang from it): the
     //     events stay on X as they are, NOT copied to P's half the way support
     //     is: a mutation happened once.
     //  R4 the two branches at a removed two-child old root become one: the child
-    //     below receives the turned events of the child above, then its own
-    //     (the path runs above-child, old root, below-child).
+    //     below keeps its properties that are no aptx:branch_event, in their
+    //     order; then come the aptx:branch_event of the child above, turned and
+    //     reversed; then its own (the path runs above-child, old root,
+    //     below-child). ONLY aptx:branch_event is merged, as on a deletion: a
+    //     per-branch measurement under another ref came out stated twice. Of
+    //     the child above's other parent_branch properties, the child below
+    //     takes those whose ref it has no parent_branch property of, after
+    //     its own non-event properties.
     //  R5 the old root's own events (a root has no branch) go to the new root.
     // A node whose events change keeps its other properties in their order,
-    // its events follow. Turning: see turnedBranchEvent. Every re-rooting goes
+    // its events follow. Reversal and the R4 clause: Christian, 2026-12-22,
+    // both programs. Turning: see turnedBranchEvent. Every re-rooting goes
     // through forester.reRoot (Reroot, midpoint, MAD, best clock root), so
     // every one of them follows the rule.
     const MUTATION_SHORT = /^((?:(?![A-Za-z*-]\d+[A-Za-z*-][^A-Za-z0-9:])[A-Za-z0-9_.-]+:)+)([A-Za-z*-])(\d+)([A-Za-z*-])$/;
@@ -399,8 +411,8 @@
     // on Christian's word, 2026-12-21). For that, the readers write a
     // nucleotide mutation as "nuc:A123G". Anything else (a deletion range, a
     // duplication label, several in one value) moves with its branch as it
-    // is. The order of the events of one branch carries no meaning: a branch
-    // states its net changes. The property is copied; everything on it but
+    // is. (The ORDER of a turned branch's events is reversed by the caller,
+    // rule R2.) The property is copied; everything on it but
     // the value travels untouched.
     function turnedBranchEvent(p) {
         if (p.ref !== BRANCH_EVENT_REF || typeof p.value !== 'string') {
@@ -451,13 +463,22 @@
         let change = function (n) {
             let c = changes.get(n);
             if (!c) {
-                c = {lead: [], keepOwn: true, tail: []};
+                c = {keepOwn: true, tail: []};
                 changes.set(n, c);
             }
             return c;
         };
+        let isEvent = function (q) {
+            return q.ref === BRANCH_EVENT_REF;
+        };
+        // turned, and the aptx:branch_event ones in reversed order among
+        // themselves; a property under another ref stays in its place
         let turnedAll = function (events) {
-            return events.map(turnedBranchEvent);
+            let turned = events.filter(isEvent).map(turnedBranchEvent).reverse();
+            let i = 0;
+            return events.map(function (q) {
+                return isEvent(q) ? turned[i++] : q;
+            });
         };
         before.notes.forEach(function (note) {
             let x = note.node;
@@ -478,7 +499,7 @@
                 let y = before.rootChildren[0] === x ? before.rootChildren[1] : before.rootChildren[0];
                 if (y && y.parent === x) {
                     change(x).keepOwn = false;
-                    Array.prototype.push.apply(change(y).lead, turnedAll(note.events));
+                    change(y).merged = turnedAll(note.events);
                 }
             } else {
                 throw ('unexpected exception: no rule places the branch events of a re-rooted node');
@@ -486,7 +507,24 @@
         });
         // every node here loses its own events or receives others
         changes.forEach(function (c, n) {
-            let events = c.lead.concat(c.keepOwn ? branchEventsOf(n) : [], c.tail);
+            if (c.merged) {                                             // R4, the child below
+                let own = n.properties || [];
+                let has = new Set(branchEventsOf(n).map(function (q) {
+                    return q.ref;
+                }));
+                let merged = own.filter(function (q) {
+                    return !(isBranchEvent(q) && isEvent(q));
+                }).concat(c.merged.filter(function (q) {
+                    return !isEvent(q) && !has.has(q.ref);
+                }), c.merged.filter(isEvent), own.filter(function (q) {
+                    return isBranchEvent(q) && isEvent(q);
+                }));
+                if (merged.length > 0) {
+                    n.properties = merged;
+                }
+                return;
+            }
+            let events = (c.keepOwn ? branchEventsOf(n) : []).concat(c.tail);
             let all = (n.properties || []).filter(function (q) {
                 return !isBranchEvent(q);
             }).concat(events);

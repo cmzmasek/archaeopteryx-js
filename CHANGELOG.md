@@ -181,11 +181,14 @@ users see a change only when a version is cut.
   place. They now move with their branch, as support does. An
   `aptx:branch_event` written as a mutation with a prefix (`S:D614G`,
   `nuc:A123G`, `ORF1ab:nsp3:K5R`) or as `123: A -> G` is turned where its
-  branch turns (`S:G614D`). A bare `A123G` is left as written, because a
-  name such as the gene `A33R` looks the same.
+  branch turns (`S:G614D`), and the events of a turned branch are put in
+  reverse order, since a branch lists them from the root outward. A bare
+  `A123G` is left as written, because a name such as the gene `A33R` looks
+  the same.
   On the branch the new root is placed on the events stay on one half (support
   is on both). Where the old root is taken out, the two branches it joined
-  become one that carries the events of both. Events on the root itself stay
+  become one that carries the branch events of both (of another per-branch
+  field it keeps its own). Events on the root itself stay
   on the root. Every re-rooting does this: Reroot, midpoint, MAD and best
   clock root. The same rule is being built into Archaeopteryx for the
   desktop.

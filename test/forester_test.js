@@ -915,8 +915,8 @@ function testReRootBranchEventRules() {
     expect('1 at A', t, null, ['A1C']);
     expect('1 at A', t, 'A', ['S:del69-70']);
     expect('1 at A', t, 'V', ['[node] bat']);
-    expect('1 at A', t, 'U', ['123: G -> A', 'S:-409Y', 'a5t', 'A11A', 'ORF1ab:nsp3:R5K']);
-    expect('1 at A', t, 'L', ['A123G', 'S:J34W', 'nuc:G7T']);
+    expect('1 at A', t, 'U', ['ORF1ab:nsp3:R5K', 'A11A', 'a5t', 'S:-409Y', '123: G -> A']);
+    expect('1 at A', t, 'L', ['S:J34W', 'A123G', 'nuc:G7T']);
     if (forester.findByNodeName(t, 'B')[0].properties !== bProps) {
         console.log('    1 at A: B is off the path, its properties were rebuilt');
         ok = false;
@@ -931,7 +931,7 @@ function testReRootBranchEventRules() {
     forester.reRoot(t, 'E', -1);
     expect('1 at E', t, null, ['A1C']);
     expect('1 at E', t, 'E', ['C10A']);
-    expect('1 at E', t, 'L', ['nuc:C9T', 'S:*614D', 'C2G', 'duplication']);
+    expect('1 at E', t, 'L', ['duplication', 'S:*614D', 'C2G', 'nuc:C9T']);
     expect('1 at E', t, 'U', ['nuc:T7G', 'A123G', 'S:W34J']);
     if (forester.findByNodeName(t, 'W')[0].properties !== undefined) {
         console.log('    1 at E: W keeps an empty property list');
@@ -954,7 +954,7 @@ function testReRootBranchEventRules() {
     expect('2 at G', t, null, ['root event']);
     expect('2 at G', t, 'G', ['G3T']);
     expect('2 at G', t, 'X', []);
-    expect('2 at G', t, 'm', ['S:R2K', 'ORF1ab:L314P', 'A33R']);
+    expect('2 at G', t, 'm', ['A33R', 'ORF1ab:L314P', 'S:R2K']);
     expect('2 at G', t, 'I', ['[node] camel']);
     // tree 2 at F, a child of that root: a new root above F and m; F keeps
     // its event (R3), m's own goes to the new root
@@ -969,6 +969,46 @@ function testReRootBranchEventRules() {
     expect('1 at U', t, null, ['A1C']);
     expect('1 at U', t, 'U', ['A123G', 'S:W34J']);
     expect('1 at U', t, 'L', ['nuc:G7T']);
+    // Reversal and the root merge (his word 2026-12-22). (((A,B)X,C)Y,D)r at A:
+    // X turns (R2), Y is the child above the removed root, D the one below (R4).
+    var ev = function (v) {
+        return {ref: 'aptx:branch_event', value: v, datatype: 'xsd:string', applies_to: 'parent_branch'};
+    };
+    var other = function (ref, v) {
+        return {ref: ref, value: v, datatype: 'xsd:string', applies_to: 'parent_branch'};
+    };
+    var host = {ref: 'my:host', value: 'bat', datatype: 'xsd:string', applies_to: 'node'};
+    var make = function () {
+        var phy = forester.parseNewHampshire('(((A:1,B:1)X:1,C:2)Y:1,D:3)r;', true, false);
+        forester.addParents(phy);
+        return phy;
+    };
+    var set = function (phy, name, properties) {
+        forester.findByNodeName(phy, name)[0].properties = properties;
+    };
+    // R2: the events reversed among themselves, one that is not turned takes
+    // its reversed place, a property under another ref keeps its slot
+    t = make();
+    set(t, 'X', [ev('nuc:A1G'), other('x:note', 'kept in place'), ev('S:del69-70'), ev('nuc:G1T')]);
+    forester.reRoot(t, 'A', -1);
+    expect('reversed', t, 'Y', ['nuc:T1G', 'kept in place', 'S:del69-70', 'nuc:G1A']);
+    // R4: only aptx:branch_event is merged. D keeps its own x:dnds and does
+    // not take Y's; it takes Y's x:note, a ref it has none of, after its
+    // own non-event properties; Y's events turned and reversed, then D's own
+    t = make();
+    set(t, 'Y', [ev('nuc:A1G'), other('x:dnds', '0.2'), ev('nuc:G1T'), other('x:note', 'from above')]);
+    set(t, 'D', [ev('nuc:C9T'), host, other('x:dnds', '1.4'), ev('nuc:T9A')]);
+    forester.reRoot(t, 'A', -1);
+    expect('root merge', t, 'D', ['[node] bat', '1.4', 'from above', 'nuc:T1G', 'nuc:G1A', 'nuc:C9T', 'nuc:T9A']);
+    expect('root merge', t, 'Y', []);
+    // there and back: by branch and by order
+    t = make();
+    set(t, 'X', [ev('nuc:A1G'), ev('nuc:G1T'), ev('S:K5R')]);
+    forester.reRoot(t, 'A', -1);
+    forester.reRoot(t, 'D', -1);
+    forester.reRoot(t, 'A', -1);
+    forester.reRoot(t, 'C', -1);
+    expect('there and back', t, 'X', ['nuc:A1G', 'nuc:G1T', 'S:K5R']);
     return ok;
 }
 
