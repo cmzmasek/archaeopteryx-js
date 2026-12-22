@@ -158,8 +158,10 @@ users see a change only when a version is cut.
   the new root turned showed the events of another branch: re-rooting the
   branch-events demo at each of its nodes put 36 of 737 events in the wrong
   place. They now move with their branch, as support does. An
-  `aptx:branch_event` that reads as a mutation (`A123G`, `S:D614G`,
-  `S:Y409-`, or `123: A -> G`) is turned where its branch turns (`G123A`).
+  `aptx:branch_event` written as a mutation with a prefix (`S:D614G`,
+  `nuc:A123G`, `ORF1ab:nsp3:K5R`) or as `123: A -> G` is turned where its
+  branch turns (`S:G614D`). A bare `A123G` is left as written, because a
+  name such as the gene `A33R` looks the same.
   On the branch the new root is placed on the events stay on one half (support
   is on both). Where the old root is taken out, the two branches it joined
   become one that carries the events of both. Events on the root itself stay

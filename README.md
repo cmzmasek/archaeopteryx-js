@@ -577,9 +577,13 @@ halves of the branch that takes the new root carry its support. Where the
 old root is taken out and both of its branches carried data, the one
 nearer the new root wins. A branch event (any property with
 `applies_to="parent_branch"`) goes wherever its branch goes. An
-`aptx:branch_event` written as a mutation, `A123G` or `S:D614G` (gene,
-colon, from, position, to; from and to one letter, `-` or `*`) or
-`123: A -> G`, is turned where the new root turns its branch (`G123A`). Any
+`aptx:branch_event` written as a mutation with a prefix, `S:D614G`,
+`nuc:A123G` or `ORF1ab:nsp3:K5R` (one or more prefixes, each ending in a
+colon, then from, position, to; from and to one letter, `-` or `*`), or as
+`123: A -> G`, is turned where the new root turns its branch (`S:G614D`).
+A bare `A123G` is left as written, because a name such as the gene `A33R`
+looks the same; write nucleotide mutations as `nuc:A123G`. The order of the
+events of one branch carries no meaning. Any
 other text moves unturned. On the branch that takes the new root the events stay
 on the half nearer the node it was placed on. Where the old root is taken
 out, its two branches become one, carrying both sets. Events on the root

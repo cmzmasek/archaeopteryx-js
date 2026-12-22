@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Branch events on a re-rooting (both programs, 2026-12-21): every property
      with applies_to="parent_branch" follows its branch; an aptx:branch_event
-     in one of the two mutation forms is turned where its branch turns.
+     written with a prefix (S:W34J, nuc:G7T, ORF1ab:nsp3:K5R) or as
+     "123: A -> G" is turned where its branch turns; a bare A123G is not (a
+     name such as the gene A33R looks the same).
      Tree 1: a root with two children, an event on the root itself and on both
      root children, a node with one child (W), a node whose events and other
      data are interleaved (V), every text form, and an event under another ref
@@ -28,6 +30,7 @@
           <property ref="my:host" datatype="xsd:string" applies_to="node">bat</property>
           <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">a5t</property>
           <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A11A</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">ORF1ab:nsp3:K5R</property>
           <clade>
             <name>A</name>
             <branch_length>0.3</branch_length>
@@ -48,7 +51,7 @@
       <clade>
         <name>L</name>
         <branch_length>0.3</branch_length>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G7T</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G7T</property>
         <clade>
           <name>D</name>
           <branch_length>0.2</branch_length>
@@ -57,7 +60,7 @@
         <clade>
           <name>W</name>
           <branch_length>0.1</branch_length>
-          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T9C</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T9C</property>
           <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:D614*</property>
           <property ref="my:mutation" datatype="xsd:string" applies_to="parent_branch">C2G</property>
           <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">duplication</property>
@@ -84,6 +87,7 @@
         <branch_length>0.2</branch_length>
         <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:K2R</property>
         <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">ORF1ab:P314L</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A33R</property>
         <clade>
           <name>G</name>
           <branch_length>0.3</branch_length>

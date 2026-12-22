@@ -909,8 +909,8 @@ function testReRootBranchEventRules() {
     expect('1 at A', t, null, ['A1C']);
     expect('1 at A', t, 'A', ['S:del69-70']);
     expect('1 at A', t, 'V', ['[node] bat']);
-    expect('1 at A', t, 'U', ['123: G -> A', 'S:-409Y', 't5a', 'A11A']);
-    expect('1 at A', t, 'L', ['G123A', 'S:J34W', 'G7T']);
+    expect('1 at A', t, 'U', ['123: G -> A', 'S:-409Y', 'a5t', 'A11A', 'ORF1ab:nsp3:R5K']);
+    expect('1 at A', t, 'L', ['A123G', 'S:J34W', 'nuc:G7T']);
     if (forester.findByNodeName(t, 'B')[0].properties !== bProps) {
         console.log('    1 at A: B is off the path, its properties were rebuilt');
         ok = false;
@@ -925,8 +925,8 @@ function testReRootBranchEventRules() {
     forester.reRoot(t, 'E', -1);
     expect('1 at E', t, null, ['A1C']);
     expect('1 at E', t, 'E', ['C10A']);
-    expect('1 at E', t, 'L', ['C9T', 'S:*614D', 'C2G', 'duplication']);
-    expect('1 at E', t, 'U', ['T7G', 'A123G', 'S:W34J']);
+    expect('1 at E', t, 'L', ['nuc:C9T', 'S:*614D', 'C2G', 'duplication']);
+    expect('1 at E', t, 'U', ['nuc:T7G', 'A123G', 'S:W34J']);
     if (forester.findByNodeName(t, 'W')[0].properties !== undefined) {
         console.log('    1 at E: W keeps an empty property list');
         ok = false;
@@ -948,7 +948,7 @@ function testReRootBranchEventRules() {
     expect('2 at G', t, null, ['root event']);
     expect('2 at G', t, 'G', ['G3T']);
     expect('2 at G', t, 'X', []);
-    expect('2 at G', t, 'm', ['S:R2K', 'ORF1ab:L314P']);
+    expect('2 at G', t, 'm', ['S:R2K', 'ORF1ab:L314P', 'A33R']);
     expect('2 at G', t, 'I', ['[node] camel']);
     // tree 2 at F, a child of that root: a new root above F and m; F keeps
     // its event (R3), m's own goes to the new root
@@ -962,7 +962,7 @@ function testReRootBranchEventRules() {
     forester.reRoot(t, 'U', 0.05);
     expect('1 at U', t, null, ['A1C']);
     expect('1 at U', t, 'U', ['A123G', 'S:W34J']);
-    expect('1 at U', t, 'L', ['G7T']);
+    expect('1 at U', t, 'L', ['nuc:G7T']);
     return ok;
 }
 
@@ -978,9 +978,9 @@ function branchEventPicture(phy) {
             return p.value;
         }
         var v = p.value.trim();
-        var m = v.match(/^([^\s:]+:)?([A-Za-z*-])([0-9]+)([A-Za-z*-])$/);
+        var m = v.match(/^((?:(?![A-Za-z*-][0-9]+[A-Za-z*-][^A-Za-z0-9:])[A-Za-z0-9_.-]+:)+)([A-Za-z*-])([0-9]+)([A-Za-z*-])$/);
         if (m) {
-            return (m[1] || '') + m[4] + m[3] + m[2];
+            return m[1] + m[4] + m[3] + m[2];
         }
         m = v.match(/^([0-9]+): (\S+) -> (\S+)$/);
         return m ? m[1] + ': ' + m[3] + ' -> ' + m[2] : p.value;
@@ -1107,10 +1107,16 @@ function testReRootBranchEventForms() {
         forester.reRoot(phy, 'A', -1);
         return forester.findByNodeName(phy, 'C')[0].properties[0].value;
     };
-    var notTurned = ['', 'S:del69-70', 'S:W34J,S:Y409-', 'W34', '34J', 'S:', 'S:W-34J', 'S:WW34J', 'S:T:W34J',
-        'S :W34J', '123: A->G', '123:A -> G', '123: A -> G -> T', '123: A B -> G', 'duplication'];
-    var turned = {'A123G': 'G123A', 'S:W34J': 'S:J34W', 'S:Y409-': 'S:-409Y', 'N:Q9*': 'N:*9Q', 'a1g': 'g1a',
-        'A123A': 'A123A', 'ORF1ab:P314L': 'ORF1ab:L314P', '123: A -> G': '123: G -> A', '7: AC -> -': '7: - -> AC',
+    // a bare value is not turned (the gene A33R looks like a mutation)
+    var notTurned = ['', 'S:del69-70', 'S:W34J,S:Y409-', 'W34', '34J', 'S:', 'S:W-34J', 'S:WW34J', 'S :W34J',
+        '123: A->G', '123:A -> G', '123: A -> G -> T', '123: A B -> G', 'duplication',
+        'A123G', 'a1g', 'A123A', 'A33R', 'Y409-', ':A123G', 'S::A123G', 'S:W34J;S:Y409-', 'S:W34J, S:Y409-',
+        '::W34J', 'S:T :W34J', 'S:T: W34J', 'S:W34J|S:Y409-', 'S:W34J/S:Y409-', 'S:W34J+S:Y409-',
+        'S:W34J&S:Y409-', 'S:W34J.N:A1G', 'S:W34J-N:A1G', 'S:Y409-.N:A1G', '(S:W34J', 'S/T:W34J', 'S,T:W34J'];
+    var turned = {'S:W34J': 'S:J34W', 'S:Y409-': 'S:-409Y', 'N:Q9*': 'N:*9Q', 'nuc:A123G': 'nuc:G123A',
+        'NUC:a5t': 'NUC:t5a', 'S:A123A': 'S:A123A', 'ORF1ab:P314L': 'ORF1ab:L314P', 'S:T:W34J': 'S:T:J34W',
+        'ORF1ab:nsp3:K5R': 'ORF1ab:nsp3:R5K', 'ORF1ab:nsp3:A123G': 'ORF1ab:nsp3:G123A',
+        'PB1-F2:N66S': 'PB1-F2:S66N', 'A33R:K5R': 'A33R:R5K', 'E6-AP:A1G': 'E6-AP:G1A', 'gp41.1:A1G': 'gp41.1:G1A', 'ORF_1:A1G': 'ORF_1:G1A', '123: A -> G': '123: G -> A', '7: AC -> -': '7: - -> AC',
         '  S:W34J  ': 'S:J34W'};
     var ok = true;
     notTurned.forEach(function (v) {
@@ -1242,6 +1248,35 @@ function testReRootBranchDataRules() {
     forester.findByNodeName(d, 'P3')[0].confidences = [{type: 'bootstrap', value: 70}];
     forester.reRoot(d, 'A', -1);
     expect('the example at A', d, {P3: '', E: '70', P2: '', P1: ''});
+    // an EMPTY support list is no data: where the old root is taken out, the
+    // other child keeps its own support
+    var e = forester.parseNewHampshire('(((A:1,B:1)P1:1,C:1)P2:1,(D:1,E:1)N:1)root;', true, false);
+    forester.addParents(e);
+    forester.findByNodeName(e, 'N')[0].confidences = [{type: 'bootstrap', value: 30}];
+    forester.findByNodeName(e, 'P2')[0].confidences = [];
+    forester.reRoot(e, 'A', -1);
+    expect('an empty list at A', e, {N: '30'});
+    // the same with the target two levels below the root, where the old
+    // root takes the list in the first step
+    e = forester.parseNewHampshire('((A:1,B:1)P2:1,(D:1,E:1)N:1)root;', true, false);
+    forester.addParents(e);
+    forester.findByNodeName(e, 'N')[0].confidences = [{type: 'bootstrap', value: 30}];
+    forester.findByNodeName(e, 'P2')[0].confidences = [];
+    forester.reRoot(e, 'A', -1);
+    expect('an empty list, a short path, at A', e, {N: '30'});
+    // with a colour beside the empty list the child above has data, and
+    // wins as it always does: its colour, and no empty list left behind
+    e = forester.parseNewHampshire('(((A:1,B:1)P1:1,C:1)P2:1,(D:1,E:1)N:1)root;', true, false);
+    forester.addParents(e);
+    forester.findByNodeName(e, 'N')[0].confidences = [{type: 'bootstrap', value: 30}];
+    forester.findByNodeName(e, 'P2')[0].confidences = [];
+    forester.findByNodeName(e, 'P2')[0].color = {red: 1, green: 2, blue: 3};
+    forester.reRoot(e, 'A', -1);
+    expect('an empty list and a colour at A', e, {N: 'rgb1,2,3'});
+    if (forester.findByNodeName(e, 'N')[0].confidences !== undefined) {
+        console.log('    an empty support list was handed on');
+        ok = false;
+    }
     return ok;
 }
 

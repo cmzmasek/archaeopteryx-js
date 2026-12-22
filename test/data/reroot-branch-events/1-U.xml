@@ -18,6 +18,7 @@
         <property ref="my:host" datatype="xsd:string" applies_to="node">bat</property>
         <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">a5t</property>
         <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A11A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">ORF1ab:nsp3:K5R</property>
         <clade>
           <name>A</name>
           <branch_length>0.3</branch_length>
@@ -38,7 +39,7 @@
     <clade>
       <name>L</name>
       <branch_length>0.3</branch_length>
-      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G7T</property>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G7T</property>
       <clade>
         <name>D</name>
         <branch_length>0.2</branch_length>
@@ -47,7 +48,7 @@
       <clade>
         <name>W</name>
         <branch_length>0.1</branch_length>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T9C</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T9C</property>
         <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:D614*</property>
         <property ref="my:mutation" datatype="xsd:string" applies_to="parent_branch">C2G</property>
         <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">duplication</property>

@@ -340,7 +340,7 @@
     // its events follow. Turning: see turnedBranchEvent. Every re-rooting goes
     // through forester.reRoot (Reroot, midpoint, MAD, best clock root), so
     // every one of them follows the rule.
-    const MUTATION_SHORT = /^((?:[^\s:]+:)?)([A-Za-z*-])(\d+)([A-Za-z*-])$/;
+    const MUTATION_SHORT = /^((?:(?![A-Za-z*-]\d+[A-Za-z*-][^A-Za-z0-9:])[A-Za-z0-9_.-]+:)+)([A-Za-z*-])(\d+)([A-Za-z*-])$/;
     const MUTATION_ARROW = /^(\d+): (\S+) -> (\S+)$/;
 
     function isBranchEvent(p) {
@@ -353,12 +353,22 @@
 
     // An event read the other way along its branch. Only aptx:branch_event, and
     // only a value (trimmed) that is exactly one of two forms, is turned:
-    // "[<gene>:]<from><pos><to>" (from and to one letter, '-' or '*', case kept:
-    // "S:W34J" -> "S:J34W", "S:Y409-" -> "S:-409Y") and the desktop's
+    // "<prefix>:<from><pos><to>" with one or more prefixes (a prefix is
+    // letters, digits, '_', '.' and '-', as in "PB1-F2", and does not begin
+    // with a mutation followed by a separator: two events in one value,
+    // "S:W34J,S:Y409-" or "S:W34J-N:A1G", are not a prefix and an event, and
+    // came out half-turned; from and to one letter, '-' or '*', case kept: "S:W34J" -> "S:J34W", "nuc:A123G" ->
+    // "nuc:G123A", "ORF1ab:nsp3:K5R" -> "ORF1ab:nsp3:R5K") and the desktop's
     // MutationInference form "<pos>: <from> -> <to>" ("123: A -> G" ->
-    // "123: G -> A"). Anything else (a deletion range, a duplication label,
-    // several in one value) moves with its branch as it is. The property is
-    // copied; everything on it but the value travels untouched.
+    // "123: G -> A"). A BARE "A123G" is not turned: a name such as the
+    // poxvirus gene A33R looks the same, and turning it wrote R33A into the
+    // saved file (found by the review of this rule; changed in both programs
+    // on Christian's word, 2026-12-21). For that, the readers write a
+    // nucleotide mutation as "nuc:A123G". Anything else (a deletion range, a
+    // duplication label, several in one value) moves with its branch as it
+    // is. The order of the events of one branch carries no meaning: a branch
+    // states its net changes. The property is copied; everything on it but
+    // the value travels untouched.
     function turnedBranchEvent(p) {
         if (p.ref !== BRANCH_EVENT_REF || typeof p.value !== 'string') {
             return p;
@@ -1899,11 +1909,13 @@
 
     forester.getBranchData = function (node) {
         let branchData = null;
-        if (node.width || node.color || node.confidences) {
+        // an empty support list is no data: taken for some, it replaced the
+        // support of the other child where a two-child old root is removed
+        if (node.width || node.color || (node.confidences && node.confidences.length > 0)) {
             branchData = {};
             branchData.width = node.width;
             branchData.color = node.color;
-            branchData.confidences = node.confidences;
+            branchData.confidences = (node.confidences && node.confidences.length > 0) ? node.confidences : undefined;
         }
         return branchData;
     };
