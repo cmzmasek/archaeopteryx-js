@@ -1251,6 +1251,22 @@ function branchEventLines(phy) {
 
 function testAuspiceMutationsBecomeBranchEvents() {
     var ok = true;
+    // "nuc" comes LAST also after a gene key that sorts behind it ("p6",
+    // "orf3a" and "pol" exist in real builds). Every key of the case below
+    // sorts before "nuc", so sorting "nuc" with the genes passed there (the
+    // desktop's planted fault found it, 2026-12-22).
+    var late = forester.parseAuspiceJson(JSON.stringify({version: 'v2', meta: {}, tree: {name: 'root', node_attrs: {div: 0},
+        children: [{name: 'A', node_attrs: {div: 1}, branch_attrs: {mutations: {nuc: ['T9C'], p6: ['L1F'], S: ['Q9*']}}},
+            {name: 'B', node_attrs: {div: 1}}]}}));
+    var lateA = (forester.findByNodeName(late, 'A')[0].properties || []).filter(function (p) {
+        return p.ref === 'aptx:branch_event';
+    }).map(function (p) {
+        return p.value;
+    }).join(' | ');
+    if (lateA !== 'S:Q9* | p6:L1F | nuc:T9C') {
+        console.log('    a gene key after "nuc": ' + lateA);
+        ok = false;
+    }
     var doc = {version: 'v2', meta: {}, tree: {
         name: 'root', node_attrs: {div: 0},
         branch_attrs: {mutations: {nuc: ['C5T']}},
@@ -1365,7 +1381,9 @@ function testNexusMutationsBecomeBranchEvents() {
         // under a key that says mutations, the shape is taken at its word (the desktop's pin)
         'A33R': 'nuc:A33R',
         // the desktop's pins (2026-12-22)
-        '{}': '', '{': '', ' {A1G,C2T} ': 'nuc:A1G | nuc:C2T'};
+        '{}': '', '{': '', ' {A1G,C2T} ': 'nuc:A1G | nuc:C2T',
+        // BOTH braces are needed to take them off: one alone stays on its piece
+        '{A1G,C2T': 'nuc:C2T', 'A1G,C2T}': 'nuc:A1G'};
     Object.keys(cases).forEach(function (v) {
         var lineA = branchEventLines(read('mutations', v, '')).filter(function (l) {
             return l.indexOf('A: ') === 0;
