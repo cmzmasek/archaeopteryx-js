@@ -522,8 +522,10 @@ Re-rooting is for the whole tree: none of it is available in a subtree view.
 A tree whose phyloXML says `rerootable="false"` cannot be re-rooted, nor can
 a time tree, one whose internal nodes are mostly dated (BEAST node heights,
 Nextstrain dates, phyloXML `<date>`s): a new root would contradict the
-dates. For such a tree the re-root button and the node menu's Reroot are
-greyed, their tooltip saying why, and a shared view's root is ignored.
+dates; nor can a tree that states events on its branches, such as
+mutations (below). For such a tree the re-root button and the node menu's
+Reroot are greyed, their tooltip saying why, and a shared view's root is
+ignored.
 
 **Best clock root** is offered on a tree whose [clock plot](#clock-plot) is
 the root-to-tip kind: the tips are dated and the branch lengths are
@@ -575,24 +577,21 @@ branch goes: a node between the old root and the new one takes those of
 the branch it now hangs under, and none where that branch had none. Both
 halves of the branch that takes the new root carry its support. Where the
 old root is taken out and both of its branches carried data, the one
-nearer the new root wins. A branch event (any property with
-`applies_to="parent_branch"`) goes wherever its branch goes. An
-`aptx:branch_event` written as a mutation with a prefix, `S:D614G`,
-`nuc:A123G` or `ORF1ab:nsp3:K5R` (one or more prefixes, each ending in a
-colon, then from, position, to; from and to one letter, `-` or `*`), or as
-`123: A -> G`, is turned where the new root turns its branch (`S:G614D`).
-A bare `A123G` is left as written, because a name such as the gene `A33R`
-looks the same; write nucleotide mutations as `nuc:A123G`. A branch lists
-its events from the root outward, so the events of a turned branch are
-also put in reverse order. Any
-other text moves unturned. On the branch that takes the new root the events stay
-on the half nearer the node it was placed on. Where the old root is taken
-out, its two branches become one, carrying the branch events of both; of any
-other per-branch field it keeps its own, and takes the other branch's
-only where it has none. Events on the root
-itself stay on the root.
+nearer the new root wins. Any other property with
+`applies_to="parent_branch"` goes wherever its branch goes; where the old
+root is taken out, the branch that is left keeps its own, and takes the
+other branch's only where it has none of that kind.
 
-Deleting works the same way: when **Delete Subtree**, **Create tree from
+**A tree that states events on its branches is not re-rooted.** A branch
+event (`aptx:branch_event`: a mutation, a gain of a gene) is stated from
+the root outward, and a new root would turn some branches around. For
+such a tree the re-root button and the node menu's Reroot are greyed,
+with the reason, as for a time tree; this includes every tree whose
+mutations were read from a TreeTime or Auspice file. The library call
+`forester.reRoot` still moves the events with their branches, as written,
+which is not meaningful; `forester.hasBranchEvents(tree)` is the test.
+
+Deleting keeps the events of a path: when **Delete Subtree**, **Create tree from
 the tips shown** or the representatives copy leaves a node with one child,
 the child's branch takes the node's length and its branch events, the
 node's ahead of its own, so that a tip is still reached through every event

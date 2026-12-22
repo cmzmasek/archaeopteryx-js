@@ -329,33 +329,39 @@
     // programs by Christian (2026-12-21), with X a node and P its parent before
     // the re-rooting:
     //  R1 X still hangs from P: nothing changes, X's properties untouched.
-    //  R2 P now hangs from X (the branch turned): the events move to P, TURNED,
-    //     and the aptx:branch_event ones REVERSED among themselves (every one
-    //     counted, also one whose text is not turned; a property under another
-    //     ref keeps its place): a branch lists its events from the root
-    //     outward since a merge puts them so (rule M1-M4 below), and read from
-    //     its other end the list runs the other way.
-    //  R3 the branch that takes the new root (X and P both hang from it): the
-    //     events stay on X as they are, NOT copied to P's half the way support
-    //     is: a mutation happened once.
+    //  R2 P now hangs from X (the branch turned): the properties move to P.
+    //  R3 the branch that takes the new root (X and P both hang from it): they
+    //     stay on X as they are, NOT copied to P's half the way support is.
     //  R4 the two branches at a removed two-child old root become one: the child
     //     below keeps its properties that are no aptx:branch_event, in their
-    //     order; then come the aptx:branch_event of the child above, turned and
-    //     reversed; then its own (the path runs above-child, old root,
-    //     below-child). ONLY aptx:branch_event is merged, as on a deletion: a
+    //     order; then come the aptx:branch_event of the child above; then its
+    //     own. ONLY aptx:branch_event is merged, as on a deletion: a
     //     per-branch measurement under another ref came out stated twice. Of
     //     the child above's other parent_branch properties, the child below
     //     takes those whose ref it has no parent_branch property of, after
     //     its own non-event properties.
-    //  R5 the old root's own events (a root has no branch) go to the new root.
-    // A node whose events change keeps its other properties in their order,
-    // its events follow. Reversal and the R4 clause: Christian, 2026-12-22,
-    // both programs. Turning: see turnedBranchEvent. Every re-rooting goes
-    // through forester.reRoot (Reroot, midpoint, MAD, best clock root), so
-    // every one of them follows the rule.
+    //  R5 the old root's own (a root has no branch) go to the new root.
+    // A node whose properties change keeps its other properties in their
+    // order, the per-branch ones follow.
+    //
+    // NOTHING IS TURNED. An event is stated from the root outward ("A123G",
+    // "gain of a gene"), and for a day (2026-12-21/22) a re-rooting turned
+    // the ones it could read ("nuc:A123G" -> "nuc:G123A") and reversed their
+    // order. It could not read the rest (a deletion range, a label, a gene
+    // key outside the pattern), which then stood the wrong way round in the
+    // saved file with nothing to show it. Christian, 2026-12-22, for both
+    // programs: a tree that carries any branch event is NOT RE-ROOTED
+    // (forester.hasBranchEvents; the viewer refuses with the reason, as for
+    // a time tree), and the turning is removed. This function still moves
+    // per-branch data of every ref with its branch, and so also the events
+    // of a tree it is called on directly: unturned, and not meaningful.
+    //
+    // The pieces of a Nexus "mutations" list that read as mutations (the
+    // readers below): a bare one, and one with a prefix or more ("S:D614G",
+    // "ORF1ab:nsp3:K5R"; a prefix is letters, digits, '_', '.' and '-', and
+    // does not begin with a mutation followed by a separator).
     const MUTATION_SHORT = /^((?:(?![A-Za-z*-]\d+[A-Za-z*-][^A-Za-z0-9:])[A-Za-z0-9_.-]+:)+)([A-Za-z*-])(\d+)([A-Za-z*-])$/;
     const MUTATION_BARE = /^[A-Za-z*-]\d+[A-Za-z*-]$/;
-    const MUTATION_ARROW = /^(\d+): (\S+) -> (\S+)$/;
 
     function isBranchEvent(p) {
         return p.applies_to === BRANCH_EVENT_APPLIES_TO;
@@ -394,42 +400,6 @@
         }).concat(events.map(function (q) {
             return Object.assign({}, q);
         }), own.filter(isEvent));
-    }
-
-    // An event read the other way along its branch. Only aptx:branch_event, and
-    // only a value (trimmed) that is exactly one of two forms, is turned:
-    // "<prefix>:<from><pos><to>" with one or more prefixes (a prefix is
-    // letters, digits, '_', '.' and '-', as in "PB1-F2", and does not begin
-    // with a mutation followed by a separator: two events in one value,
-    // "S:W34J,S:Y409-" or "S:W34J-N:A1G", are not a prefix and an event, and
-    // came out half-turned; from and to one letter, '-' or '*', case kept: "S:W34J" -> "S:J34W", "nuc:A123G" ->
-    // "nuc:G123A", "ORF1ab:nsp3:K5R" -> "ORF1ab:nsp3:R5K") and the desktop's
-    // MutationInference form "<pos>: <from> -> <to>" ("123: A -> G" ->
-    // "123: G -> A"). A BARE "A123G" is not turned: a name such as the
-    // poxvirus gene A33R looks the same, and turning it wrote R33A into the
-    // saved file (found by the review of this rule; changed in both programs
-    // on Christian's word, 2026-12-21). For that, the readers write a
-    // nucleotide mutation as "nuc:A123G". Anything else (a deletion range, a
-    // duplication label, several in one value) moves with its branch as it
-    // is. (The ORDER of a turned branch's events is reversed by the caller,
-    // rule R2.) The property is copied; everything on it but
-    // the value travels untouched.
-    function turnedBranchEvent(p) {
-        if (p.ref !== BRANCH_EVENT_REF || typeof p.value !== 'string') {
-            return p;
-        }
-        let v = p.value.trim();
-        let m = MUTATION_SHORT.exec(v);
-        let turned = null;
-        if (m) {
-            turned = m[1] + m[4] + m[3] + m[2];
-        } else {
-            m = MUTATION_ARROW.exec(v);
-            if (m) {
-                turned = m[1] + ': ' + m[3] + ' -> ' + m[2];
-            }
-        }
-        return turned === null ? p : Object.assign({}, p, {value: turned});
     }
 
     // Only the nodes on the path from the target to the old root can have
@@ -471,15 +441,6 @@
         let isEvent = function (q) {
             return q.ref === BRANCH_EVENT_REF;
         };
-        // turned, and the aptx:branch_event ones in reversed order among
-        // themselves; a property under another ref stays in its place
-        let turnedAll = function (events) {
-            let turned = events.filter(isEvent).map(turnedBranchEvent).reverse();
-            let i = 0;
-            return events.map(function (q) {
-                return isEvent(q) ? turned[i++] : q;
-            });
-        };
         before.notes.forEach(function (note) {
             let x = note.node;
             let p = note.parent;
@@ -492,14 +453,14 @@
                 return;
             } else if (p.parent === x) {                                // R2
                 change(x).keepOwn = false;
-                Array.prototype.push.apply(change(p).tail, turnedAll(note.events));
+                Array.prototype.push.apply(change(p).tail, note.events);
             } else if (x.parent === newRoot && p.parent === newRoot) {  // R3
                 return;
             } else if (p === oldRoot && oldRootGone) {                  // R4
                 let y = before.rootChildren[0] === x ? before.rootChildren[1] : before.rootChildren[0];
                 if (y && y.parent === x) {
                     change(x).keepOwn = false;
-                    change(y).merged = turnedAll(note.events);
+                    change(y).merged = note.events;
                 }
             } else {
                 throw ('unexpected exception: no rule places the branch events of a re-rooted node');
@@ -535,6 +496,40 @@
             }
         });
     }
+
+    /**
+     * Whether any node of the tree, the root included, states an event on
+     * its branch: a property aptx:branch_event with applies_to
+     * "parent_branch" and a text that is not empty (the datatype is not
+     * asked). Such a tree is not re-rooted: an event is stated from the root
+     * outward, and a new root would turn some of them around (joint with the
+     * desktop, 2026-12-22).
+     *
+     * @param phy - the tree, or its root
+     * @returns {boolean}
+     */
+    forester.hasBranchEvents = function (phy) {
+        let stack = [phy];
+        while (stack.length > 0) {
+            let n = stack.pop();
+            let ps = n.properties;
+            if (ps) {
+                for (let i = 0; i < ps.length; ++i) {
+                    if (ps[i].ref === BRANCH_EVENT_REF && ps[i].applies_to === BRANCH_EVENT_APPLIES_TO
+                        && ps[i].value !== undefined && ps[i].value !== null && String(ps[i].value).trim().length > 0) {
+                        return true;
+                    }
+                }
+            }
+            let kids = n.children;
+            if (kids) {
+                for (let c = 0; c < kids.length; ++c) {
+                    stack.push(kids[c]);
+                }
+            }
+        }
+        return false;
+    };
 
     /**
      * To re-root a tree object.
@@ -7067,10 +7062,9 @@
     //    commas, "nuc:<piece>" for a piece that reads as a mutation, a piece
     //    with its own prefix as it is, anything else left to the text;
     //    directly after the text property, which stays.
-    // Always with a prefix: a re-rooting turns a prefixed mutation and leaves a
-    // bare one alone (see turnedBranchEvent), so "nuc:" is what makes a
-    // nucleotide change follow its branch's direction. An entry that is no
-    // text, or empty, is skipped; nothing else is judged.
+    // Always with a prefix, so that an event says what it is a change of: a
+    // bare "A33R" may as well be a gene's name. An entry that is no text, or
+    // empty, is skipped; nothing else is judged.
     const NUCLEOTIDE_PREFIX = 'nuc:';
 
     function addBranchEvent(node, value) {

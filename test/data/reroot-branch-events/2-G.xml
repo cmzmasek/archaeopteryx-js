@@ -14,9 +14,9 @@
       <clade>
         <name>m</name>
         <branch_length>0.2</branch_length>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:K2R</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">ORF1ab:P314L</property>
         <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A33R</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">ORF1ab:L314P</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:R2K</property>
         <clade>
           <name>F</name>
           <branch_length>0.1</branch_length>

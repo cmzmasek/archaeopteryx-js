@@ -15,7 +15,7 @@
         <name>U</name>
         <branch_length>0.5</branch_length>
         <confidence type="bootstrap">90</confidence>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T7G</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G7T</property>
         <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A123G</property>
         <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:W34J</property>
         <clade>

@@ -15,9 +15,8 @@ users see a change only when a version is cut.
   each, the gene lists first (`S:D614G`), the nucleotides last
   (`nuc:A123G`); a Nexus annotation `mutations="A123G,G468A"` (TreeTime)
   becomes `nuc:A123G`, `nuc:G468A`, and its text field stays as it was.
-  A saved phyloXML carries them as `aptx:branch_event` properties, and a
-  re-rooting turns them where it turns their branch. The rule is agreed
-  with Archaeopteryx for the desktop.
+  A saved phyloXML carries them as `aptx:branch_event` properties. The rule
+  is agreed with Archaeopteryx for the desktop.
 - **A branch shows three of its events, then "+N more".** A branch with
   many events (a backbone branch of a Nextstrain build carries dozens of
   mutations) had them all written along it. The label now holds the first
@@ -70,6 +69,15 @@ users see a change only when a version is cut.
   view, as it always was.
 
 ### Changed
+- **A tree that states events on its branches is not re-rooted.** A branch
+  event (a mutation, a gain of a gene) is stated from the root outward, and
+  a new root would turn some branches around: what could be read as a
+  mutation might be turned, the rest would stand the wrong way round in the
+  saved file. For such a tree Reroot, MAD, midpoint and the best clock root
+  are greyed and say why, as for a time tree. This includes every tree
+  whose mutations are read from a TreeTime or Auspice file; a file without
+  the events is re-rootable as before. `forester.hasBranchEvents(tree)` is
+  the test. The same in Archaeopteryx for the desktop.
 - **Show Only Matches says when nothing matches.** A search that speaks for no tip of
   the view hides nothing, as before; a note in the chip's place now says so ("No tip
   matches: all 17 shown"), with the control that turns the switch off. It is the
@@ -173,25 +181,12 @@ users see a change only when a version is cut.
   lost its branch events: a path with two mutations was saved with one.
   The child now takes them, ahead of its own. The rule is agreed with
   Archaeopteryx for the desktop.
-- **Re-rooting keeps branch events on their branches.** A property with
-  `applies_to="parent_branch"` (a branch event, such as a mutation) stayed
-  on its node when the tree was re-rooted, so every branch whose direction
-  the new root turned showed the events of another branch: re-rooting the
-  branch-events demo at each of its nodes put 36 of 737 events in the wrong
-  place. They now move with their branch, as support does. An
-  `aptx:branch_event` written as a mutation with a prefix (`S:D614G`,
-  `nuc:A123G`, `ORF1ab:nsp3:K5R`) or as `123: A -> G` is turned where its
-  branch turns (`S:G614D`), and the events of a turned branch are put in
-  reverse order, since a branch lists them from the root outward. A bare
-  `A123G` is left as written, because a name such as the gene `A33R` looks
-  the same.
-  On the branch the new root is placed on the events stay on one half (support
-  is on both). Where the old root is taken out, the two branches it joined
-  become one that carries the branch events of both (of another per-branch
-  field it keeps its own). Events on the root itself stay
-  on the root. Every re-rooting does this: Reroot, midpoint, MAD and best
-  clock root. The same rule is being built into Archaeopteryx for the
-  desktop.
+- **Per-branch data moves with its branch on re-rooting.** A property with
+  `applies_to="parent_branch"` stayed on its node when the tree was
+  re-rooted, so a branch the new root turned showed another branch's data.
+  It now moves with its branch, as support does. Where the old root is
+  taken out, the branch that is left keeps its own and takes the other's
+  only where it has none of that kind.
 - **Re-rooting leaves no support on a branch that had none.** A node on
   the path between the new root and the old one takes the support, width
   and colour of the branch it now hangs under. Where that branch had none,

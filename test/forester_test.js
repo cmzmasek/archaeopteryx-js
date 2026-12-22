@@ -915,8 +915,8 @@ function testReRootBranchEventRules() {
     expect('1 at A', t, null, ['A1C']);
     expect('1 at A', t, 'A', ['S:del69-70']);
     expect('1 at A', t, 'V', ['[node] bat']);
-    expect('1 at A', t, 'U', ['ORF1ab:nsp3:R5K', 'A11A', 'a5t', 'S:-409Y', '123: G -> A']);
-    expect('1 at A', t, 'L', ['S:J34W', 'A123G', 'nuc:G7T']);
+    expect('1 at A', t, 'U', ['123: A -> G', 'S:Y409-', 'a5t', 'A11A', 'ORF1ab:nsp3:K5R']);
+    expect('1 at A', t, 'L', ['A123G', 'S:W34J', 'nuc:G7T']);
     if (forester.findByNodeName(t, 'B')[0].properties !== bProps) {
         console.log('    1 at A: B is off the path, its properties were rebuilt');
         ok = false;
@@ -931,8 +931,8 @@ function testReRootBranchEventRules() {
     forester.reRoot(t, 'E', -1);
     expect('1 at E', t, null, ['A1C']);
     expect('1 at E', t, 'E', ['C10A']);
-    expect('1 at E', t, 'L', ['duplication', 'S:*614D', 'C2G', 'nuc:C9T']);
-    expect('1 at E', t, 'U', ['nuc:T7G', 'A123G', 'S:W34J']);
+    expect('1 at E', t, 'L', ['nuc:T9C', 'S:D614*', 'C2G', 'duplication']);
+    expect('1 at E', t, 'U', ['nuc:G7T', 'A123G', 'S:W34J']);
     if (forester.findByNodeName(t, 'W')[0].properties !== undefined) {
         console.log('    1 at E: W keeps an empty property list');
         ok = false;
@@ -941,10 +941,9 @@ function testReRootBranchEventRules() {
         console.log('    1 at E: V is off the path, its properties were rebuilt');
         ok = false;
     }
-    var turned = forester.findByNodeName(t, 'L')[0].properties[1];
-    if (turned === stop || stop.value !== 'S:D614*' || turned.ref !== stop.ref
-        || turned.datatype !== stop.datatype || turned.applies_to !== stop.applies_to) {
-        console.log('    1 at E: a turned event is not a copy with only its value changed');
+    // moved as it is: the very property, nothing on it changed
+    if (forester.findByNodeName(t, 'L')[0].properties[1] !== stop || stop.value !== 'S:D614*') {
+        console.log('    1 at E: a moved event is not the property it was');
         ok = false;
     }
     // tree 2 (a root of three children) at G: X's events go turned to the old
@@ -954,7 +953,7 @@ function testReRootBranchEventRules() {
     expect('2 at G', t, null, ['root event']);
     expect('2 at G', t, 'G', ['G3T']);
     expect('2 at G', t, 'X', []);
-    expect('2 at G', t, 'm', ['A33R', 'ORF1ab:L314P', 'S:R2K']);
+    expect('2 at G', t, 'm', ['S:K2R', 'ORF1ab:P314L', 'A33R']);
     expect('2 at G', t, 'I', ['[node] camel']);
     // tree 2 at F, a child of that root: a new root above F and m; F keeps
     // its event (R3), m's own goes to the new root
@@ -991,7 +990,7 @@ function testReRootBranchEventRules() {
     t = make();
     set(t, 'X', [ev('nuc:A1G'), other('x:note', 'kept in place'), ev('S:del69-70'), ev('nuc:G1T')]);
     forester.reRoot(t, 'A', -1);
-    expect('reversed', t, 'Y', ['nuc:T1G', 'kept in place', 'S:del69-70', 'nuc:G1A']);
+    expect('moved as written', t, 'Y', ['nuc:A1G', 'kept in place', 'S:del69-70', 'nuc:G1T']);
     // R4: only aptx:branch_event is merged. D keeps its own x:dnds and does
     // not take Y's; it takes Y's x:note, a ref it has none of, after its
     // own non-event properties; Y's events turned and reversed, then D's own
@@ -999,7 +998,7 @@ function testReRootBranchEventRules() {
     set(t, 'Y', [ev('nuc:A1G'), other('x:dnds', '0.2'), ev('nuc:G1T'), other('x:note', 'from above')]);
     set(t, 'D', [ev('nuc:C9T'), host, other('x:dnds', '1.4'), ev('nuc:T9A')]);
     forester.reRoot(t, 'A', -1);
-    expect('root merge', t, 'D', ['[node] bat', '1.4', 'from above', 'nuc:T1G', 'nuc:G1A', 'nuc:C9T', 'nuc:T9A']);
+    expect('root merge', t, 'D', ['[node] bat', '1.4', 'from above', 'nuc:A1G', 'nuc:G1T', 'nuc:C9T', 'nuc:T9A']);
     expect('root merge', t, 'Y', []);
     // "has none of": a NODE property of that ref on the child below is no
     // per-branch one, so the child above's is taken
@@ -1020,23 +1019,13 @@ function testReRootBranchEventRules() {
 }
 
 // What any correct re-rooting keeps: every branch, as the split of the tips
-// it makes, holds the same events, each read AWAY from a fixed tip (turned
-// when the fixed tip is below the node). The order within a branch carries no
-// meaning (a file lists a branch's mutations by position), so a split's
-// events are compared sorted; the root's own events must stay the root's.
-// The turning here is written apart from the library's.
+// it makes, holds the same per-branch properties, as they were written:
+// nothing is turned (a tree with events is not re-rooted by the viewer at
+// all, forester.hasBranchEvents; the library call only moves). A split's
+// properties are compared sorted; the root's own must stay the root's.
 function branchEventPicture(phy) {
     var turn = function (p) {
-        if (p.ref !== 'aptx:branch_event') {
-            return p.value;
-        }
-        var v = p.value.trim();
-        var m = v.match(/^((?:(?![A-Za-z*-][0-9]+[A-Za-z*-][^A-Za-z0-9:])[A-Za-z0-9_.-]+:)+)([A-Za-z*-])([0-9]+)([A-Za-z*-])$/);
-        if (m) {
-            return m[1] + m[4] + m[3] + m[2];
-        }
-        m = v.match(/^([0-9]+): (\S+) -> (\S+)$/);
-        return m ? m[1] + ': ' + m[3] + ' -> ' + m[2] : p.value;
+        return p.value;
     };
     var events = function (n) {
         return (n.properties || []).filter(function (p) {
@@ -1147,42 +1136,53 @@ function testReRootBranchEventsStayOnTheirBranch() {
     return runs > 400;
 }
 
-// Which texts are turned: the table the desktop's test holds too (sent to
-// this session 2026-12-21), each run through a re-rooting that turns the
-// branch, plus white space as the reader leaves it.
+// Nothing is turned (his word 2026-12-22): every form the turning once read
+// moves as it was written. And the test the viewer refuses a re-rooting by.
 function testReRootBranchEventForms() {
-    var turnedBy = function (v) {
+    var ev = function (v, more) {
+        return Object.assign({ref: 'aptx:branch_event', datatype: 'xsd:string', applies_to: 'parent_branch', value: v}, more || {});
+    };
+    var movedBy = function (v) {
         var phy = {children: [{name: 'r', children: [
             {name: 'X', branch_length: 1, children: [{name: 'A', branch_length: 1}, {name: 'B', branch_length: 1}],
-                properties: [{ref: 'aptx:branch_event', datatype: 'xsd:string', applies_to: 'parent_branch', value: v}]},
+                properties: [ev(v)]},
             {name: 'C', branch_length: 1}]}]};
         forester.addParents(phy);
         forester.reRoot(phy, 'A', -1);
         return forester.findByNodeName(phy, 'C')[0].properties[0].value;
     };
-    // a bare value is not turned (the gene A33R looks like a mutation)
-    var notTurned = ['', 'S:del69-70', 'S:W34J,S:Y409-', 'W34', '34J', 'S:', 'S:W-34J', 'S:WW34J', 'S :W34J',
-        '123: A->G', '123:A -> G', '123: A -> G -> T', '123: A B -> G', 'duplication',
-        'A123G', 'a1g', 'A123A', 'A33R', 'Y409-', ':A123G', 'S::A123G', 'S:W34J;S:Y409-', 'S:W34J, S:Y409-',
-        '::W34J', 'S:T :W34J', 'S:T: W34J', 'S:W34J|S:Y409-', 'S:W34J/S:Y409-', 'S:W34J+S:Y409-',
-        'S:W34J&S:Y409-', 'S:W34J.N:A1G', 'S:W34J-N:A1G', 'S:Y409-.N:A1G', '(S:W34J', 'S/T:W34J', 'S,T:W34J'];
-    var turned = {'S:W34J': 'S:J34W', 'S:Y409-': 'S:-409Y', 'N:Q9*': 'N:*9Q', 'nuc:A123G': 'nuc:G123A',
-        'NUC:a5t': 'NUC:t5a', 'S:A123A': 'S:A123A', 'ORF1ab:P314L': 'ORF1ab:L314P', 'S:T:W34J': 'S:T:J34W',
-        'ORF1ab:nsp3:K5R': 'ORF1ab:nsp3:R5K', 'ORF1ab:nsp3:A123G': 'ORF1ab:nsp3:G123A',
-        'PB1-F2:N66S': 'PB1-F2:S66N', 'A33R:K5R': 'A33R:R5K', 'E6-AP:A1G': 'E6-AP:G1A', 'gp41.1:A1G': 'gp41.1:G1A', 'ORF_1:A1G': 'ORF_1:G1A', '123: A -> G': '123: G -> A', '7: AC -> -': '7: - -> AC',
-        '  S:W34J  ': 'S:J34W'};
     var ok = true;
-    notTurned.forEach(function (v) {
-        var got = turnedBy(v);
+    ['S:W34J', 'S:Y409-', 'N:Q9*', 'nuc:A123G', 'ORF1ab:nsp3:K5R', 'PB1-F2:N66S', '123: A -> G', '  S:W34J  ',
+        'A123G', 'A33R', 'S:del69-70', 'duplication', ''].forEach(function (v) {
+        var got = movedBy(v);
         if (got !== v) {
-            console.log('    ' + JSON.stringify(v) + ' turned into ' + JSON.stringify(got));
+            console.log('    ' + JSON.stringify(v) + ' became ' + JSON.stringify(got));
             ok = false;
         }
     });
-    Object.keys(turned).forEach(function (v) {
-        var got = turnedBy(v);
-        if (got !== turned[v]) {
-            console.log('    ' + JSON.stringify(v) + ' -> ' + JSON.stringify(got) + ', expected ' + JSON.stringify(turned[v]));
+    var tree = function (where, property) {
+        var phy = forester.parseNewHampshire('((A:1,B:1)X:1,C:2)r;', true, false);
+        forester.addParents(phy);
+        if (where) {
+            (where === 'r' ? forester.getTreeRoot(phy) : forester.findByNodeName(phy, where)[0]).properties = [property];
+        }
+        return phy;
+    };
+    var cases = [
+        ['no property at all', tree(null), false],
+        ['an event on a tip', tree('A', ev('nuc:A1G')), true],
+        ['an event on an internal node', tree('X', ev('gain of a gene')), true],
+        ['an event on the root', tree('r', ev('nuc:A1G')), true],
+        ['any datatype', tree('A', ev('nuc:A1G', {datatype: 'xsd:token'})), true],
+        ['no datatype', tree('A', {ref: 'aptx:branch_event', applies_to: 'parent_branch', value: 'x'}), true],
+        ['an empty text', tree('A', ev('')), false],
+        ['white space only', tree('A', ev('  \t ')), false],
+        ['applies to the node', tree('A', ev('nuc:A1G', {applies_to: 'node'})), false],
+        ['another ref on the branch', tree('A', ev('0.2', {ref: 'x:dnds'})), false],
+        ['a number as the text', tree('A', ev(3)), true]];
+    cases.forEach(function (c) {
+        if (forester.hasBranchEvents(c[1]) !== c[2] || forester.hasBranchEvents(forester.getTreeRoot(c[1])) !== c[2]) {
+            console.log('    hasBranchEvents, ' + c[0] + ': expected ' + c[2]);
             ok = false;
         }
     });
@@ -1415,7 +1415,7 @@ function testNexusMutationsBecomeBranchEvents() {
         }
     });
     // divergence_tree.nexus may be re-rooted: an event on a turned branch is
-    // turned, since the reader wrote it with its prefix
+    // moved with its branch, as written
     var dv = forester.parseNexus(fs.readFileSync(pth.join(__dirname, 'data', 'treetime', 'divergence_tree.nexus'), 'utf8'), true, false)[0];
     forester.addParents(dv);
     var before = branchEventPicture(dv);
@@ -1436,8 +1436,8 @@ function testNexusMutationsBecomeBranchEvents() {
     });
     var textBefore = JSON.stringify(branchEventLines(dv));
     forester.reRoot(dv, deepest, -1);
-    if (branchEventPicture(dv) !== before || JSON.stringify(branchEventLines(dv)) === textBefore) {
-        console.log('    divergence_tree.nexus re-rooted at ' + deepest.name + ': events not on their branches, or none turned');
+    if (!forester.hasBranchEvents(dv) || branchEventPicture(dv) !== before || JSON.stringify(branchEventLines(dv)) === textBefore) {
+        console.log('    divergence_tree.nexus re-rooted at ' + deepest.name + ': events not on their branches, or none moved');
         ok = false;
     }
     return ok;

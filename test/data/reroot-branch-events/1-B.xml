@@ -20,17 +20,17 @@
       <clade>
         <name>U</name>
         <branch_length>0.1</branch_length>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">ORF1ab:nsp3:R5K</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A11A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">123: A -&gt; G</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:Y409-</property>
         <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">a5t</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:-409Y</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">123: G -&gt; A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A11A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">ORF1ab:nsp3:K5R</property>
         <clade>
           <name>L</name>
           <branch_length>0.5</branch_length>
           <confidence type="bootstrap">90</confidence>
-          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:J34W</property>
           <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A123G</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:W34J</property>
           <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G7T</property>
           <clade>
             <name>D</name>

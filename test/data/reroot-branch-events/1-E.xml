@@ -14,10 +14,10 @@
       <clade>
         <name>L</name>
         <branch_length>0.1</branch_length>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">duplication</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:*614D</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T9C</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:D614*</property>
         <property ref="my:mutation" datatype="xsd:string" applies_to="parent_branch">C2G</property>
-        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:C9T</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">duplication</property>
         <clade>
           <name>D</name>
           <branch_length>0.2</branch_length>
@@ -27,7 +27,7 @@
           <name>U</name>
           <branch_length>0.5</branch_length>
           <confidence type="bootstrap">90</confidence>
-          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:T7G</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">nuc:G7T</property>
           <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A123G</property>
           <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:W34J</property>
           <clade>

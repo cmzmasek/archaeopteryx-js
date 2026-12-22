@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8"><title>a tree with branch events is not re-rooted</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// Christian, 2026-12-22, for both programs: a tree that states events on its
+// branches (mutations, "gain of a gene") is not re-rooted; an event is stated
+// from the root outward, and a new root would turn some of them around. The
+// re-root button is greyed and says why, as for a time tree. Asked of the
+// WHOLE tree, whatever Show Only Matches shows.
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const finish = () => { window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true; };
+    const byId = (id) => document.getElementById(id);
+    const WHY = 'This tree states events on its branches (such as mutations); a new root would turn them around.';
+    const open = async (name, text) => { const v = archaeopteryx.launch('#p', archaeopteryx.parseTrees(name, text)[0], {});
+        await v.ready; await sleep(900); return byId('midpointr_b'); };
+    const nexus = (a) => '#NEXUS\nbegin trees;\n\ttree t = (((A:1' + a + ',B:1)X:1,C:2)Y:1,(D:1,E:2)Z:1)r;\nend;\n';
+    const ev = (t) => '<property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">' + t + '</property>';
+    const xml = (inA, inRoot) => '<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade>' + inRoot
+        + '<clade><name>X</name><branch_length>1</branch_length>'
+        + '<clade><name>A</name><branch_length>1</branch_length>' + inA + '</clade>'
+        + '<clade><name>B</name><branch_length>1</branch_length></clade></clade>'
+        + '<clade><name>C</name><branch_length>2</branch_length></clade>'
+        + '<clade><name>D</name><branch_length>2</branch_length></clade></clade></phylogeny></phyloxml>';
+    const refused = (b) => !!b && b.disabled === true && b.title === WHY;
+    try {
+        // the baseline: the same tree without events may be re-rooted
+        let b = await open('plain.nex', nexus(''));
+        check('a tree without events: the re-root button is live', !!b && b.disabled === false && /^re-root the tree/.test(b.title), b && b.title);
+        b = await open('m.nex', nexus('[&mutations="A1G"]'));
+        check('one mutation on one tip: greyed, and says why', refused(b), b && (b.disabled + ' | ' + b.title));
+        b = await open('label.xml', xml(ev('gain of a gene'), ''));
+        check('an event that is no mutation: greyed', refused(b), b && (b.disabled + ' | ' + b.title));
+        b = await open('root.xml', xml('', ev('nuc:A1G')));
+        check('an event on the root alone: greyed', refused(b), b && (b.disabled + ' | ' + b.title));
+        b = await open('empty.xml', xml(ev(' '), ''));
+        check('an event without a text is none: live', !!b && b.disabled === false, b && b.title);
+        b = await open('other.xml', xml('<property ref="x:dnds" datatype="xsd:decimal" applies_to="parent_branch">0.2</property>', ''));
+        check('per-branch data under another ref: live', !!b && b.disabled === false, b && b.title);
+        b = await open('tt.nex', await (await fetch('../data/treetime/divergence_tree.nexus')).text());
+        check('TreeTime\'s divergence tree: greyed, and says why', refused(b), b && (b.disabled + ' | ' + b.title));
+        check('... and the best clock root is not offered there', !/clock root/.test(b.title));
+        // the whole tree is asked: with the one tip that has an event filtered out of view, still refused
+        b = await open('m.nex', nexus('[&mutations="A1G"]'));
+        byId('so_only_cb').click(); await sleep(200);
+        const f = byId('sf0'); f.value = 'D'; f.dispatchEvent(new KeyboardEvent('keyup', {key: 'w', bubbles: true})); await sleep(900);
+        const drawn = [...document.querySelectorAll('#p g.node')].map((g) => g.__data__).filter((d) => d && !d.children && d.name).map((d) => d.name);
+        b = byId('midpointr_b');
+        check('with the event\'s tip filtered out of view: still greyed', drawn.join('') === 'D' && refused(b), drawn.join(' ') + ' | ' + (b && b.title));
+        // a shared view's root is not applied to such a tree, and that is said
+        // E's long branch puts the midpoint on it, far from the file's root
+        const source = nexus('[&mutations="A1G"]').replace('E:2', 'E:9');
+        const v = archaeopteryx.launch('#p', archaeopteryx.parseTrees('m.nex', source)[0], {});
+        await v.ready; await sleep(900);
+        const said = []; const warn = console.warn; console.warn = function (m) { said.push(String(m)); };
+        v.applyViewState({root: 'midpoint'}); await sleep(900);
+        console.warn = warn;
+        const rootKids = () => { const g = [...document.querySelectorAll('#p g.node')].map((x) => x.__data__).find((d) => d && d.name === 'E');
+            return g && g.parent && g.parent.parent ? g.parent.name + ' under ' + g.parent.parent.name
+                + ', ' + (g.parent.parent.parent && g.parent.parent.parent.parent ? 'deeper' : 'the root') : 'none'; };
+        check('a view asking for the midpoint root: the tree keeps the file\'s root', rootKids() === 'Z under r, the root', rootKids());
+        check('... and a note says so, with the reason', said.some((m) => m.indexOf('the view\'s root ("midpoint") is not applied. ' + WHY) >= 0),
+            said.join(' // ').slice(0, 200));
+    } catch (e) {
+        check('the harness ran', false, e && e.stack ? e.stack : e);
+    }
+    finish();
+})();
+</script>

@@ -71,6 +71,7 @@ const CASES = {
     'autohide_radial': [''],
     'autohide_events': [''],
     'branch_events_more': [''],
+    'reroot_refused_events': [''],
     'autohide_tiebreak': [''],
     'crowding': [''],
     'zero_labels': [''],

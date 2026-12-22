@@ -11914,9 +11914,17 @@ function (root, d3, forester, phyloXml) {
             return;
         }
         tipFilterLift();   // a view is applied to the whole tree; its searches, at the end, narrow it again
-        if ((s.root === 'midpoint' || s.root === 'mad' || s.root === 'clock') && _viewOps.root !== s.root
-            && rerootingAllowed()) {
-            rootTreeBy(s.root);
+        if ((s.root === 'midpoint' || s.root === 'mad' || s.root === 'clock') && _viewOps.root !== s.root) {
+            let blocked = rerootBlockedReason();
+            if (!blocked) {
+                rootTreeBy(s.root);
+            } else {
+                // said, not silent: a link made when the tree could still be
+                // re-rooted (before a tree with branch events was refused,
+                // 2026-12-22) opens at the file's root, and what else the
+                // view names was chosen on the other rooting
+                say('note', 'warn', WARNING + ': the view\'s root ("' + s.root + '") is not applied. ' + blocked);
+            }
         }
         if (s.order === 'asc' || s.order === 'desc') {
             ladderizeSubtree(_root_const, s.order === 'asc', false);
@@ -17216,8 +17224,34 @@ function (root, d3, forester, phyloXml) {
     // Why the tree cannot be re-rooted, or null when it can. Every way of
     // re-rooting asks -- the re-root button and its menu, the node menu's
     // Reroot, a shared view's root: never a tree its file marks
-    // rerootable="false", never a time tree. The reason is the greyed
-    // controls' tooltip, as on the desktop.
+    // rerootable="false", never a time tree, never a tree that states events
+    // on its branches. The reason is the greyed controls' tooltip, as on the
+    // desktop (the wordings of the last one are the same in both).
+    //
+    // Branch events (Christian, 2026-12-22, both programs): an event is
+    // stated from the root outward, a mutation as much as "gain of a gene",
+    // and a new root would turn some branches around. Asked of the WHOLE
+    // tree, whatever a subtree view or Show Only Matches shows, and again
+    // whenever the tree's properties are taken again (a deletion may remove
+    // the last event).
+    // Held for the tree AND its properties: the properties are taken before
+    // the tree is in place on a launch, and an answer given then (no tree:
+    // no events) was kept for the tree that followed.
+    let _eventsBlockReroot = {properties: null, root: null, blocked: false};
+
+    function branchEventsBlockReroot() {
+        if (_eventsBlockReroot.properties !== _basicTreeProperties || _eventsBlockReroot.root !== _root_const) {
+            _eventsBlockReroot = {
+                properties: _basicTreeProperties,
+                root: _root_const,
+                blocked: _root_const ? readWholeTree(function () {
+                    return forester.hasBranchEvents(_root_const);
+                }) : false
+            };
+        }
+        return _eventsBlockReroot.blocked;
+    }
+
     function rerootBlockedReason() {
         if (!_treeData) {
             return 'no tree';
@@ -17227,6 +17261,9 @@ function (root, d3, forester, phyloXml) {
         }
         if (_timeTree) {
             return 'Time trees can\'t be re-rooted: their branch lengths are times measured from this root.';
+        }
+        if (branchEventsBlockReroot()) {
+            return 'This tree states events on its branches (such as mutations); a new root would turn them around.';
         }
         return null;
     }
