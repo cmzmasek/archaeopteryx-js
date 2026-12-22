@@ -3724,9 +3724,15 @@ function (root, d3, forester, phyloXml) {
                 return radialDisplay() ? branchLabelTransform(d) : null;
             })
             .attr('dy', branchMarkPlacement('event', _state.branchDataFontSize).dy)
+            .style('text-anchor', function (d) {
+                return eventLabelStartsAtNode(d) ? 'start' : 'middle';
+            })
             .attr('x', function (d) {
                 if (radialDisplay()) {
                     return 0;
+                }
+                if (eventLabelStartsAtNode(d)) {
+                    return ROOT_EVENT_LABEL_GAP;
                 }
                 let p = drawnParent(d);
                 if (p) {
@@ -4555,6 +4561,20 @@ function (root, d3, forester, phyloXml) {
         return [pt[0], pt[1], angle];
     }
 
+    // The events of the node the drawing starts at (the root, or a subtree
+    // view's top) have no branch to sit on, only the short stub the drawing
+    // gives that node. Centred on the stub, as they
+    // were, half the label lay left of the tree: under the panel, or outside
+    // a fit. Mutations read from a file made that common (an Auspice root
+    // states its own). In the rectangular layout the label starts just
+    // right of the node; in the round ones it turns about the centre and
+    // stays inside the tree.
+    const ROOT_EVENT_LABEL_GAP = 4;
+
+    function eventLabelStartsAtNode(d) {
+        return !radialDisplay() && (d === topNode() || !drawnParent(d));
+    }
+
     function branchMarkBox(d, kind, text, fontPx) {
         let w = legendTextWidth(text, fontPx + 'px ' + FONT_DEFAULTS);
         let fm = branchFontMetrics(fontPx);
@@ -4587,6 +4607,9 @@ function (root, d3, forester, phyloXml) {
         // place the pass could not keep its promise.
         let p = drawnParent(d);
         let span = p ? (p.y - d.y) : 0;
+        if (kind === 'event' && eventLabelStartsAtNode(d)) {
+            return [d.y + ROOT_EVENT_LABEL_GAP, (d.x + at.dy) - fm.ascent, w, h];
+        }
         let x = at.mid
             ? (d.y + (0.5 * span) - (w / 2))          // middle-anchored
             : (d.y + span + 1);                       // start-anchored

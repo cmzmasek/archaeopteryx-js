@@ -175,6 +175,11 @@ users see a change only when a version is cut.
   subtree changes nothing.
 
 ### Fixed
+- **The root's branch events are drawn inside the tree.** The label of the
+  events stated on the root (an Auspice root states its own mutations) was
+  centred on the root, so its left half lay outside the tree, under the
+  control panel. In the rectangular layout it now starts just right of the
+  root.
 - **Deleting or pruning keeps the mutations of the path.** When Delete
   Subtree, Create tree from the tips shown or the representatives copy
   left a node with one child, the child took the node's branch length and

@@ -41,6 +41,20 @@
         check('a branch with 2 events shows both', l.A === 'S:Q9*, nuc:T9C', l.A);
         check('a branch with 1 event shows it', l.B === 'nuc:G8A', l.B);
         check('a branch without events shows none', l.C === '' && l.E === '', l.C + '|' + l.E);
+        // the root's own event: it has no branch, and centred on the root's
+        // stub half of it lay left of the tree, under the panel
+        const rootG = [...document.querySelectorAll('#p svg.aptx-tree g.node')].find((g) => g.__data__ && g.__data__.parent && !g.__data__.parent.parent);
+        const rootText = rootG && rootG.querySelector('text.brancheventlabel');
+        const rb = rootText && rootText.getBoundingClientRect();
+        const nodeX = rootG && rootG.getScreenCTM().e;
+        check('the root\'s event is drawn', !!rootText && rootText.textContent === 'nuc:C5T', rootText && rootText.textContent);
+        check('... and starts right of the root, none of it left of the tree', !!rb && rb.left >= nodeX && rb.left <= nodeX + 12,
+            rb ? Math.round(rb.left) + ' against the root at ' + Math.round(nodeX) : 'no label');
+        const tipG = [...document.querySelectorAll('#p svg.aptx-tree g.node')].find((g) => g.__data__ && g.__data__.name === 'B');
+        const tb = tipG.querySelector('text.brancheventlabel').getBoundingClientRect();
+        const tipX = tipG.getScreenCTM().e; const parX = tipX - (tipG.__data__.y - tipG.__data__.parent.y) * tipG.getScreenCTM().a;
+        check('a branch\'s label still sits at the middle of its branch', Math.abs(((tb.left + tb.right) / 2) - ((tipX + parX) / 2)) < 4,
+            Math.round((tb.left + tb.right) / 2) + ' against ' + Math.round((tipX + parX) / 2));
         let n = 0; let stated = 0;
         forester.preOrderTraversalAll(forester.getTreeRoot(tree), (d) => { if (d.name === 'X') {
             n = (d.properties || []).filter((p) => p.ref === 'aptx:branch_event').length; } });

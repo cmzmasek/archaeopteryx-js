@@ -1363,7 +1363,9 @@ function testNexusMutationsBecomeBranchEvents() {
     var cases = {'3': '', 'none': '', 'A1G;C2T': '', '{A1G,C2T}': 'nuc:A1G | nuc:C2T', '{A1G': '',
         'G451R, Y409-, *5Q, a1g': 'nuc:G451R | nuc:Y409- | nuc:*5Q | nuc:a1g', 'PB1-F2:N66S,del69-70,S:': 'PB1-F2:N66S',
         // under a key that says mutations, the shape is taken at its word (the desktop's pin)
-        'A33R': 'nuc:A33R'};
+        'A33R': 'nuc:A33R',
+        // the desktop's pins (2026-12-22)
+        '{}': '', '{': '', ' {A1G,C2T} ': 'nuc:A1G | nuc:C2T'};
     Object.keys(cases).forEach(function (v) {
         var lineA = branchEventLines(read('mutations', v, '')).filter(function (l) {
             return l.indexOf('A: ') === 0;
