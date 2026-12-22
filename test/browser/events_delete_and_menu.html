@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8"><title>branch events: the node menu's Reroot, and deleting</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// What reroot_refused_events left out (2026-12-22):
+//  - the node menu's Reroot on a tree with branch events: there, greyed, with the reason;
+//  - deleting in the window: a node merged into its one child hands its events down; deleting the
+//    tip with the LAST event makes the tree re-rootable again;
+//  - a subtree view offers no deletion at all, so an event cannot be handed to a child there while
+//    the merged node stays in the whole tree (the desktop had that on its view copy).
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const finish = () => { window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true; };
+    const byId = (id) => document.getElementById(id);
+    const WHY = 'This tree states events on its branches (such as mutations); a new root would turn them around.';
+    let tree = null;
+    const launch = async (newick) => { tree = archaeopteryx.parseTrees('t.nwk', newick)[0];
+        const v = archaeopteryx.launch('#p', tree, {}); await v.ready; await sleep(900); return v; };
+    const named = (n) => { let h = null; forester.preOrderTraversalAll(forester.getTreeRoot(tree), (x) => { if (x.name === n) { h = x; } }); return h; };
+    const eventsOf = (n) => (named(n).properties || []).filter((p) => p.ref === 'aptx:branch_event').map((p) => p.value).join(',');
+    const menuButtons = () => [...document.querySelectorAll('.aptx-node-menu button')];
+    const menuAt = async (name) => {
+        document.body.click(); await sleep(150);
+        const anyG = [...document.querySelectorAll('#p g.node')].find((g) => g.__data__);
+        const n = named(name);
+        const at = new DOMPoint(n.y, n.x).matrixTransform(anyG.parentNode.getScreenCTM());
+        const ev = {clientX: at.x, clientY: at.y, bubbles: true, cancelable: true, view: window};
+        anyG.ownerSVGElement.dispatchEvent(new MouseEvent('mousemove', ev));
+        anyG.ownerSVGElement.dispatchEvent(new MouseEvent('click', ev));
+        await sleep(350);
+        return menuButtons();
+    };
+    const pick = async (label) => { const b = menuButtons().find((x) => x.textContent === label);
+        b.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, view: window})); await sleep(1200); };
+    const note = (a) => a ? '[&mutations="' + a + '"]' : '';
+    const newick = (a, w) => '((((A:1' + note(a) + ',B:1)W:1' + note(w) + ',C:2)X:1,D:3)Y:1,(E:1,F:2)Z:1)r;';
+    try {
+        // the node menu
+        await launch(newick('A1G', ''));
+        let m = await menuAt('C');
+        let r = m.find((b) => b.textContent === 'Reroot');
+        check('a tree with events: the node menu has Reroot, greyed, with the reason', !!r && r.disabled === true && r.title === WHY,
+            r ? r.disabled + ' | ' + r.title : m.map((b) => b.textContent).join(' | '));
+        check('... and offers the deletion on the whole tree', m.some((b) => b.textContent === 'Delete External Node'));
+        // the tip with the LAST event is deleted: re-rootable again
+        m = await menuAt('A');
+        await pick('Delete External Node');
+        check('the tip with the only event is deleted', named('A') === null && named('W') === null && named('B').branch_length === 2,
+            String(named('B') && named('B').branch_length));
+        const b = byId('midpointr_b');
+        check('no event is left: the re-root button is live again', !forester.hasBranchEvents(tree) && !!b && b.disabled === false && /^re-root the tree/.test(b.title),
+            b && b.title);
+        m = await menuAt('C');
+        r = m.find((x) => x.textContent === 'Reroot');
+        check('... and so is the node menu\'s Reroot', !!r && r.disabled === false, r ? String(r.disabled) : 'no entry');
+        // a merge in the window: W goes into A, its event ahead of A's own; still refused
+        await launch(newick('A1G', 'C2T'));
+        m = await menuAt('B');
+        await pick('Delete External Node');
+        check('a node merged into its one child hands its events down, ahead of the child\'s own',
+            named('W') === null && named('A').branch_length === 2 && eventsOf('A') === 'C2T,A1G', eventsOf('A'));
+        check('... and the tree is still refused', byId('midpointr_b').disabled === true && byId('midpointr_b').title === WHY, byId('midpointr_b').title);
+        // a subtree view offers no deletion
+        await launch(newick('A1G', 'C2T'));
+        m = await menuAt('X');
+        check('the clade\'s menu offers Switch to Subtree', m.some((x) => x.textContent === 'Switch to Subtree'), m.map((x) => x.textContent).join(' | '));
+        await pick('Switch to Subtree');
+        for (const name of ['A', 'B', 'C', 'W']) {
+            m = await menuAt(name);
+            check('in the subtree view, ' + name + '\'s menu offers no deletion', m.length > 0 && m.every((x) => !/^Delete/.test(x.textContent)),
+                m.map((x) => x.textContent).join(' | '));
+        }
+        check('nothing was moved by looking', eventsOf('A') === 'A1G' && eventsOf('W') === 'C2T', eventsOf('A') + ' / ' + eventsOf('W'));
+    } catch (e) {
+        check('the harness ran', false, e && e.stack ? e.stack : e);
+    }
+    finish();
+})();
+</script>
