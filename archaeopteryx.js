@@ -1761,7 +1761,7 @@ function (root, d3, forester, phyloXml) {
 
     function mousemove(event, d) {
 
-        let mo_text = nodeDataText(d);
+        let mo_text = nodeDataText(d, true);
 
         // Same label/value layout as the node-data dialog, so the two read alike.
         let tip = _node_mouseover_div.node();
@@ -5280,23 +5280,36 @@ function (root, d3, forester, phyloXml) {
         return parts.length > 0 ? parts.join('/') : undefined;
     };
 
+    // A branch's events as one label: the first few, then how many more there
+    // are. A file's mutations are read as branch events (forester.js), and a
+    // backbone branch of a Nextstrain build carries dozens: written out they
+    // ran the length of the branch and over its neighbours. Every one of them
+    // is in the node's data (hover, Display Node Data) and in a saved file;
+    // only the label is cut. The readers put the gene (amino-acid) changes
+    // before the nucleotide ones, so those are the ones shown. Christian,
+    // 2026-12-21: at most three, then "+N more".
+    const BRANCH_EVENTS_IN_LABEL = 3;
+    const BRANCH_EVENTS_IN_HOVER = 10;
+
     let makeBranchEventsLabel = function (phynode) {
-        if (phynode.properties && phynode.properties.length > 0) {
-            let l = phynode.properties.length;
-            let str = null;
-            for (let p = 0; p < l; ++p) {
-                if (phynode.properties[p].ref === BRANCH_EVENT_REF && phynode.properties[p].datatype === BRANCH_EVENT_DATATYPE && phynode.properties[p].applies_to === BRANCH_EVENT_APPLIES_TO) {
-                    if (str === null) {
-                        str = phynode.properties[p].value;
-                    } else {
-                        str += (', ' + phynode.properties[p].value);
-                    }
-                }
-            }
-            if (str !== null) {
-                return str;
+        if (!phynode.properties || phynode.properties.length === 0) {
+            return undefined;
+        }
+        let values = [];
+        for (let p = 0, l = phynode.properties.length; p < l; ++p) {
+            let pr = phynode.properties[p];
+            if (pr.ref === BRANCH_EVENT_REF && pr.datatype === BRANCH_EVENT_DATATYPE && pr.applies_to === BRANCH_EVENT_APPLIES_TO
+                && pr.value !== undefined && pr.value !== null && String(pr.value).trim().length > 0) {
+                values.push(String(pr.value));
             }
         }
+        if (values.length === 0) {
+            return undefined;
+        }
+        if (values.length <= BRANCH_EVENTS_IN_LABEL) {
+            return values.join(', ');
+        }
+        return values.slice(0, BRANCH_EVENTS_IN_LABEL).join(', ') + ', +' + (values.length - BRANCH_EVENTS_IN_LABEL) + ' more';
     };
 
     // The node d's branch is DRAWN from: its parent in this layout. That is
@@ -20898,7 +20911,7 @@ function (root, d3, forester, phyloXml) {
     // root to measure from (unrootedContext): an internal node shows no
     // distance to parent, depth or tips below but the tips on each of its
     // sides, and a tip's branch is just its branch length -- as on the desktop.
-    function nodeDataText(d) {
+    function nodeDataText(d, forHover) {
         let text = '';
         let unrooted = unrootedContext();
         if (d.name) {
@@ -21056,13 +21069,25 @@ function (root, d3, forester, phyloXml) {
             // "BVBRC:host_group"). style:* refs are the desktop's visual-style
             // namespace -- how a node is drawn, not what it is -- and are
             // skipped, as the Color-by menu skips them.
+            // The hover card lists a branch's first ten events and counts the
+            // rest: a backbone branch of a Nextstrain build has dozens, one
+            // row each made the card taller than the window, and its lower
+            // rows cannot be reached. The dialog scrolls and lists them all.
             let rows = '';
+            let events = 0;
             for (let i = 0; i < d.properties.length; ++i) {
                 let pr = d.properties[i];
                 if (pr.ref && pr.value && pr.ref.indexOf('style:') !== 0) {
+                    if (forHover && pr.ref === BRANCH_EVENT_REF && ++events > BRANCH_EVENTS_IN_HOVER) {
+                        continue;
+                    }
                     rows += '- ' + forester.propertyDisplayName(pr.ref) + ': '
                         + pr.value + (pr.unit ? ' ' + pr.unit : '') + '<br>';
                 }
+            }
+            if (events > BRANCH_EVENTS_IN_HOVER) {
+                rows += '- ' + forester.propertyDisplayName(BRANCH_EVENT_REF) + ': +'
+                    + (events - BRANCH_EVENTS_IN_HOVER) + ' more<br>';
             }
             if (rows) {
                 text += 'Metadata<br>' + rows;

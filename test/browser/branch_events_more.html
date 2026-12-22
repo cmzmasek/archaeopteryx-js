@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8"><title>a branch's events: the first three, then "+N more"</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// A file's mutations are read as branch events; a branch shows at most three
+// of them and then how many more it has. The whole list stays in the node's
+// data and in a saved file. Sources: test/data/mutation-events/auspice-genes.json
+// (X carries 8, A 2, B 1, the root 1) and TreeTime's divergence tree.
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const finish = () => { window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true; };
+    // the label drawn on a node's branch, by the node's name; '' when none is drawn
+    const labels = () => { const m = {};
+        document.querySelectorAll('#p svg.aptx-tree g.node').forEach((g) => {
+            const d = d3.select(g).datum(); const t = g.querySelector('text.brancheventlabel');
+            if (d && d.name) { m[d.name] = t ? t.textContent : ''; } });
+        return m; };
+    const settled = async () => { let a = null; for (let i = 0; i < 40; i++) { await sleep(250);
+        const b = JSON.stringify(labels()); if (b === a) { return; } a = b; } };
+    try {
+        const text = await (await fetch('../data/mutation-events/auspice-genes.json')).text();
+        const tree = archaeopteryx.parseTrees('auspice-genes.json', text)[0];
+        const v = archaeopteryx.launch('#p', tree, {});
+        await v.ready; await settled();
+        const cb = [...document.querySelectorAll('#p input[type=checkbox]')].find((c) => {
+            const l = c.closest('label') || document.querySelector('label[for="' + c.id + '"]');
+            return l && /Branch Events/.test(l.textContent); });
+        check('the Branch Events switch is on for a tree with mutations', !!cb && cb.checked);
+        let l = labels();
+        check('a branch with 8 events shows three and "+5 more"',
+            l.X === 'NUC:A1C, ORF1a:T265I, PB1-F2:N66S, +5 more', l.X);
+        check('a branch with 2 events shows both', l.A === 'S:Q9*, nuc:T9C', l.A);
+        check('a branch with 1 event shows it', l.B === 'nuc:G8A', l.B);
+        check('a branch without events shows none', l.C === '' && l.E === '', l.C + '|' + l.E);
+        let n = 0; let stated = 0;
+        forester.preOrderTraversalAll(forester.getTreeRoot(tree), (d) => { if (d.name === 'X') {
+            n = (d.properties || []).filter((p) => p.ref === 'aptx:branch_event').length; } });
+        check('the tree still holds all 8 of that branch', n === 8, n);
+        const xml = phyloXml.toPhyloXML(tree, 6);
+        stated = (xml.match(/aptx:branch_event/g) || []).length;
+        check('a phyloXML file holds every event, 12', stated === 12 && xml.indexOf('more') < 0, stated);
+        // exactly three, and four: the cut is at more than three
+        const four = archaeopteryx.parseTrees('t.nex', '#NEXUS\nbegin trees;\n\ttree t = ((A:1[&mutations="A1G,C2T,G3A"],'
+            + 'B:1[&mutations="A1G,C2T,G3A,T4C"])X:1,C:2);\nend;\n')[0];
+        const v2 = archaeopteryx.launch('#p', four, {});
+        await v2.ready; await settled();
+        l = labels();
+        check('exactly three are shown whole', l.A === 'nuc:A1G, nuc:C2T, nuc:G3A', l.A);
+        check('four are three and "+1 more"', l.B === 'nuc:A1G, nuc:C2T, nuc:G3A, +1 more', l.B);
+        // an event without a text (the branch-events demo has eight) is no
+        // event to draw: it adds neither a comma nor to the count
+        const ev = (t) => '<property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">' + t + '</property>';
+        const empty = archaeopteryx.parseTrees('e.xml', '<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade>'
+            + '<clade><name>A</name><branch_length>1</branch_length>' + ev(' ') + ev('S:A1G') + '</clade>'
+            + '<clade><name>B</name><branch_length>1</branch_length>' + ev('S:A1G') + ev('') + ev('S:C2T') + ev('S:G3A') + '</clade>'
+            + '<clade><name>C</name><branch_length>2</branch_length></clade></clade></phylogeny></phyloxml>')[0];
+        const v3 = archaeopteryx.launch('#p', empty, {});
+        await v3.ready; await settled();
+        l = labels();
+        check('an empty event adds no comma', l.A === 'S:A1G', l.A);
+        check('nor to the count', l.B === 'S:A1G, S:C2T, S:G3A', l.B);
+        // the hover card: ten rows of a branch's events, then a count, so
+        // the card stays inside the window; the tree holds all of them
+        const many = []; for (let i = 1; i <= 64; i++) { many.push('A' + i + 'G'); }
+        const big = archaeopteryx.parseTrees('m.nex', '#NEXUS\nbegin trees;\n\ttree t = ((A:1[&mutations="' + many.join(',')
+            + '"],B:1[&mutations="A1G,C2T"])X:1,C:2);\nend;\n')[0];
+        const v4 = archaeopteryx.launch('#p', big, {});
+        await v4.ready; await settled();
+        const hover = async (name) => {
+            const g = [...document.querySelectorAll('#p svg.aptx-tree g.node')].find((x) => x.__data__ && x.__data__.name === name);
+            const d = g.__data__; const M = g.parentNode.getScreenCTM();
+            g.ownerSVGElement.dispatchEvent(new MouseEvent('mousemove', {clientX: M.a * d.y + M.c * d.x + M.e,
+                clientY: M.b * d.y + M.d * d.x + M.f, bubbles: true, cancelable: true, view: window}));
+            await sleep(500);
+            const t = document.querySelector('.aptx-tip');
+            if (!t || !(parseFloat(getComputedStyle(t).opacity) > 0.5)) { return null; }
+            const rows = [...t.querySelectorAll('.aptx-dialog-line')].map((r) => [r.querySelector('.aptx-dialog-key').textContent,
+                r.querySelector('.aptx-dialog-val').textContent]).filter((r) => /Branch Event/.test(r[0]));
+            return {rows: rows, box: t.getBoundingClientRect()};
+        };
+        let h = await hover('A');
+        check('the hover card of a branch with 64 events lists ten and "+54 more"',
+            !!h && h.rows.length === 11 && h.rows[0][1] === 'nuc:A1G' && h.rows[9][1] === 'nuc:A10G' && h.rows[10][1] === '+54 more',
+            h ? h.rows.length + ' rows, last ' + JSON.stringify(h.rows[h.rows.length - 1]) : 'no card');
+        check('and stays inside the window', !!h && h.box.top >= 0 && h.box.bottom <= window.innerHeight,
+            h ? Math.round(h.box.top) + '..' + Math.round(h.box.bottom) + ' of ' + window.innerHeight : 'no card');
+        h = await hover('B');
+        check('a branch with two events lists both, no count', !!h && h.rows.length === 2 && h.rows[1][1] === 'nuc:C2T',
+            h ? JSON.stringify(h.rows) : 'no card');
+    } catch (e) {
+        check('the harness ran', false, e && e.stack ? e.stack : e);
+    }
+    finish();
+})();
+</script>

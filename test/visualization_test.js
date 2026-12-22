@@ -4027,7 +4027,7 @@ function testZeroIsAValueNotAbsence() {
     var src = fs.readFileSync(pth.join(__dirname, '..', 'archaeopteryx.js'), 'utf8');
     var sites = [
         ['makeBranchLengthLabel', /let makeBranchLengthLabel = function \(phynode\) \{\s*if \(([^)]*)\)/],
-        ['nodeDataText', /function nodeDataText\(d\) \{[\s\S]{0,400}?if \(d\.branch_length([^)]*)\)/]
+        ['nodeDataText', /function nodeDataText\(d, forHover\) \{[\s\S]{0,400}?if \(d\.branch_length([^)]*)\)/]
     ];
     for (var i = 0; i < sites.length; ++i) {
         var m = sites[i][1].exec(src);

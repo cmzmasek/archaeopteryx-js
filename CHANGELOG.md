@@ -18,6 +18,11 @@ users see a change only when a version is cut.
   A saved phyloXML carries them as `aptx:branch_event` properties, and a
   re-rooting turns them where it turns their branch. The rule is agreed
   with Archaeopteryx for the desktop.
+- **A branch shows three of its events, then "+N more".** A branch with
+  many events (a backbone branch of a Nextstrain build carries dozens of
+  mutations) had them all written along it. The label now holds the first
+  three and the number of the rest, and the hover readout the first ten;
+  Display Node Data and a saved file hold every one. An event without a text no longer adds a comma.
 - **A tree at a web address** on the open page: `open.html?url=<address>` opens the
   tree there, with the view in the link's hash, and the landing card has a field for
   an address. While such a tree is open the address bar is a link to it. The browser

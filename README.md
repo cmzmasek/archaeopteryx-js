@@ -1488,7 +1488,10 @@ parsers can also be called directly: `archaeopteryx.parsePhyloXML(data)`,
 
 The mutations a file states for a branch are read as branch events, one
 `aptx:branch_event` property each on the branch above the node, and drawn
-under the **Branch Events** switch. From an Auspice / Nextstrain JSON
+under the **Branch Events** switch. A branch shows its first three events
+and then how many more it has (`S:D614G, S:N501Y, nuc:A123G, +5 more`);
+all of them are in **Display Node Data** and in a saved file, and the
+hover readout lists the first ten. From an Auspice / Nextstrain JSON
 (`branch_attrs.mutations`): `<gene>:<mutation>` for each gene list, the
 genes in code-unit order of their names, then `nuc:<mutation>` for the
 nucleotide list. From a Nexus annotation `mutations="A123G,G468A"`

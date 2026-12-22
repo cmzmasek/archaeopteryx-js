@@ -70,6 +70,7 @@ const CASES = {
     'numbers_vs_names': ['', '?twin=1'],
     'autohide_radial': [''],
     'autohide_events': [''],
+    'branch_events_more': [''],
     'autohide_tiebreak': [''],
     'crowding': [''],
     'zero_labels': [''],
