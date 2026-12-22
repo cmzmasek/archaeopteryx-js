@@ -1001,6 +1001,13 @@ function testReRootBranchEventRules() {
     forester.reRoot(t, 'A', -1);
     expect('root merge', t, 'D', ['[node] bat', '1.4', 'from above', 'nuc:T1G', 'nuc:G1A', 'nuc:C9T', 'nuc:T9A']);
     expect('root merge', t, 'Y', []);
+    // "has none of": a NODE property of that ref on the child below is no
+    // per-branch one, so the child above's is taken
+    t = make();
+    set(t, 'Y', [other('my:host', 'on the branch')]);
+    set(t, 'D', [host]);
+    forester.reRoot(t, 'A', -1);
+    expect('root merge, node scope', t, 'D', ['[node] bat', 'on the branch']);
     // there and back: by branch and by order
     t = make();
     set(t, 'X', [ev('nuc:A1G'), ev('nuc:G1T'), ev('S:K5R')]);
