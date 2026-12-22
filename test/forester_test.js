@@ -109,6 +109,10 @@ runTest("label quoting on write    : ", testLabelQuotingOnWrite);
 runTest("scale bar length          : ", testScaleBarLength);
 runTest("multi-tree New Hampshire  : ", testMultiTreeNewHampshire);
 runTest("reRoot at a node          : ", testReRootAtNode);
+runTest("reRoot: branch events     : ", testReRootBranchEventRules);
+runTest("reRoot: events stay put   : ", testReRootBranchEventsStayOnTheirBranch);
+runTest("reRoot: events, the files : ", testReRootBranchEventFiles);
+runTest("reRoot: event forms        : ", testReRootBranchEventForms);
 runTest("MAD rooting exact cases   : ", testMadRootExactCases);
 runTest("MAD branch values         : ", testMadBranchValues);
 runTest("MAD vs brute force        : ", testMadBruteForce);
@@ -857,6 +861,306 @@ function testReRootAtNode() {
     var middle = forester.parseNewHampshire("(((A:1,B:2):3,C:4):5,D:6)", true, false);
     forester.reRoot(middle, byName(middle, 'A'));
     return byName(middle, 'A').branch_length === 0.5;
+}
+
+// ---- branch events on a re-rooting (forester.js, R1-R5; agreed with the
+// desktop and adopted for both programs by Christian, 2026-12-21) ----------
+
+// a function, not a var: the runTest calls at the top run before a var here is set
+function rerootEventsFile() {
+    return pth.join(__dirname, 'data', 'reroot-branch-events.xml');
+}
+
+function readRerootEvents(file, i) {
+    var px = require('./lib/phyloxml').phyloXml;
+    var phy = px.parse(require('fs').readFileSync(file, 'utf8'), {trim: true, normalize: true})[i];
+    forester.addParents(phy);
+    return phy;
+}
+
+// The values of a node's properties, a node-scoped one marked "[node] ".
+function propertyValues(n) {
+    return JSON.stringify((n.properties || []).map(function (p) {
+        return (p.applies_to === 'parent_branch' ? '' : '[node] ') + p.value;
+    }));
+}
+
+// Worked by hand on the fixture before the code ran.
+function testReRootBranchEventRules() {
+    var ok = true;
+    var expect = function (label, phy, name, values) {
+        var n = name === null ? forester.getTreeRoot(phy) : forester.findByNodeName(phy, name)[0];
+        var got = propertyValues(n);
+        if (got !== JSON.stringify(values)) {
+            console.log('    ' + label + ', ' + (name === null ? 'the new root' : name) + ': ' + got
+                + ', expected ' + JSON.stringify(values));
+            ok = false;
+        }
+    };
+    // tree 1 at A: A keeps its event (R3: not copied to V's half); V's events
+    // go to U turned, its node property stays (R2); U's go turned in front of
+    // L's own (R4); the old root's own go to the new root (R5); B is off the
+    // path and its property list is the same array as before (R1)
+    var t = readRerootEvents(rerootEventsFile(), 0);
+    var bProps = forester.findByNodeName(t, 'B')[0].properties;
+    forester.reRoot(t, 'A', -1);
+    expect('1 at A', t, null, ['A1C']);
+    expect('1 at A', t, 'A', ['S:del69-70']);
+    expect('1 at A', t, 'V', ['[node] bat']);
+    expect('1 at A', t, 'U', ['123: G -> A', 'S:-409Y', 't5a', 'A11A']);
+    expect('1 at A', t, 'L', ['G123A', 'S:J34W', 'G7T']);
+    if (forester.findByNodeName(t, 'B')[0].properties !== bProps) {
+        console.log('    1 at A: B is off the path, its properties were rebuilt');
+        ok = false;
+    }
+    // tree 1 at E: W (one child) turns: its events go to L, an event under
+    // another ref and a label move unturned; W is left without properties;
+    // L's go turned to U in front of U's own; V is off the path, untouched,
+    // its events and node property still interleaved
+    t = readRerootEvents(rerootEventsFile(), 0);
+    var vProps = forester.findByNodeName(t, 'V')[0].properties;
+    var stop = forester.findByNodeName(t, 'W')[0].properties[1];
+    forester.reRoot(t, 'E', -1);
+    expect('1 at E', t, null, ['A1C']);
+    expect('1 at E', t, 'E', ['C10A']);
+    expect('1 at E', t, 'L', ['C9T', 'S:*614D', 'C2G', 'duplication']);
+    expect('1 at E', t, 'U', ['T7G', 'A123G', 'S:W34J']);
+    if (forester.findByNodeName(t, 'W')[0].properties !== undefined) {
+        console.log('    1 at E: W keeps an empty property list');
+        ok = false;
+    }
+    if (forester.findByNodeName(t, 'V')[0].properties !== vProps) {
+        console.log('    1 at E: V is off the path, its properties were rebuilt');
+        ok = false;
+    }
+    var turned = forester.findByNodeName(t, 'L')[0].properties[1];
+    if (turned === stop || stop.value !== 'S:D614*' || turned.ref !== stop.ref
+        || turned.datatype !== stop.datatype || turned.applies_to !== stop.applies_to) {
+        console.log('    1 at E: a turned event is not a copy with only its value changed');
+        ok = false;
+    }
+    // tree 2 (a root of three children) at G: X's events go turned to the old
+    // root m, whose own event goes to the new root
+    t = readRerootEvents(rerootEventsFile(), 1);
+    forester.reRoot(t, 'G', -1);
+    expect('2 at G', t, null, ['root event']);
+    expect('2 at G', t, 'G', ['G3T']);
+    expect('2 at G', t, 'X', []);
+    expect('2 at G', t, 'm', ['S:R2K', 'ORF1ab:L314P']);
+    expect('2 at G', t, 'I', ['[node] camel']);
+    // tree 2 at F, a child of that root: a new root above F and m; F keeps
+    // its event (R3), m's own goes to the new root
+    t = readRerootEvents(rerootEventsFile(), 1);
+    forester.reRoot(t, 'F', -1);
+    expect('2 at F', t, null, ['root event']);
+    expect('2 at F', t, 'F', ['A1G']);
+    expect('2 at F', t, 'm', []);
+    // a root of two children, re-rooted at one of them: nothing changes
+    t = readRerootEvents(rerootEventsFile(), 0);
+    forester.reRoot(t, 'U', 0.05);
+    expect('1 at U', t, null, ['A1C']);
+    expect('1 at U', t, 'U', ['A123G', 'S:W34J']);
+    expect('1 at U', t, 'L', ['G7T']);
+    return ok;
+}
+
+// What any correct re-rooting keeps: every branch, as the split of the tips
+// it makes, holds the same events, each read AWAY from a fixed tip (turned
+// when the fixed tip is below the node). The order within a branch carries no
+// meaning (a file lists a branch's mutations by position), so a split's
+// events are compared sorted; the root's own events must stay the root's.
+// The turning here is written apart from the library's.
+function branchEventPicture(phy) {
+    var turn = function (p) {
+        if (p.ref !== 'aptx:branch_event') {
+            return p.value;
+        }
+        var v = p.value.trim();
+        var m = v.match(/^([^\s:]+:)?([A-Za-z*-])([0-9]+)([A-Za-z*-])$/);
+        if (m) {
+            return (m[1] || '') + m[4] + m[3] + m[2];
+        }
+        m = v.match(/^([0-9]+): (\S+) -> (\S+)$/);
+        return m ? m[1] + ': ' + m[3] + ' -> ' + m[2] : p.value;
+    };
+    var events = function (n) {
+        return (n.properties || []).filter(function (p) {
+            return p.applies_to === 'parent_branch';
+        });
+    };
+    var root = forester.getTreeRoot(phy);
+    var tips = forester.getAllExternalNodes(root).map(function (t) {
+        return t.name;
+    }).sort();
+    var fixed = tips[0];
+    var splits = {};
+    var below = function (n) {
+        if (!n.children || n.children.length === 0) {
+            return [n.name];
+        }
+        var all = [];
+        n.children.forEach(function (c) {
+            all = all.concat(below(c));
+        });
+        return all;
+    };
+    forester.preOrderTraversalAll(root, function (n) {
+        if (n === root) {
+            return;
+        }
+        var b = below(n);
+        var fixedBelow = b.indexOf(fixed) >= 0;
+        var far = (fixedBelow ? tips.filter(function (t) {
+            return b.indexOf(t) < 0;
+        }) : b).sort().join('|');
+        var read = events(n).map(fixedBelow ? turn : function (p) {
+            return p.value;
+        });
+        splits[far] = (splits[far] || []).concat(read);
+    });
+    var keys = Object.keys(splits).filter(function (k) {
+        return splits[k].length > 0;
+    }).sort();
+    return JSON.stringify({
+        root: events(root).map(function (p) {
+            return p.value;
+        }),
+        splits: keys.map(function (k) {
+            return [k, splits[k].sort()];
+        })
+    });
+}
+
+function testReRootBranchEventsStayOnTheirBranch() {
+    var files = [[rerootEventsFile(), 2], [pth.join(__dirname, 'data', 'phyloxml_trees', 'branch_events.xml'), 1]];
+    var runs = 0;
+    for (var f = 0; f < files.length; ++f) {
+        for (var i = 0; i < files[f][1]; ++i) {
+            var file = files[f][0];
+            var reference = branchEventPicture(readRerootEvents(file, i));
+            if (reference.indexOf('"splits":[]') >= 0) {
+                console.log('    ' + pth.basename(file) + ' tree ' + (i + 1) + ': no branch events read');
+                return false;
+            }
+            var count = forester.getAllNodes(readRerootEvents(file, i)).length;
+            var placements = [-1, 0, 0.001];
+            for (var p = 0; p < placements.length; ++p) {
+                for (var k = 0; k < count; ++k) {
+                    var phy = readRerootEvents(file, i);
+                    var target = forester.getAllNodes(phy)[k];
+                    if (target === phy) {
+                        continue;
+                    }
+                    forester.reRoot(phy, target, placements[p]);
+                    runs++;
+                    if (branchEventPicture(phy) !== reference) {
+                        console.log('    ' + pth.basename(file) + ' tree ' + (i + 1) + ', re-rooted at node ' + k
+                            + ' (' + (target.name || 'unnamed') + '), position ' + placements[p]
+                            + ': an event is on another branch or read the wrong way');
+                        return false;
+                    }
+                }
+            }
+            // one tree re-rooted again and again, then by midpoint and MAD
+            var chained = readRerootEvents(file, i);
+            var seed = 7;
+            for (var s = 0; s < 100; ++s) {
+                seed = (seed * 1103515245 + 12345) % 2147483648;
+                var nodes = forester.getAllNodes(chained).filter(function (n) {
+                    return n !== chained;
+                });
+                forester.reRoot(chained, nodes[seed % nodes.length], (seed % 3) - 1);
+                runs++;
+                if (branchEventPicture(chained) !== reference) {
+                    console.log('    ' + pth.basename(file) + ' tree ' + (i + 1) + ': after ' + (s + 1)
+                        + ' re-rootings in a row an event is on another branch or read the wrong way');
+                    return false;
+                }
+            }
+            var ways = ['midpointRoot', 'madRoot'];
+            for (var w = 0; w < ways.length; ++w) {
+                var rooted = readRerootEvents(file, i);
+                forester[ways[w]](rooted);
+                if (branchEventPicture(rooted) !== reference) {
+                    console.log('    ' + pth.basename(file) + ' tree ' + (i + 1) + ': ' + ways[w]
+                        + ' put an event on another branch or read it the wrong way');
+                    return false;
+                }
+            }
+        }
+    }
+    return runs > 400;
+}
+
+// Which texts are turned: the table the desktop's test holds too (sent to
+// this session 2026-12-21), each run through a re-rooting that turns the
+// branch, plus white space as the reader leaves it.
+function testReRootBranchEventForms() {
+    var turnedBy = function (v) {
+        var phy = {children: [{name: 'r', children: [
+            {name: 'X', branch_length: 1, children: [{name: 'A', branch_length: 1}, {name: 'B', branch_length: 1}],
+                properties: [{ref: 'aptx:branch_event', datatype: 'xsd:string', applies_to: 'parent_branch', value: v}]},
+            {name: 'C', branch_length: 1}]}]};
+        forester.addParents(phy);
+        forester.reRoot(phy, 'A', -1);
+        return forester.findByNodeName(phy, 'C')[0].properties[0].value;
+    };
+    var notTurned = ['', 'S:del69-70', 'S:W34J,S:Y409-', 'W34', '34J', 'S:', 'S:W-34J', 'S:WW34J', 'S:T:W34J',
+        'S :W34J', '123: A->G', '123:A -> G', '123: A -> G -> T', '123: A B -> G', 'duplication'];
+    var turned = {'A123G': 'G123A', 'S:W34J': 'S:J34W', 'S:Y409-': 'S:-409Y', 'N:Q9*': 'N:*9Q', 'a1g': 'g1a',
+        'A123A': 'A123A', 'ORF1ab:P314L': 'ORF1ab:L314P', '123: A -> G': '123: G -> A', '7: AC -> -': '7: - -> AC',
+        '  S:W34J  ': 'S:J34W'};
+    var ok = true;
+    notTurned.forEach(function (v) {
+        var got = turnedBy(v);
+        if (got !== v) {
+            console.log('    ' + JSON.stringify(v) + ' turned into ' + JSON.stringify(got));
+            ok = false;
+        }
+    });
+    Object.keys(turned).forEach(function (v) {
+        var got = turnedBy(v);
+        if (got !== turned[v]) {
+            console.log('    ' + JSON.stringify(v) + ' -> ' + JSON.stringify(got) + ', expected ' + JSON.stringify(turned[v]));
+            ok = false;
+        }
+    });
+    // the reader collapses white space as the desktop's does, so an unturned
+    // value is written as both programs read it
+    var px = require('./lib/phyloxml').phyloXml;
+    var read = px.parse('<phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade><clade><name>A</name>'
+        + '<property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">\n   123:\n\t A   ->  G  \n'
+        + '</property></clade><clade><name>B</name></clade></clade></phylogeny></phyloxml>',
+    {trim: true, normalize: true})[0].children[0].children[0].properties[0].value;
+    if (read !== '123: A -> G') {
+        console.log('    the reader leaves ' + JSON.stringify(read));
+        ok = false;
+    }
+    return ok;
+}
+
+// The files the desktop compares with its own (test/make_reroot_branch_events.js
+// writes them; regenerate only on purpose).
+function testReRootBranchEventFiles() {
+    var fs = require('fs');
+    var made = require('./make_reroot_branch_events').rerootings();
+    var dir = pth.join(__dirname, 'data', 'reroot-branch-events');
+    var stored = fs.readdirSync(dir).filter(function (f) {
+        return /\.xml$/.test(f);
+    });
+    if (made.length !== 14 || stored.length !== made.length) {
+        console.log('    ' + made.length + ' re-rootings made, ' + stored.length + ' files stored');
+        return false;
+    }
+    var ok = true;
+    made.forEach(function (r) {
+        var path = pth.join(dir, r.file);
+        if (!fs.existsSync(path) || fs.readFileSync(path, 'utf8') !== r.text) {
+            console.log('    ' + r.file + ' differs from what this library writes');
+            ok = false;
+        }
+    });
+    return ok;
 }
 
 function madDistToRoot(node) {

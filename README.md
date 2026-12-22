@@ -570,6 +570,16 @@ describe them.”) with **Re-root** and **Cancel**. Branch lengths, support and
 MAD values, branch colours and `style:` properties do not count: they belong
 to the branch, or to the look.
 
+Data on a branch moves with it. A branch event (any property with
+`applies_to="parent_branch"`) goes wherever its branch goes. An
+`aptx:branch_event` written as a mutation, `A123G` or `S:D614G` (gene,
+colon, from, position, to; from and to one letter, `-` or `*`) or
+`123: A -> G`, is turned where the new root turns its branch (`G123A`). Any
+other text moves unturned. On the branch that takes the new root the events stay
+on the half nearer the node it was placed on. Where the old root is taken
+out, its two branches become one, carrying both sets. Events on the root
+itself stay on the root.
+
 A tree its file declares unrooted (phyloXML `rooted="false"`, Nexus `[&U]`),
 shown in the unrooted layout, has no root to measure from. There the hover
 card and Display Node Data show an internal node's **Tips around**, the tips

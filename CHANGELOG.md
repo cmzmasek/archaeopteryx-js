@@ -152,6 +152,20 @@ users see a change only when a version is cut.
   subtree changes nothing.
 
 ### Fixed
+- **Re-rooting keeps branch events on their branches.** A property with
+  `applies_to="parent_branch"` (a branch event, such as a mutation) stayed
+  on its node when the tree was re-rooted, so every branch whose direction
+  the new root turned showed the events of another branch: re-rooting the
+  branch-events demo at each of its nodes put 36 of 737 events in the wrong
+  place. They now move with their branch, as support does. An
+  `aptx:branch_event` that reads as a mutation (`A123G`, `S:D614G`,
+  `S:Y409-`, or `123: A -> G`) is turned where its branch turns (`G123A`).
+  On the branch the new root is placed on the events stay on one half (support
+  is on both). Where the old root is taken out, the two branches it joined
+  become one that carries the events of both. Events on the root itself stay
+  on the root. Every re-rooting does this: Reroot, midpoint, MAD and best
+  clock root. The same rule is being built into Archaeopteryx for the
+  desktop.
 - **The TypeScript declarations know `internalNumericLabels` and `busy()`.**
   The config key was missing from the config object's type and the function
   from the module's, so TypeScript refused both although they work.

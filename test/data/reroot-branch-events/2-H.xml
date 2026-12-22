@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true" rerootable="true">
+  <clade>
+    <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">root event</property>
+    <clade>
+      <name>H</name>
+      <branch_length>0.05</branch_length>
+      <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">123: C -&gt; T</property>
+    </clade>
+    <clade>
+      <name>X</name>
+      <branch_length>0.05</branch_length>
+      <clade>
+        <name>G</name>
+        <branch_length>0.3</branch_length>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G3T</property>
+      </clade>
+      <clade>
+        <name>m</name>
+        <branch_length>0.2</branch_length>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:R2K</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">ORF1ab:L314P</property>
+        <clade>
+          <name>F</name>
+          <branch_length>0.1</branch_length>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A1G</property>
+        </clade>
+        <clade>
+          <name>I</name>
+          <branch_length>0.4</branch_length>
+          <property ref="my:host" datatype="xsd:string" applies_to="node">camel</property>
+        </clade>
+      </clade>
+    </clade>
+  </clade>
+</phylogeny>
+</phyloxml>

@@ -316,6 +316,145 @@
         return sum;
     }
 
+    // ---- branch events on a re-rooting ---------------------------------------
+    //
+    // A property with applies_to="parent_branch" (any ref; aptx:branch_event is
+    // the one both programs draw or write) belongs to the BRANCH above its
+    // node, not to the node. The re-rooting below moves a branch's width,
+    // colour and support along the path to the old root, but these stayed on
+    // their nodes: re-rooting the branch-events demo at each of its 67 nodes put
+    // 36 of 737 events on another branch (measured 2026-12-21; the desktop had
+    // the same fault). The rule, agreed with the desktop and adopted for both
+    // programs by Christian (2026-12-21), with X a node and P its parent before
+    // the re-rooting:
+    //  R1 X still hangs from P: nothing changes, X's properties untouched.
+    //  R2 P now hangs from X (the branch turned): the events move to P, TURNED.
+    //  R3 the branch that takes the new root (X and P both hang from it): the
+    //     events stay on X as they are, NOT copied to P's half the way support
+    //     is: a mutation happened once.
+    //  R4 the two branches at a removed two-child old root become one: the child
+    //     below receives the turned events of the child above, then its own
+    //     (the path runs above-child, old root, below-child).
+    //  R5 the old root's own events (a root has no branch) go to the new root.
+    // A node whose events change keeps its other properties in their order,
+    // its events follow. Turning: see turnedBranchEvent. Every re-rooting goes
+    // through forester.reRoot (Reroot, midpoint, MAD, best clock root), so
+    // every one of them follows the rule.
+    const MUTATION_SHORT = /^((?:[^\s:]+:)?)([A-Za-z*-])(\d+)([A-Za-z*-])$/;
+    const MUTATION_ARROW = /^(\d+): (\S+) -> (\S+)$/;
+
+    function isBranchEvent(p) {
+        return p.applies_to === BRANCH_EVENT_APPLIES_TO;
+    }
+
+    function branchEventsOf(n) {
+        return n.properties ? n.properties.filter(isBranchEvent) : [];
+    }
+
+    // An event read the other way along its branch. Only aptx:branch_event, and
+    // only a value (trimmed) that is exactly one of two forms, is turned:
+    // "[<gene>:]<from><pos><to>" (from and to one letter, '-' or '*', case kept:
+    // "S:W34J" -> "S:J34W", "S:Y409-" -> "S:-409Y") and the desktop's
+    // MutationInference form "<pos>: <from> -> <to>" ("123: A -> G" ->
+    // "123: G -> A"). Anything else (a deletion range, a duplication label,
+    // several in one value) moves with its branch as it is. The property is
+    // copied; everything on it but the value travels untouched.
+    function turnedBranchEvent(p) {
+        if (p.ref !== BRANCH_EVENT_REF || typeof p.value !== 'string') {
+            return p;
+        }
+        let v = p.value.trim();
+        let m = MUTATION_SHORT.exec(v);
+        let turned = null;
+        if (m) {
+            turned = m[1] + m[4] + m[3] + m[2];
+        } else {
+            m = MUTATION_ARROW.exec(v);
+            if (m) {
+                turned = m[1] + ': ' + m[3] + ' -> ' + m[2];
+            }
+        }
+        return turned === null ? p : Object.assign({}, p, {value: turned});
+    }
+
+    // Only the nodes on the path from the target to the old root can have
+    // their branch changed by a re-rooting (the other child of a removed
+    // two-child old root keeps its own events, and is found by R4).
+    function noteBranchEvents(phy, node) {
+        let root = forester.getTreeRoot(phy);
+        let notes = [];
+        let note = function (n) {
+            let events = branchEventsOf(n);
+            if (events.length > 0) {
+                notes.push({node: n, parent: n === root ? null : n.parent, events: events});
+            }
+        };
+        for (let n = node; n && n !== root; n = n.parent) {
+            note(n);
+        }
+        note(root);
+        return {root: root, rootChildren: (root.children || []).slice(), notes: notes};
+    }
+
+    function placeBranchEvents(phy, before) {
+        if (before.notes.length === 0) {
+            return;
+        }
+        let oldRoot = before.root;
+        let newRoot = forester.getTreeRoot(phy);
+        let oldRootGone = !(oldRoot.parent && oldRoot.parent.children
+            && oldRoot.parent.children.indexOf(oldRoot) >= 0);
+        let changes = new Map();
+        let change = function (n) {
+            let c = changes.get(n);
+            if (!c) {
+                c = {lead: [], keepOwn: true, tail: []};
+                changes.set(n, c);
+            }
+            return c;
+        };
+        let turnedAll = function (events) {
+            return events.map(turnedBranchEvent);
+        };
+        before.notes.forEach(function (note) {
+            let x = note.node;
+            let p = note.parent;
+            if (p === null) {
+                if (x !== newRoot) {                                    // R5
+                    change(x).keepOwn = false;
+                    Array.prototype.push.apply(change(newRoot).tail, note.events);
+                }
+            } else if (x.parent === p) {                                // R1
+                return;
+            } else if (p.parent === x) {                                // R2
+                change(x).keepOwn = false;
+                Array.prototype.push.apply(change(p).tail, turnedAll(note.events));
+            } else if (x.parent === newRoot && p.parent === newRoot) {  // R3
+                return;
+            } else if (p === oldRoot && oldRootGone) {                  // R4
+                let y = before.rootChildren[0] === x ? before.rootChildren[1] : before.rootChildren[0];
+                if (y && y.parent === x) {
+                    change(x).keepOwn = false;
+                    Array.prototype.push.apply(change(y).lead, turnedAll(note.events));
+                }
+            } else {
+                throw ('unexpected exception: no rule places the branch events of a re-rooted node');
+            }
+        });
+        // every node here loses its own events or receives others
+        changes.forEach(function (c, n) {
+            let events = c.lead.concat(c.keepOwn ? branchEventsOf(n) : [], c.tail);
+            let all = (n.properties || []).filter(function (q) {
+                return !isBranchEvent(q);
+            }).concat(events);
+            if (all.length > 0) {
+                n.properties = all;
+            } else {
+                delete n.properties;
+            }
+        });
+    }
+
     /**
      * To re-root a tree object.
      *
@@ -348,6 +487,7 @@
 
         phy.rooted = true;
         let root = forester.getTreeRoot(phy);
+        let branchEvents = noteBranchEvents(phy, node);
 
         if (!node.parent || !node.parent.parent) {
             //do noting
@@ -478,6 +618,7 @@
             new_root.parent = phy;
             forester.addParents(phy);
         }
+        placeBranchEvents(phy, branchEvents);
 
         function setChildNodeOnly(parentNode, i, node) {
             if (parentNode.children.length <= i) {

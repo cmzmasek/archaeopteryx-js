@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true" rerootable="true">
+  <clade>
+    <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A1C</property>
+    <clade>
+      <name>C</name>
+      <branch_length>0.25</branch_length>
+      <property ref="my:mutation" datatype="xsd:string" applies_to="parent_branch">A1G</property>
+    </clade>
+    <clade>
+      <name>U</name>
+      <branch_length>0.25</branch_length>
+      <clade>
+        <name>V</name>
+        <branch_length>0.1</branch_length>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">123: A -&gt; G</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:Y409-</property>
+        <property ref="my:host" datatype="xsd:string" applies_to="node">bat</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">a5t</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">A11A</property>
+        <clade>
+          <name>A</name>
+          <branch_length>0.3</branch_length>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:del69-70</property>
+        </clade>
+        <clade>
+          <name>B</name>
+          <branch_length>0.4</branch_length>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">duplication</property>
+        </clade>
+      </clade>
+      <clade>
+        <name>L</name>
+        <branch_length>0.5</branch_length>
+        <confidence type="bootstrap">90</confidence>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G123A</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:J34W</property>
+        <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">G7T</property>
+        <clade>
+          <name>D</name>
+          <branch_length>0.2</branch_length>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">ORF1ab:P314L</property>
+        </clade>
+        <clade>
+          <name>W</name>
+          <branch_length>0.1</branch_length>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">T9C</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">S:D614*</property>
+          <property ref="my:mutation" datatype="xsd:string" applies_to="parent_branch">C2G</property>
+          <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">duplication</property>
+          <clade>
+            <name>E</name>
+            <branch_length>0.2</branch_length>
+            <property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">C10A</property>
+          </clade>
+        </clade>
+      </clade>
+    </clade>
+  </clade>
+</phylogeny>
+</phyloxml>
