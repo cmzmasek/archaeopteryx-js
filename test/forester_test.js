@@ -113,6 +113,8 @@ runTest("reRoot: branch events     : ", testReRootBranchEventRules);
 runTest("reRoot: events stay put   : ", testReRootBranchEventsStayOnTheirBranch);
 runTest("reRoot: events, the files : ", testReRootBranchEventFiles);
 runTest("reRoot: event forms        : ", testReRootBranchEventForms);
+runTest("reRoot: support moves     : ", testReRootBranchDataRules);
+runTest("reRoot: no stale support  : ", testReRootBranchDataStaysOnItsBranch);
 runTest("MAD rooting exact cases   : ", testMadRootExactCases);
 runTest("MAD branch values         : ", testMadBranchValues);
 runTest("MAD vs brute force        : ", testMadBruteForce);
@@ -1143,24 +1145,236 @@ function testReRootBranchEventForms() {
 // writes them; regenerate only on purpose).
 function testReRootBranchEventFiles() {
     var fs = require('fs');
-    var made = require('./make_reroot_branch_events').rerootings();
-    var dir = pth.join(__dirname, 'data', 'reroot-branch-events');
-    var stored = fs.readdirSync(dir).filter(function (f) {
-        return /\.xml$/.test(f);
-    });
-    if (made.length !== 14 || stored.length !== made.length) {
-        console.log('    ' + made.length + ' re-rootings made, ' + stored.length + ' files stored');
-        return false;
-    }
+    var maker = require('./make_reroot_branch_events');
+    var expected = {'reroot-branch-events': 14, 'reroot-branch-data': 23};
     var ok = true;
-    made.forEach(function (r) {
-        var path = pth.join(dir, r.file);
-        if (!fs.existsSync(path) || fs.readFileSync(path, 'utf8') !== r.text) {
-            console.log('    ' + r.file + ' differs from what this library writes');
+    maker.FIXTURES.forEach(function (fixture) {
+        var made = maker.rerootings(fixture);
+        var dir = maker.dirOf(fixture);
+        var stored = fs.existsSync(dir) ? fs.readdirSync(dir).filter(function (f) {
+            return /\.xml$/.test(f);
+        }) : [];
+        if (made.length !== expected[fixture] || stored.length !== made.length) {
+            console.log('    ' + fixture + ': ' + made.length + ' re-rootings made, ' + stored.length
+                + ' files stored, ' + expected[fixture] + ' expected');
             ok = false;
+            return;
+        }
+        made.forEach(function (r) {
+            var path = pth.join(dir, r.file);
+            if (!fs.existsSync(path) || fs.readFileSync(path, 'utf8') !== r.text) {
+                console.log('    ' + fixture + '/' + r.file + ' differs from what this library writes');
+                ok = false;
+            }
+        });
+    });
+    return ok && maker.FIXTURES.length === 2;
+}
+
+// ---- support, width and colour on a re-rooting (his word 2026-12-21, the
+// rule the desktop built the same day): a node on the path takes the data of
+// the branch it now hangs under, or NONE where that branch had none. It used
+// to keep its own there, so a support sat on a split that never had it.
+
+function rerootDataFile() {
+    return pth.join(__dirname, 'data', 'reroot-branch-data.xml');
+}
+
+// A node's branch data as text: support values, width, colour.
+function branchDataText(n) {
+    var parts = [];
+    if (n.confidences && n.confidences.length > 0) {
+        parts.push(n.confidences.map(function (c) {
+            return c.value;
+        }).join('/'));
+    }
+    if (n.width !== undefined && n.width !== null) {
+        parts.push('w' + n.width);
+    }
+    if (n.color) {
+        parts.push('rgb' + n.color.red + ',' + n.color.green + ',' + n.color.blue);
+    }
+    return parts.join(' ');
+}
+
+// Worked by hand on the fixture before the code ran.
+function testReRootBranchDataRules() {
+    var ok = true;
+    var expect = function (label, phy, expected) {
+        Object.keys(expected).forEach(function (name) {
+            var n = name === '(root)' ? forester.getTreeRoot(phy) : forester.findByNodeName(phy, name)[0];
+            var got = n ? branchDataText(n) : '(no such node)';
+            if (got !== expected[name]) {
+                console.log('    ' + label + ', ' + name + ': "' + got + '", expected "' + expected[name] + '"');
+                ok = false;
+            }
+        });
+    };
+    var at = function (tree, name) {
+        var t = readRerootEvents(rerootDataFile(), tree);
+        forester.reRoot(t, name, -1);
+        return t;
+    };
+    // tree 1 at A: A's width on both halves of its branch; P2 takes P1's
+    // colour; P3's new branch (P2's) had none, so P3 ends with NONE, not its
+    // own 70 and width; r's 70 and width go to Q over Q's own (the child
+    // above wins); r's own 11 is dropped
+    expect('1 at A', at(0, 'A'), {'(root)': '', A: 'w2', P1: 'w2', P2: 'rgb200,0,0', P3: '', Q: '70 w3',
+        B: '55', C: '', D: '', E: '', F: '66 rgb0,0,200'});
+    // tree 1 at E: Q's 40 goes over P3's own; Q takes E's none
+    expect('1 at E', at(0, 'E'), {'(root)': '', E: '', Q: '', P3: '40', P2: '', P1: 'rgb200,0,0', A: 'w2',
+        F: '66 rgb0,0,200'});
+    // tree 2 at G: M takes K's 20; K takes G's none; the old root's new data
+    // is M's none, so N keeps its own 30 and the root's own 11 lands nowhere
+    expect('2 at G', at(1, 'G'), {'(root)': '', G: '', K: '', M: '20', N: '30', H: 'w4', I: ''});
+    // tree 2 at K: 20 on both halves; N keeps its own
+    expect('2 at K', at(1, 'K'), {'(root)': '', K: '20', M: '20', N: '30'});
+    // tree 3, a root of three with a support of its own: at a child with
+    // data the old root takes the child's; at a child without, none; deeper,
+    // the data of the branch it now hangs under (X's: none)
+    expect('3 at T', at(2, 'T'), {'(root)': '', T: '80', m: '80', X: '', Y: '60'});
+    expect('3 at Z', at(2, 'Z'), {'(root)': '', Z: '', m: '', T: '80'});
+    expect('3 at U', at(2, 'U'), {'(root)': '', U: 'w2', Y: 'w2', X: '60', m: '', T: '80', Z: ''});
+    expect('3 at Y', at(2, 'Y'), {'(root)': '', Y: '60', X: '60', m: '', T: '80'});
+    // the desktop's example: only P3 has support
+    var d = forester.parseNewHampshire('((((A:1,B:1)P1:1,C:1)P2:1,D:1)P3:1,E:1)root;', true, false);
+    forester.addParents(d);
+    forester.findByNodeName(d, 'P3')[0].confidences = [{type: 'bootstrap', value: 70}];
+    forester.reRoot(d, 'A', -1);
+    expect('the example at A', d, {P3: '', E: '70', P2: '', P1: ''});
+    return ok;
+}
+
+// What any correct re-rooting keeps: no support, width or colour on a split
+// that did not have it, and none lost. Random trees, every value on one node
+// only, so a value can be followed; no data on the root's children when the
+// root has two (there the two branches are one split and one side's wins).
+function branchDataPicture(phy) {
+    var root = forester.getTreeRoot(phy);
+    var tips = forester.getAllExternalNodes(root).map(function (t) {
+        return t.name;
+    }).sort();
+    var splits = {};
+    var below = function (n) {
+        return forester.getAllExternalNodes(n).map(function (t) {
+            return t.name;
+        });
+    };
+    forester.preOrderTraversalAll(root, function (n) {
+        var text = branchDataText(n);
+        if (n === root) {
+            if (text !== '') {
+                splits['(root)'] = [text];
+            }
+            return;
+        }
+        if (text === '') {
+            return;
+        }
+        var b = below(n);
+        var far = (b.indexOf(tips[0]) >= 0 ? tips.filter(function (t) {
+            return b.indexOf(t) < 0;
+        }) : b).sort().join('|');
+        if (!splits[far]) {
+            splits[far] = [];
+        }
+        if (splits[far].indexOf(text) < 0) {
+            splits[far].push(text);
         }
     });
-    return ok;
+    return JSON.stringify(Object.keys(splits).sort().map(function (k) {
+        return [k, splits[k].sort()];
+    }));
+}
+
+function testReRootBranchDataStaysOnItsBranch() {
+    var seed = 11;
+    var rnd = function (n) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return (seed >>> 16) % n;
+    };
+    var value = 0;
+    var randomTree = function (tipCount, rootChildren) {
+        var nodes = [];
+        var i;
+        for (i = 0; i < tipCount; ++i) {
+            nodes.push({name: 't' + i, branch_length: 0.1 + rnd(10) / 10});
+        }
+        var k = 0;
+        while (nodes.length > rootChildren) {
+            var a = nodes.splice(rnd(nodes.length), 1)[0];
+            var b = nodes.splice(rnd(nodes.length), 1)[0];
+            nodes.push({name: 'n' + (k++), branch_length: 0.1 + rnd(10) / 10, children: [a, b]});
+        }
+        var root = {name: 'root', children: nodes};
+        var phy = {children: [root]};
+        forester.addParents(phy);
+        forester.preOrderTraversalAll(root, function (n) {
+            if (n === root || (rootChildren === 2 && n.parent === root)) {
+                return;
+            }
+            var kind = rnd(5);
+            ++value;
+            if (kind === 0) {
+                n.confidences = [{type: 'bootstrap', value: value}];
+            } else if (kind === 1) {
+                n.width = value;
+            } else if (kind === 2) {
+                n.color = {red: value % 256, green: Math.floor(value / 256), blue: 7};
+                n.confidences = [{type: 'bootstrap', value: value}];
+            }
+        });
+        return phy;
+    };
+    var runs = 0;
+    var withData = 0;
+    for (var t = 0; t < 24; ++t) {
+        var proto = JSON.stringify(randomTree(5 + rnd(12), 2 + (t % 2)), function (key, v) {
+            return key === 'parent' ? undefined : v;
+        });
+        var fresh = function () {
+            var p = JSON.parse(proto);
+            forester.addParents(p);
+            return p;
+        };
+        var reference = branchDataPicture(fresh());
+        if (reference !== '[]') {
+            withData++;
+        }
+        var count = forester.getAllNodes(fresh()).length;
+        var placements = [-1, 0];
+        for (var p = 0; p < placements.length; ++p) {
+            for (var i = 0; i < count; ++i) {
+                var phy = fresh();
+                var target = forester.getAllNodes(phy)[i];
+                if (target === phy) {
+                    continue;
+                }
+                forester.reRoot(phy, target, placements[p]);
+                runs++;
+                if (branchDataPicture(phy) !== reference) {
+                    console.log('    random tree ' + t + ' re-rooted at ' + target.name + ', position ' + placements[p]
+                        + ': support, width or colour on another branch, or lost\n      before ' + reference
+                        + '\n      after  ' + branchDataPicture(phy));
+                    return false;
+                }
+            }
+        }
+        var chained = fresh();
+        for (var s = 0; s < 40; ++s) {
+            var nodes = forester.getAllNodes(chained).filter(function (n) {
+                return n !== chained;
+            });
+            forester.reRoot(chained, nodes[rnd(nodes.length)], -1);
+            runs++;
+            if (branchDataPicture(chained) !== reference) {
+                console.log('    random tree ' + t + ': after ' + (s + 1) + ' re-rootings in a row support, width or'
+                    + ' colour is on another branch, or lost');
+                return false;
+            }
+        }
+    }
+    return runs > 1000 && withData >= 20;
 }
 
 function madDistToRoot(node) {

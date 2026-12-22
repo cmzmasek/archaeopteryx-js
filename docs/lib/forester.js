@@ -586,7 +586,13 @@
                 distance2 = c.branch_length;
                 branch_data_2 = forester.getBranchData(c);
                 c.branch_length = distance1;
-                forester.setBranchData(c, branch_data_1);
+                // c takes the width, colour and support of the branch it now
+                // hangs under, or NONE where that branch had none. It used
+                // to keep its own there (setBranchData does nothing without
+                // data), which left a support on a split that never had it:
+                // 64 of 626 re-rootings of random trees. The desktop had the
+                // mirror case; fixed in both on Christian's word, 2026-12-21.
+                forester.copyBranchData(branch_data_1 || {}, c);
                 distance1 = distance2;
                 branch_data_1 = branch_data_2;
             }

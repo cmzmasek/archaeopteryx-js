@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true" rerootable="true">
+  <clade>
+    <clade>
+      <name>G</name>
+      <branch_length>0.15</branch_length>
+    </clade>
+    <clade>
+      <name>K</name>
+      <branch_length>0.15</branch_length>
+      <clade>
+        <name>M</name>
+        <branch_length>0.1</branch_length>
+        <confidence type="bootstrap">20</confidence>
+        <clade>
+          <name>N</name>
+          <branch_length>0.5</branch_length>
+          <confidence type="bootstrap">30</confidence>
+        </clade>
+        <clade>
+          <name>I</name>
+          <branch_length>0.4</branch_length>
+        </clade>
+      </clade>
+      <clade>
+        <name>H</name>
+        <branch_length>0.2</branch_length>
+        <width>4</width>
+      </clade>
+    </clade>
+  </clade>
+</phylogeny>
+</phyloxml>

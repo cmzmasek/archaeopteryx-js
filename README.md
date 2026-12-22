@@ -570,7 +570,12 @@ describe them.”) with **Re-root** and **Cancel**. Branch lengths, support and
 MAD values, branch colours and `style:` properties do not count: they belong
 to the branch, or to the look.
 
-Data on a branch moves with it. A branch event (any property with
+Data on a branch moves with it. Support, width and colour go where their
+branch goes: a node between the old root and the new one takes those of
+the branch it now hangs under, and none where that branch had none. Both
+halves of the branch that takes the new root carry its support. Where the
+old root is taken out and both of its branches carried data, the one
+nearer the new root wins. A branch event (any property with
 `applies_to="parent_branch"`) goes wherever its branch goes. An
 `aptx:branch_event` written as a mutation, `A123G` or `S:D614G` (gene,
 colon, from, position, to; from and to one letter, `-` or `*`) or

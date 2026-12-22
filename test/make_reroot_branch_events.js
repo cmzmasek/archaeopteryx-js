@@ -1,13 +1,19 @@
-// Writes test/data/reroot-branch-events/: each tree of
-// test/data/reroot-branch-events.xml re-rooted at each of its nodes but the
-// root (which changes nothing), the root placed in the middle of the branch,
-// one phyloXML file per re-rooting, named <tree>-<node>.xml (tree 1 or 2).
+// Writes the joint acceptance files of re-rooting, for two fixtures:
 //
-// The files are the joint acceptance test of the branch-event re-rooting rule
-// (forester.js, "branch events on a re-rooting"; agreed with the desktop
-// 2026-12-21): the desktop re-roots the same trees at the same nodes and
-// compares whole files, numbers normalised. test/forester_test.js checks that
-// this library still writes them. Run it only to change them on purpose:
+//   test/data/reroot-branch-events.xml -> test/data/reroot-branch-events/
+//       branch events (properties with applies_to="parent_branch")
+//   test/data/reroot-branch-data.xml   -> test/data/reroot-branch-data/
+//       support, width and colour
+//
+// Each tree of a fixture is re-rooted at each of its nodes but the root (which
+// changes nothing), by name, the root placed in the middle of the branch; one
+// phyloXML file per re-rooting, named <tree>-<node>.xml (tree 1, 2, ...).
+//
+// The rules are in forester.js ("branch events on a re-rooting" and
+// forester.reRoot; agreed with the desktop 2026-12-21): the desktop re-roots
+// the same trees at the same nodes and compares whole files, numbers
+// normalised. test/forester_test.js checks that this library still writes
+// them. Run it only to change them on purpose:
 //
 //   node test/make_reroot_branch_events.js
 
@@ -18,12 +24,19 @@ var pth = require('path');
 var forester = require('../forester').forester;
 var px = require('./lib/phyloxml').phyloXml;
 
-var SOURCE = pth.join(__dirname, 'data', 'reroot-branch-events.xml');
-var DIR = pth.join(__dirname, 'data', 'reroot-branch-events');
+var FIXTURES = ['reroot-branch-events', 'reroot-branch-data'];
 
-// [{file, text}] for every re-rooting, in document order
-function rerootings() {
-    var xml = fs.readFileSync(SOURCE, 'utf8');
+function sourceOf(fixture) {
+    return pth.join(__dirname, 'data', fixture + '.xml');
+}
+
+function dirOf(fixture) {
+    return pth.join(__dirname, 'data', fixture);
+}
+
+// [{file, text}] for every re-rooting of a fixture, in document order
+function rerootings(fixture) {
+    var xml = fs.readFileSync(sourceOf(fixture), 'utf8');
     var parse = function (i) {
         var phy = px.parse(xml, {trim: true, normalize: true})[i];
         forester.addParents(phy);
@@ -45,14 +58,18 @@ function rerootings() {
     return out;
 }
 
-module.exports = {rerootings: rerootings, DIR: DIR};
+module.exports = {FIXTURES: FIXTURES, rerootings: rerootings, sourceOf: sourceOf, dirOf: dirOf};
 
 if (require.main === module) {
-    if (!fs.existsSync(DIR)) {
-        fs.mkdirSync(DIR);
-    }
-    rerootings().forEach(function (r) {
-        fs.writeFileSync(pth.join(DIR, r.file), r.text);
+    FIXTURES.forEach(function (fixture) {
+        var dir = dirOf(fixture);
+        if (!fs.existsSync(dir)) {
+            fs.mkdirSync(dir);
+        }
+        var made = rerootings(fixture);
+        made.forEach(function (r) {
+            fs.writeFileSync(pth.join(dir, r.file), r.text);
+        });
+        console.log('wrote ' + made.length + ' files to ' + dir);
     });
-    console.log('wrote ' + rerootings().length + ' files to ' + DIR);
 }

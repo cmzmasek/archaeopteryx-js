@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true" rerootable="true">
+  <clade>
+    <clade>
+      <name>U</name>
+      <branch_length>0.15</branch_length>
+      <width>2</width>
+    </clade>
+    <clade>
+      <name>Y</name>
+      <branch_length>0.15</branch_length>
+      <width>2</width>
+      <clade>
+        <name>X</name>
+        <branch_length>0.1</branch_length>
+        <confidence type="bootstrap">60</confidence>
+        <clade>
+          <name>m</name>
+          <branch_length>0.2</branch_length>
+          <clade>
+            <name>T</name>
+            <branch_length>0.1</branch_length>
+            <confidence type="bootstrap">80</confidence>
+          </clade>
+          <clade>
+            <name>Z</name>
+            <branch_length>0.4</branch_length>
+          </clade>
+        </clade>
+        <clade>
+          <name>W</name>
+          <branch_length>0.1</branch_length>
+        </clade>
+      </clade>
+      <clade>
+        <name>V</name>
+        <branch_length>0.2</branch_length>
+      </clade>
+    </clade>
+  </clade>
+</phylogeny>
+</phyloxml>

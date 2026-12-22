@@ -166,6 +166,15 @@ users see a change only when a version is cut.
   on the root. Every re-rooting does this: Reroot, midpoint, MAD and best
   clock root. The same rule is being built into Archaeopteryx for the
   desktop.
+- **Re-rooting leaves no support on a branch that had none.** A node on
+  the path between the new root and the old one takes the support, width
+  and colour of the branch it now hangs under. Where that branch had none,
+  the node kept its own, so a support value (or a width, or a colour) sat
+  on a branch it never belonged to: in 64 of 626 re-rootings of random trees
+  with support on half their branches. Such a node now ends with none. A
+  support on the root itself, which has no branch, no longer lands on a
+  branch either. Archaeopteryx for the desktop had the mirror case and is
+  fixed the same way.
 - **The TypeScript declarations know `internalNumericLabels` and `busy()`.**
   The config key was missing from the config object's type and the function
   from the module's, so TypeScript refused both although they work.

@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Support, width and colour on a re-rooting (both programs, 2026-12-21): a
+     node on the path to the old root takes the support, width and colour of
+     the branch it now hangs under, or none where that branch had none; the
+     two halves of the branch that takes the new root both carry its data;
+     where a two-child old root is taken out, the data of the child above
+     wins, else the child below keeps its own; a root's own are dropped.
+     Tree 1: a root of two with a support of its own, data on both of its
+     children, and a path (A, P1, P2, P3) on which P2 has none.
+     Tree 2: a root of two with a support of its own, whose child on the path
+     (M) has none and whose other child (N) has its own.
+     Tree 3: a root of three with a support of its own.
+     test/data/reroot-branch-data/ holds each tree re-rooted at each of its
+     nodes but the root, the root placed in the middle of the branch
+     (written by test/make_reroot_branch_events.js). -->
+<phyloxml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.phyloxml.org http://www.phyloxml.org/1.20/phyloxml.xsd" xmlns="http://www.phyloxml.org">
+  <phylogeny rooted="true">
+    <clade>
+      <name>r</name>
+      <confidence type="bootstrap">11</confidence>
+      <clade>
+        <name>P3</name>
+        <branch_length>0.2</branch_length>
+        <confidence type="bootstrap">70</confidence>
+        <width>3</width>
+        <clade>
+          <name>P2</name>
+          <branch_length>0.1</branch_length>
+          <clade>
+            <name>P1</name>
+            <branch_length>0.3</branch_length>
+            <color>
+              <red>200</red>
+              <green>0</green>
+              <blue>0</blue>
+            </color>
+            <clade>
+              <name>A</name>
+              <branch_length>0.4</branch_length>
+              <width>2</width>
+            </clade>
+            <clade>
+              <name>B</name>
+              <branch_length>0.2</branch_length>
+              <confidence type="bootstrap">55</confidence>
+            </clade>
+          </clade>
+          <clade>
+            <name>C</name>
+            <branch_length>0.5</branch_length>
+          </clade>
+        </clade>
+        <clade>
+          <name>D</name>
+          <branch_length>0.3</branch_length>
+        </clade>
+      </clade>
+      <clade>
+        <name>Q</name>
+        <branch_length>0.3</branch_length>
+        <confidence type="bootstrap">40</confidence>
+        <clade>
+          <name>E</name>
+          <branch_length>0.2</branch_length>
+        </clade>
+        <clade>
+          <name>F</name>
+          <branch_length>0.1</branch_length>
+          <confidence type="bootstrap">66</confidence>
+          <color>
+            <red>0</red>
+            <green>0</green>
+            <blue>200</blue>
+          </color>
+        </clade>
+      </clade>
+    </clade>
+  </phylogeny>
+  <phylogeny rooted="true">
+    <clade>
+      <name>s</name>
+      <confidence type="bootstrap">11</confidence>
+      <clade>
+        <name>M</name>
+        <branch_length>0.2</branch_length>
+        <clade>
+          <name>K</name>
+          <branch_length>0.1</branch_length>
+          <confidence type="bootstrap">20</confidence>
+          <clade>
+            <name>G</name>
+            <branch_length>0.3</branch_length>
+          </clade>
+          <clade>
+            <name>H</name>
+            <branch_length>0.2</branch_length>
+            <width>4</width>
+          </clade>
+        </clade>
+        <clade>
+          <name>I</name>
+          <branch_length>0.4</branch_length>
+        </clade>
+      </clade>
+      <clade>
+        <name>N</name>
+        <branch_length>0.3</branch_length>
+        <confidence type="bootstrap">30</confidence>
+      </clade>
+    </clade>
+  </phylogeny>
+  <phylogeny rooted="true">
+    <clade>
+      <name>m</name>
+      <confidence type="bootstrap">11</confidence>
+      <clade>
+        <name>T</name>
+        <branch_length>0.1</branch_length>
+        <confidence type="bootstrap">80</confidence>
+      </clade>
+      <clade>
+        <name>X</name>
+        <branch_length>0.2</branch_length>
+        <clade>
+          <name>Y</name>
+          <branch_length>0.1</branch_length>
+          <confidence type="bootstrap">60</confidence>
+          <clade>
+            <name>U</name>
+            <branch_length>0.3</branch_length>
+            <width>2</width>
+          </clade>
+          <clade>
+            <name>V</name>
+            <branch_length>0.2</branch_length>
+          </clade>
+        </clade>
+        <clade>
+          <name>W</name>
+          <branch_length>0.1</branch_length>
+        </clade>
+      </clade>
+      <clade>
+        <name>Z</name>
+        <branch_length>0.4</branch_length>
+      </clade>
+    </clade>
+  </phylogeny>
+</phyloxml>

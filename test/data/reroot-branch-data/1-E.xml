@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phyloxml xmlns="http://www.phyloxml.org">
+<phylogeny rooted="true" rerootable="true">
+  <clade>
+    <clade>
+      <name>E</name>
+      <branch_length>0.1</branch_length>
+    </clade>
+    <clade>
+      <name>Q</name>
+      <branch_length>0.1</branch_length>
+      <clade>
+        <name>P3</name>
+        <branch_length>0.5</branch_length>
+        <confidence type="bootstrap">40</confidence>
+        <clade>
+          <name>P2</name>
+          <branch_length>0.1</branch_length>
+          <clade>
+            <name>P1</name>
+            <branch_length>0.3</branch_length>
+            <color>
+              <red>200</red>
+              <green>0</green>
+              <blue>0</blue>
+            </color>
+            <clade>
+              <name>A</name>
+              <branch_length>0.4</branch_length>
+              <width>2</width>
+            </clade>
+            <clade>
+              <name>B</name>
+              <branch_length>0.2</branch_length>
+              <confidence type="bootstrap">55</confidence>
+            </clade>
+          </clade>
+          <clade>
+            <name>C</name>
+            <branch_length>0.5</branch_length>
+          </clade>
+        </clade>
+        <clade>
+          <name>D</name>
+          <branch_length>0.3</branch_length>
+        </clade>
+      </clade>
+      <clade>
+        <name>F</name>
+        <branch_length>0.1</branch_length>
+        <confidence type="bootstrap">66</confidence>
+        <color>
+          <red>0</red>
+          <green>0</green>
+          <blue>200</blue>
+        </color>
+      </clade>
+    </clade>
+  </clade>
+</phylogeny>
+</phyloxml>
