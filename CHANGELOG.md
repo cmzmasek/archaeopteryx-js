@@ -198,6 +198,9 @@ users see a change only when a version is cut.
 - **The cheat sheet states no live value**: the Auto-hide Labels row said what
   was hidden at that moment, and the tree menu's row which tree was on view.
   The tree menu has a name there now ("Tree").
+- **Tooltips** spell "color" as the labels do; the Color by tooltip names the
+  branches; the Scale tooltip no longer places the floating bar "at the bottom
+  left".
 - **The keyboard list** says that the unrooted layout rotates as the circular
   one does, and that Home does what Esc does.
 - **The open page** added "The tree could not be read as ..." to messages that

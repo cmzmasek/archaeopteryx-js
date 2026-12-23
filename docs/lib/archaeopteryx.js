@@ -2262,7 +2262,7 @@ function (root, d3, forester, phyloXml) {
         hex.className = 'aptx-cp-hex';
         hex.type = 'text';
         hex.spellcheck = false;
-        hex.setAttribute('aria-label', 'hex colour');
+        hex.setAttribute('aria-label', 'hex color');
         row.appendChild(preview);
         row.appendChild(hex);
 
@@ -21594,7 +21594,7 @@ function (root, d3, forester, phyloXml) {
         carries('Distributions', st.tipsWithDistribution > 0,
             statOf(st.tipsWithDistribution, st.tips, 'tips'));
         carries('MAD values', bp.madValues);
-        carries('Branch colours', bp.branchColors);
+        carries('Branch colors', bp.branchColors);
         if (st.nodesWithEvents > 0) {
             let parts = [];
             if (st.duplications > 0) {
@@ -23290,7 +23290,7 @@ function (root, d3, forester, phyloXml) {
             }
             if (hasColorVisualizations()) {
                 opts.push(makeCheckboxItem('Visualizations', VIS_CB, 'to show or hide the Color and Shape visualizations chosen above'));
-                opts.push(makeCheckboxItem('Color Branches', BRANCH_COLORS_CB, 'to paint a branch in the Color-by colour where everything below it has one value (Colorize subtrees, while on, paints the branches instead)'));
+                opts.push(makeCheckboxItem('Color Branches', BRANCH_COLORS_CB, 'to paint a branch in the Color-by color where everything below it has one value (Colorize subtrees, while on, paints the branches instead)'));
             }
             // The alignment track and time axis are display overlays, not
             // labels -- they live here
@@ -23302,7 +23302,7 @@ function (root, d3, forester, phyloXml) {
                 opts.push(makeCheckboxItem('Domain Architectures', DOMAINS_CB, 'to show/hide the protein domain architectures beside the tips', true));
             }
             if (_basicTreeProperties.geneRegions) {
-                opts.push(makeCheckboxItem('Genes', GENES_CB, 'to show/hide the genome regions beside the tips: each gene an arrow on a backbone, coloured by family, the rows lined up on one family'));
+                opts.push(makeCheckboxItem('Genes', GENES_CB, 'to show/hide the genome regions beside the tips: each gene an arrow on a backbone, colored by family, the rows lined up on one family'));
             }
             if (heatmapAvailable()) {
                 opts.push(makeCheckboxItem('Heat Map', HEATMAP_CB, 'to show/hide a cell per tip and numeric field beside the tree, every column on one color scale; concentric rings in the circular layout (not in the unrooted one, where a column has no ring to be)'));
@@ -23312,7 +23312,7 @@ function (root, d3, forester, phyloXml) {
                     ? (_timeInfo.type === 'geologic' ? 'the geologic (ICS) time axis' : 'the calendar time axis')
                     : null;
                 // "Scale", the desktop's label for the same switch (its Settings > Overlays > Scale & Grid)
-                opts.push(makeCheckboxItem('Scale', SCALE_BAR_CB, 'to show/hide the scale bar at the bottom left of a'
+                opts.push(makeCheckboxItem('Scale', SCALE_BAR_CB, 'to show/hide the scale bar of a'
                     + ' phylogram: a round length in the tree\'s branch-length unit (it gives way while the scale axis is on)'));
                 opts.push(makeCheckboxItem('Scale Axis', SCALE_AXIS_CB, 'to show/hide '
                     + (timeAxis ? timeAxis + ' and node-age bars (a distance axis while the branches show divergence)'
@@ -23427,10 +23427,10 @@ function (root, d3, forester, phyloXml) {
             h = h.concat(makeButton('+', DOMAIN_WIDTH_INC, 'widen the domain tracks (hold to repeat)'));
             h = h.concat('</div>');
             h = h.concat('<div class="aptx-domrow"><span class="aptx-domlabel">E-value ≤</span>');
-            h = h.concat(makeButton('−', DOMAIN_EVALUE_DEC, 'Decrease the E-value threshold by a factor of 10'));
+            h = h.concat(makeButton('−', DOMAIN_EVALUE_DEC, 'decrease the E-value threshold by a factor of 10'));
             h = h.concat('<span class="aptx-domreadout" id="' + DOMAIN_EVALUE_READOUT
                 + '" title="domains with an E-value up to this are drawn"></span>');
-            h = h.concat(makeButton('+', DOMAIN_EVALUE_INC, 'Increase the E-value threshold by a factor of 10'));
+            h = h.concat(makeButton('+', DOMAIN_EVALUE_INC, 'increase the E-value threshold by a factor of 10'));
             h = h.concat('</div>');
             h = h.concat('<div class="aptx-domrow"><label class="aptx-domlabel" for="' + DOMAIN_LABELS_SELECT + '">Labels</label>');
             h = h.concat('<select name="' + DOMAIN_LABELS_SELECT + '" id="' + DOMAIN_LABELS_SELECT
@@ -23440,7 +23440,7 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<option value="none">None</option>');
             h = h.concat('</select></div>');
             h = h.concat('<div class="aptx-checkgrid">'
-                + makeCheckboxItem('Glow', DOMAIN_GLOW_CB, 'a soft glow in each domain\'s own colour around its box') + '</div>');
+                + makeCheckboxItem('Glow', DOMAIN_GLOW_CB, 'a soft glow in each domain\'s own color around its box') + '</div>');
             h = h.concat('</fieldset>');
             return h;
         }
@@ -23465,7 +23465,7 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<div class="aptx-domrow" id="' + GENE_FAMILY_SELECT + '_row"><label class="aptx-domlabel" for="'
                 + GENE_FAMILY_SELECT + '">Family</label>');
             h = h.concat('<select name="' + GENE_FAMILY_SELECT + '" id="' + GENE_FAMILY_SELECT
-                + '" title="which family annotation colours the genes and anchors the rows (a BV-BRC export carries'
+                + '" title="which family annotation colors the genes and anchors the rows (a BV-BRC export carries'
                 + ' both PGfams and PLfams)"></select></div>');
             h = h.concat('<div class="aptx-domrow"><label class="aptx-domlabel" for="' + GENE_LABELS_SELECT + '">Labels</label>');
             h = h.concat('<select name="' + GENE_LABELS_SELECT + '" id="' + GENE_LABELS_SELECT
@@ -23494,7 +23494,7 @@ function (root, d3, forester, phyloXml) {
             // each switch on a row of its own: side by side, the two names
             // were clipped to "Colorize subt..." (seen with a real mouse)
             h = h.concat('<div class="aptx-checkgrid">'
-                + makeCheckboxItem('Colorize subtrees', RANK_COLOR_CB, 'to paint the branches of every clade of one taxon at the chosen rank in that taxon\'s colour (a tip the file does not place keeps its branch grey); the colours are listed in a legend', true)
+                + makeCheckboxItem('Colorize subtrees', RANK_COLOR_CB, 'to paint the branches of every clade of one taxon at the chosen rank in that taxon\'s color (a tip the file does not place keeps its branch gray); the colors are listed in a legend', true)
                 + makeCheckboxItem('Annotate clades', RANK_MARKS_CB, 'to mark every clade of one taxon at the chosen rank with its taxon\'s name and a bar beside the tips or a shaded box over the clade (the Marks choice below)', true)
                 + '</div>');
             h = h.concat('<div class="aptx-domrow"><label class="aptx-domlabel" for="' + RANK_STYLE_SELECT + '">Marks</label>');
@@ -23596,7 +23596,7 @@ function (root, d3, forester, phyloXml) {
         }
 
         function makeSearchBox(label, idx) {
-            let valTip = "enter text to search for -- ',' means OR, '+' means AND; pick the field and match mode from the menus above";
+            let valTip = "enter text to search for: ',' means OR, '+' means AND; pick the field and match mode from the menus above";
             let fsel = idx === 0 ? SEARCH_FIELD_SELECT_0 : SEARCH_FIELD_SELECT_1;
             let msel = idx === 0 ? SEARCH_MODE_SELECT_0 : SEARCH_MODE_SELECT_1;
             let val = idx === 0 ? SEARCH_FIELD_0 : SEARCH_FIELD_1;
@@ -23658,7 +23658,7 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<fieldset>');
             h = h.concat('<legend>Visualizations</legend>');
             if (hasColorVisualizations()) {
-                h = h.concat(makeSelectMenu('Color by:', '<br>', LABEL_COLOR_SELECT_MENU, 'colorize the node label and the node itself by a field the tree carries'));
+                h = h.concat(makeSelectMenu('Color by:', '<br>', LABEL_COLOR_SELECT_MENU, 'colorize the labels, nodes and branches by a field the tree carries'));
                 h = h.concat('<br>');
                 h = h.concat('<br>');
             }
