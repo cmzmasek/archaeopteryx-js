@@ -24,6 +24,14 @@ users see a change only when a version is cut.
   mutations) had them all written along it. The label now holds the first
   three and the number of the rest, and the hover readout the first ten;
   Display Node Data and a saved file hold every one. An event without a text no longer adds a comma.
+- **A search finds branch events.** A mutation (or any event a tree states
+  on a branch) could not be searched for: on an Auspice / Nextstrain tree
+  nothing found one. "Branch Events" is now a search field
+  (`forester.searchFields.branchEvents`), offered when the tree has any,
+  and Any Text reads it. Under Show Only Matches an event on an internal
+  branch stands for the whole clade below it: searching `S:D614G` shows
+  every tip under the branch the change is on. A change further down that
+  undoes it is not looked for.
 - **A tree at a web address** on the open page: `open.html?url=<address>` opens the
   tree there, with the view in the link's hash, and the landing card has a field for
   an address. While such a tree is open the address bar is a link to it. The browser

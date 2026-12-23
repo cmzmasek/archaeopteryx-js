@@ -782,7 +782,8 @@ filter: while it is ticked and the view holds a hit, every tip that is not a
 hit is taken out of the picture and the tree is laid out on the rest, so
 forty tips out of thirteen thousand fill the window. A tip speaks for
 itself, and an ancestor only for the tips that say nothing: a hit on an
-internal node by its name, its taxonomy or a number of its own (branch
+internal node by its name, its taxonomy, an event on its branch (a mutation:
+every tip below carries it) or a number of its own (branch
 length, confidence, clade size, depth) means the clade, and all its tips
 are shown; a hit there in a metadata or sequence field (a host or a region
 the file states on ancestors too) stands only for the tips below that carry

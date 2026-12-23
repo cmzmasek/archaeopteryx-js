@@ -10765,6 +10765,28 @@
     const SEARCH_DOMAIN = textField('Domain', n => searchSeqs(n).reduce((a, s) => a.concat((s.domain_architecture && s.domain_architecture.domains) ? s.domain_architecture.domains.map(d => d.name) : []), []).filter(Boolean));
     const SEARCH_ANNOTATION = textField('Annotation', n => searchSeqs(n).reduce((a, s) => a.concat((s.annotations || []).reduce((b, an) => b.concat([an.desc, an.ref]), [])), []).filter(Boolean), {anyText: true});
     const SEARCH_CROSS_REFERENCE = textField('Cross-Reference', n => searchSeqs(n).reduce((a, s) => a.concat((s.cross_references || []).reduce((b, x) => b.concat([x.value, x.source, x.comment]), [])), []).filter(Boolean), {anyText: true});
+    // The events a node states on its branch (`aptx:branch_event`: a
+    // mutation, a duplication), each as the file states it. The ref is one
+    // of the viewer's own and stays out of the custom-property fields, so
+    // until 2026-12-22 nothing found a mutation: Any Text skipped it, and on
+    // a TreeTime file a search worked only through the text field the events
+    // were read from. `clade`: an event on a branch holds for everything
+    // below that branch, so under "show only the matches" a hit on an
+    // internal node stands for every tip of its clade (Christian's word,
+    // 2026-12-22). A change further down that undoes it is not looked for.
+    const SEARCH_BRANCH_EVENT = textField('Branch Events', function (n) {
+        let out = [];
+        if (n.properties) {
+            for (let i = 0; i < n.properties.length; ++i) {
+                let p = n.properties[i];
+                if (p.ref === BRANCH_EVENT_REF && p.applies_to === BRANCH_EVENT_APPLIES_TO
+                    && p.value !== undefined && p.value !== null && String(p.value).trim().length > 0) {
+                    out.push(String(p.value).trim());
+                }
+            }
+        }
+        return out;
+    }, {anyText: true, clade: true});
     // The residues: the phyloXML and Nexus readers give mol_seq as {value,
     // is_aligned}, and a hand-built tree may carry the plain string. Reading
     // the object itself compared every query against "[object Object]", so
@@ -10777,7 +10799,7 @@
         SEARCH_NODE_NAME, SEARCH_TAXONOMY_SCIENTIFIC_NAME, SEARCH_TAXONOMY_COMMON_NAME, SEARCH_TAXONOMY_CODE,
         SEARCH_TAXONOMY_ID, SEARCH_TAXONOMY_SYNONYM, SEARCH_TAXONOMY_LINEAGE, SEARCH_SEQUENCE_NAME, SEARCH_GENE_NAME,
         SEARCH_SEQUENCE_SYMBOL, SEARCH_SEQUENCE_ACCESSION, SEARCH_DOMAIN, SEARCH_ANNOTATION, SEARCH_CROSS_REFERENCE,
-        SEARCH_MOLECULAR_SEQUENCE
+        SEARCH_BRANCH_EVENT, SEARCH_MOLECULAR_SEQUENCE
     ];
 
     // "Any Text": every anyText field above plus every custom property.
@@ -10828,6 +10850,7 @@
         domain: SEARCH_DOMAIN,
         annotation: SEARCH_ANNOTATION,
         crossReference: SEARCH_CROSS_REFERENCE,
+        branchEvents: SEARCH_BRANCH_EVENT,
         molecularSequence: SEARCH_MOLECULAR_SEQUENCE,
         branchLength: SEARCH_BRANCH_LENGTH,
         confidence: SEARCH_CONFIDENCE,

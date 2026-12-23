@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8"><title>search: a branch's events (mutations) are found</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// Christian, 2026-12-22: "Can I search for mutations?" -- he could not: the events' ref is one of the
+// viewer's own and the search skipped it. Now "Branch Events" is a field in the panel's menu, Any Text
+// reads it, and under Show Only Matches an event on an internal branch stands for its whole clade.
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const settle = () => sleep(1800);
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const byId = (id) => document.getElementById(id);
+    const ev = (v) => '<property ref="aptx:branch_event" datatype="xsd:string" applies_to="parent_branch">' + v + '</property>';
+    const tip = (n, e) => '<clade><name>' + n + '</name><branch_length>1</branch_length>' + (e || '') + '</clade>';
+    const xml = '<?xml version="1.0" encoding="UTF-8"?><phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade><name>r</name>'
+        + '<clade><name>X</name><branch_length>1</branch_length>'
+        + '<clade><name>W</name><branch_length>1</branch_length>' + ev('S:D614G') + ev('nuc:C2T') + tip('A', ev('nuc:A1G')) + tip('B') + '</clade>'
+        + tip('C') + '</clade>'
+        + '<clade><name>Y</name><branch_length>1</branch_length>' + ev('S:N501Y') + tip('D', ev('S:D614G')) + tip('E') + '</clade>'
+        + '</clade></phylogeny></phyloxml>';
+    const drawn = () => [...document.querySelectorAll('#p g.node')].map((g) => g.__data__).filter((d) => d && !d.children && d.name).map((d) => d.name).sort().join(',');
+    const type = async (text) => { const f = byId('sf0'); f.value = text;
+        f.dispatchEvent(new KeyboardEvent('keyup', {key: 'w', bubbles: true})); await settle(); };
+    const fieldMenu = () => document.querySelector('select.aptx-search-field');
+    const choose = async (label) => { const s = fieldMenu(); const o = [...s.options].find((x) => x.textContent === label);
+        s.value = o.value; s.dispatchEvent(new Event('change', {bubbles: true})); await settle(); };
+    try {
+        const trees = archaeopteryx.parseTrees('t.xml', xml);
+        const v = archaeopteryx.launch('#p', trees, {});
+        await v.ready; await sleep(900);
+        const options = [...fieldMenu().options].map((o) => o.textContent);
+        check('the field menu offers Branch Events', options.indexOf('Branch Events') > -1, options.join(' | '));
+        await type('D614G');
+        check('Any Text, nothing hidden yet: every tip drawn', drawn() === 'A,B,C,D,E', drawn());
+        byId('so_only_cb').click(); await settle();
+        check('Show Only Matches: the clade under the branch and the tip stating it', drawn() === 'A,B,D', drawn());
+        await type('N501Y');
+        check('a whole clade', drawn() === 'D,E', drawn());
+        await choose('Branch Events');
+        await type('A1G');
+        check('the Branch Events field: a tip\'s own event', drawn() === 'A', drawn());
+        await type('S:');
+        check('by gene', drawn() === 'A,B,D,E', drawn());
+        await type('C2T');
+        check('an event on an internal branch: its clade', drawn() === 'A,B', drawn());
+    } catch (e) {
+        check('the harness ran', false, e && e.stack ? e.stack : e);
+    }
+    window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true;
+})();
+</script>

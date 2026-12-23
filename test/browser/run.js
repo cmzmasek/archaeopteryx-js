@@ -74,6 +74,7 @@ const CASES = {
     'reroot_refused_events': [''],
     'open_table_branch_data': [''],
     'events_delete_and_menu': [''],
+    'search_branch_events': [''],
     'autohide_tiebreak': [''],
     'crowding': [''],
     'zero_labels': [''],

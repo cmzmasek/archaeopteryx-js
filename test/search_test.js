@@ -147,6 +147,7 @@ runTest("super-root not a tree node : ", testSuperRootNotCountedAsNode);
 runTest("no field prefix in a query  : ", testNoFieldPrefixSyntax);
 runTest("built-in fields by identity: ", testBuiltInFieldsByIdentity);
 runTest("the tips a search speaks for: ", testSearchTips);
+runTest("branch events are searched: ", testSearchBranchEvents);
 runTest("molecular sequence, as read: ", testMolecularSequenceAsRead);
 
 if (_testFailures > 0) {
@@ -640,4 +641,66 @@ function testBuiltInFieldsByIdentity() {
     if (F.taxonomyCode.label !== 'Taxonomy Code' || F.sequenceSymbol.label !== 'Gene Symbol' || F.cladeSize.metrics !== true) return false;
     var bare = forester.availableSearchFields(forester.parseNewHampshire('((A,B),C);'));
     return bare.indexOf(F.taxonomyCode) < 0 && bare.indexOf(F.nodeName) === 1 && bare.indexOf(F.nodeType) === bare.length - 1;
+}
+
+// A branch's events (mutations) are a search field of their own and part of
+// Any Text; an event on an internal branch stands for its whole clade under
+// "show only the matches" (Christian, 2026-12-22). Until then nothing found
+// one: the ref is the viewer's own and was skipped as internal.
+function testSearchBranchEvents() {
+    var ok = true;
+    var expect = function (label, got, want) {
+        if (got !== want) {
+            ok = false;
+            console.log('    ' + label + ': got "' + got + '", wanted "' + want + '"');
+        }
+    };
+    var F = forester.searchFields;
+    var ev = function (v, appliesTo, ref) {
+        return {ref: ref || 'aptx:branch_event', datatype: 'xsd:string', applies_to: appliesTo || 'parent_branch', value: v};
+    };
+    var phy = forester.parseNewHampshire('(((A:1,B:1)W:1,C:2)X:1,(D:1,E:1)Y:1)r;');
+    forester.addParents(phy);
+    var root = forester.getTreeRoot(phy);
+    var by = {};
+    forester.preOrderTraversalAll(root, function (n) {
+        by[n.name] = n;
+    });
+    var labels = function () {
+        return forester.availableSearchFields(root).map(function (x) {
+            return x.label;
+        }).join('|');
+    };
+    expect('no events: the field is not offered', String(forester.availableSearchFields(root).indexOf(F.branchEvents)), '-1');
+    // what is not an event: the ref on the node, another ref on the branch, an empty value
+    by.A.properties = [ev('S:D614G', 'node'), ev('S:D614G', 'parent_branch', 'x:other'), ev('   ')];
+    expect('none of the three is an event', String(forester.availableSearchFields(root).indexOf(F.branchEvents)), '-1');
+    by.A.properties = [ev('nuc:A1G')];
+    by.W.properties = [ev('S:D614G'), ev(' nuc:C2T ')];
+    by.Y.properties = [ev('S:N501Y')];
+    by.D.properties = [ev('S:D614G')];
+    by.C.properties = [{ref: 'x:Host', datatype: 'xsd:string', applies_to: 'node', value: 'bat'}];
+    expect('the field is offered, after the built-in text fields', labels(),
+        'Any Text|Node Name|Branch Events|Branch Length|x:Host|Clade Size (tips)|Number of Children|Depth from Root|Distance from Root|Node Type');
+    expect('... and is the public object', String(forester.availableSearchFields(root).indexOf(F.branchEvents) === 2 && F.branchEvents.label === 'Branch Events'), 'true');
+    var found = function (key, value, opts) {
+        return names(forester.searchWithSpec(root, spec(root, key, 'contains', value, opts)));
+    };
+    var tips = function (key, value, opts) {
+        return names(forester.searchTips(root, spec(root, key, 'contains', value, opts)));
+    };
+    expect('the nodes stating it', found('Branch Events', 'D614G'), 'D,W');
+    expect('Any Text reads events', found('Any Text', 'D614G'), 'D,W');
+    expect('a value is trimmed', names(forester.searchWithSpec(root, spec(root, 'Branch Events', 'exact', 'nuc:C2T'))), 'W');
+    expect('by gene', found('Branch Events', 'S:'), 'D,W,Y');
+    // show only the matches: an internal branch stands for its clade
+    expect('tips: the clade under the branch, and the tip stating it itself', tips('Branch Events', 'D614G'), 'A,B,D');
+    expect('tips: A has events of its own and is still under W\'s', tips('Branch Events', 'C2T'), 'A,B');
+    expect('tips: through Any Text the same', tips('Any Text', 'D614G'), 'A,B,D');
+    expect('tips: a tip\'s own event is the tip alone', tips('Branch Events', 'A1G'), 'A');
+    expect('tips: a whole clade', tips('Branch Events', 'N501Y'), 'D,E');
+    expect('two on one branch', tips('Branch Events', 'D614G+C2T'), 'A,B');
+    expect('no hit', tips('Branch Events', 'E484K'), '');
+    expect('the values offered while typing', forester.distinctSearchValues(root, F.branchEvents).join(','), 'nuc:A1G,nuc:C2T,S:D614G,S:N501Y');
+    return ok;
 }
