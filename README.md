@@ -9,7 +9,7 @@ https://www.npmjs.com/package/archaeopteryx
 https://github.com/cmzmasek/archaeopteryx-js
 
 ### In use
-Archaeopteryx.js (version 3.29.0) is the phylogenetic tree viewer of the
+Archaeopteryx.js (version 3.30.0) is the phylogenetic tree viewer of the
 [Bacterial and Viral Bioinformatics Resource Center (BV-BRC)](https://www.bv-brc.org/),
 a resource funded by the National Institutes of Health (NIH). An example
 tree there:

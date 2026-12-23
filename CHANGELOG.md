@@ -7,6 +7,8 @@ users see a change only when a version is cut.
 
 ## Unreleased
 
+## 3.30.0 — 2026-12-23
+
 ### Added
 - **Mutations are read as branch events.** The mutations a file states for
   a branch are now drawn on that branch, under the Branch Events switch,
