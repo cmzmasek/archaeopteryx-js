@@ -805,7 +805,8 @@ looks at every tip of the view (its suggestions too), a re-rooting, a new
 order and the representative tips are worked out on the whole tree, and a
 phyloXML, Newick or Nexus download holds every tip; the TSV and FASTA
 downloads list the tips shown, and the Download menu says so. The heat map
-keeps the whole tree's columns and scale. Deleting a subtree is not offered
+keeps the whole tree's columns and scale (in a subtree view: those of the
+subtree's tips shown). Deleting a subtree is not offered
 while tips are taken out. A search without a hit hides nothing, and a note
 in the chip's place says so ("No tip matches: all 17 shown"); a downloaded
 picture leaves the note out. A shared view carries it as `onlyMatches`.
