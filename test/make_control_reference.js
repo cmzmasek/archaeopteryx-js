@@ -148,9 +148,9 @@ const MENU_WORDS = {
         + 'RefSeq, UniProt) in a new browser tab; offered when the node has one, among its properties or '
         + 'sequences or as a UniProt-style name such as CASP9_HUMAN',
     'Delete Subtree': 'remove this node and its whole clade from the tree on view; the visualizations and the '
-        + 'search are recomputed on what is left; not offered in a subtree view',
+        + 'search are recomputed on what is left; not offered in a subtree view or while Show Only Matches holds tips back',
     'Delete External Node': 'remove this tip from the tree on view; the visualizations and the search are '
-        + 'recomputed on what is left; not offered in a subtree view'
+        + 'recomputed on what is left; not offered in a subtree view or while Show Only Matches holds tips back'
 };
 
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.xml': 'text/xml',

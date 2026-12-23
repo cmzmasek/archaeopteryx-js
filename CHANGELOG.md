@@ -44,7 +44,7 @@ users see a change only when a version is cut.
   tree there, with the view in the link's hash, and the landing card has a field for
   an address. While such a tree is open the address bar is a link to it. The browser
   fetches the file itself (no cookies, no referrer); the address must be https
-  and its server must allow other pages to read the file.
+  (as the published page is; a page served over http reads http as well) and its server must allow other pages to read the file.
 - **Create tree from the tips shown.** A button under the Show Only Matches
   switch cuts the tips the filter is showing out into a tree of their own,
   which joins the tree menu and opens, as Select Representative Tips does
@@ -136,7 +136,6 @@ users see a change only when a version is cut.
   asked before; arcs and wedges put small neighbours' names on top of each
   other), and in the unrooted layout never on another name or swatch;
   elsewhere a bar, an arc or a swatch keeps the name as its tooltip.
-
 - **The way back from a subtree view, in the node menu.** On the root of a
   subtree view the node menu now offers **Return to Whole Tree** and **Move
   Up One Level** (to the clade one node further toward the root; left out
@@ -193,6 +192,17 @@ users see a change only when a version is cut.
   subtree changes nothing.
 
 ### Fixed
+- **The type declarations** lacked `viewer.ready`, the view's `root: 'clock'`
+  and `scale`, and the `properties` label flag; `heatmapColumnOrder` takes
+  `null`; the two deprecated Newick keys are marked so.
+- **The cheat sheet states no live value**: the Auto-hide Labels row said what
+  was hidden at that moment, and the tree menu's row which tree was on view.
+  The tree menu has a name there now ("Tree").
+- **The keyboard list** says that the unrooted layout rotates as the circular
+  one does, and that Home does what Esc does.
+- **The open page** added "The tree could not be read as ..." to messages that
+  were not about reading a tree (an empty box, an unreadable file, a metadata
+  table). Its descriptions of three demos were wrong and are corrected.
 - **A tip table joined back no longer damages a tip's branch events.** The
   downloaded tip table has a column with each tip's branch events. Opened
   again as a metadata table, that text was written over the tip's first

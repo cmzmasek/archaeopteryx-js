@@ -57,7 +57,8 @@ export interface ArchaeopteryxConfig {
     /** Where gene symbols go: on the arrows, in a legend of the families, or nowhere. */
     geneLabels?: 'none' | 'genes' | 'legend';
     /** The taxonomic rank the clades are cut at (Clades by rank): 'auto'
-     * (the finest rank naming 2 to 20 taxa, else the one naming the most)
+     * (among the ranks naming 2 to 20 taxa the one naming the most, the
+     * finer of two that tie; else the one naming the most)
      * or a rank such as 'genus', 'subtype' or a file's own 'H5Clade'
      * (spelling folds: 'Sub-Type' is subtype). A rank the tree places no
      * tip at warns and falls back to 'auto'. */
@@ -80,7 +81,9 @@ export interface ArchaeopteryxConfig {
     initialVisualization?: string | null;
     ladderizeTree?: boolean;
     layout?: Layout;
+    /** @deprecated Use internalNumericLabels. Still read, with a warning. */
     nhConfidenceValuesAsInternalNames?: boolean;
+    /** @deprecated Ignored, with a warning. */
     nhConfidenceValuesInBrackets?: boolean;
     nhExportWriteConfidences?: boolean;
     /** Called once per settled redraw when the view changed: the state as
@@ -95,15 +98,12 @@ export interface ArchaeopteryxConfig {
     rootOffset?: number;
     searchAinitialValue?: string | null;
     searchBinitialValue?: string | null;
-    /** Open with the heat map shown. Default false: it is offered whenever
-     * the tree has two or more numeric per-tip fields, which is most annotated
-     * trees, so it waits to be asked for. */
     /** How the heat map's columns are ordered. The clustered modes also draw
      * the dendrogram above the matrix. Default: a clustered order with the
      * distance chosen from the values — Bray–Curtis where the matrix has zeros
      * to ignore and nothing negative, Euclidean otherwise. An explicit value
      * always wins and is never re-derived. */
-    heatmapColumnOrder?: 'document' | 'clustered' | 'clustered-presence' | 'alphabetical' | 'frequency' | 'manual';
+    heatmapColumnOrder?: 'document' | 'clustered' | 'clustered-presence' | 'alphabetical' | 'frequency' | 'manual' | null;
     /** The heat map's columns in your own order, as property refs. Only read
      * while heatmapColumnOrder is 'manual'. A ref the tree has not got is
      * ignored; a column this does not name follows the ones it does. */
@@ -113,6 +113,10 @@ export interface ArchaeopteryxConfig {
     /** The gene track (genome regions). Default: on when any tip carries two
      * or more located genes. */
     showGenes?: boolean;
+    /** Open with the heat map shown. Off unless this or the file's figure
+     * (columns drawn as a matrix) says on: it is offered whenever the tree
+     * has two or more numeric per-tip fields, which is most annotated trees,
+     * so it waits to be asked for. */
     showHeatmap?: boolean;
     /** Open with the alignment track shown. Off unless this or the file's
      * figure (show.SHOW_MSA=) says on; the Alignment checkbox is offered
@@ -137,7 +141,7 @@ export interface ArchaeopteryxConfig {
      * branches show time, a distance axis on any other. Default: on for a
      * time tree, off otherwise. */
     showScaleAxis?: boolean;
-    /** The scale bar at the bottom left of a phylogram; on unless false. */
+    /** The scale bar of a phylogram; on unless false. */
     showScaleBar?: boolean;
     /** Grid lines (rings, in circular) at the scale axis's ticks. */
     showScaleGrid?: boolean;
@@ -176,14 +180,17 @@ export interface ViewState {
     display?: 'phylogram' | 'aligned' | 'cladogram';
     /** The ladderize direction applied. */
     order?: 'asc' | 'desc';
-    /** Re-rooted: at the midpoint, or by minimal ancestor deviation. */
-    root?: 'midpoint' | 'mad';
+    /** Re-rooted: at the midpoint, by minimal ancestor deviation, or at the
+     * best clock root. */
+    root?: 'midpoint' | 'mad' | 'clock';
+    /** What the branches of a tree with both show: time or divergence. */
+    scale?: 'time' | 'divergence';
     subtree?: number;
     collapsed?: number[];
     /** A visualization id (as the Color-by menu values them), or 'none'. */
     colorBy?: string;
     shapeBy?: string;
-    /** The panel's checked boxes: name, taxonomy, sequence, confidence,
+    /** The panel's checked boxes: name, taxonomy, sequence, properties, confidence,
      * madValues, branchLength, external, internal, nodeEvents, branchEvents,
      * supportDots, shortNames, autoHide, visualizations, visualStyles. (A
      * custom:<key> flag from a 3.24.0 hash is read and ignored.) */
@@ -242,6 +249,9 @@ export interface ViewState {
 /** What launch() returns: the per-viewer surface an embedder needs after
  * launching. */
 export interface ViewerHandle {
+    /** Resolved once the tree is drawn: launch() returns at once and only
+     * the draw is deferred, so wait for this before reading the SVG. */
+    ready: Promise<void>;
     /** The nodes the user has selected via the node menu (when
      * enableManualNodeSelection is on). */
     getSelectedNodes(): PhylogenyNode[];

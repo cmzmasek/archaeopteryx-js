@@ -8244,7 +8244,7 @@
      *   distance    ... with the root this far from the node's own end, which
      *               is what forester.reRoot takes (measured, not assumed)
      *   rate, r2, rss   the line there
-     *   current     {rate, r2, rss} at the tree's present root
+     *   current     {rate, r2, rss, syy} at the tree's present root
      *   alreadyBest whether the present root is that place already
      *   tips        how many tips the line is over
      */

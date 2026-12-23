@@ -508,8 +508,9 @@
     var errbox = document.querySelector('#landing #errbox');
     var viewingLine = document.getElementById('viewingLine');
 
-    // `fetching`: the trouble is in getting the file, not in reading it as a
-    // tree, so the hint about tree formats is left off.
+    // `fetching`: the trouble is not in reading the text as a tree (a file or
+    // an address that could not be got, an empty box, a metadata table), so
+    // the hint about tree formats is left off.
     function showError(msg, fetching) {
         var xpBox = document.getElementById('xpErr');
         if (!msg) {
@@ -588,7 +589,7 @@
             forester.parseDelimitedTable(text);   // fail early, with the parser's own words
         } catch (e) {
             showError('Could not read the metadata table' + (fileName ? ' "' + fileName + '"' : '') + ': '
-                + (e && e.message ? e.message : String(e)));
+                + (e && e.message ? e.message : String(e)), true);
             return;
         }
         pendingMetadata = {name: fileName || 'pasted table', text: text};
@@ -652,7 +653,7 @@
         }
         if (!text || !text.trim()) {
             showError(fileName ? 'The file is empty.'
-                : 'The paste box is empty. Paste a tree — or click "try an example".');
+                : 'The paste box is empty. Paste a tree — or click "try an example".', true);
             return;
         }
         if (text.length >= BIG_INPUT_CHARS) {
@@ -728,7 +729,7 @@
                     metadataReport = metadataReport || report;
                 });
             } catch (e) {
-                showError('Could not join the metadata table: ' + (e && e.message ? e.message : String(e)));
+                showError('Could not join the metadata table: ' + (e && e.message ? e.message : String(e)), true);
                 pendingMetadata = null;
             }
         }
@@ -767,7 +768,7 @@
         describeMetadata(metadataReport);
         if (metadataReport && metadataReport.matchedTips === 0) {
             showError('The metadata table "' + pendingMetadata.name + '" matched none of the tips: its first column must hold the tip names'
-                + (metadataReport.unmatchedRows.length ? ' (first keys: ' + metadataReport.unmatchedRows.slice(0, 5).join(', ') + ')' : '') + '.');
+                + (metadataReport.unmatchedRows.length ? ' (first keys: ' + metadataReport.unmatchedRows.slice(0, 5).join(', ') + ')' : '') + '.', true);
         }
     }
 
@@ -782,7 +783,7 @@
             }
         }, function () {
             if (seq === loadSeq) {
-                showError('Could not read the file "' + f.name + '".');
+                showError('Could not read the file "' + f.name + '".', true);
             }
         });
     }
@@ -793,7 +794,7 @@
     // other server must allow pages of other sites to read it (CORS); where
     // it does not, the browser says nothing more than "failed", and neither
     // can this page. http and https only; an address without a scheme is
-    // read against this page's own. No cookies and no referrer are sent:
+    // taken as https, one starting with / or . against this page's own. No cookies and no referrer are sent:
     // the address may be somebody else's choice (a link), and where the
     // reader came from is not that server's business.
     var urlStatus = document.getElementById('urlStatus');
@@ -916,7 +917,7 @@
             f.text().then(function (text) {
                 openMetadata(f.name, text);
             }, function () {
-                showError('Could not read the file "' + f.name + '".');
+                showError('Could not read the file "' + f.name + '".', true);
             });
             this.value = '';
         }
@@ -952,7 +953,7 @@
     // Keep this table in sync with STATE_KEYS + SETTING_KEYS in
     // archaeopteryx.js (documented in the README's "Still used" table).
     // heatmapManualOrder and labelProperties, the keys whose value is an
-    // array, have no control -- they go through the raw
+    // array, and panelDensity have no control -- they go through the raw
     // JSON box.
     var CONFIG_SPEC = [
         {group: 'Layout & display'},
@@ -965,10 +966,10 @@
         {key: 'ladderizeTree', type: 'bool'},
         {key: 'collapseControlPanel', type: 'bool'},
         {group: 'Tracks & marks'},
-        {key: 'showMsa', type: 'bool', hint: 'default: off; the Alignment checkbox is offered whenever the tree has an alignment'},
+        {key: 'showMsa', type: 'bool', hint: 'default: off, unless the file\'s figure setting turns it on; the Alignment checkbox is offered whenever the tree has an alignment'},
         {key: 'showProperties', type: 'bool', hint: 'default: off; the nodes\' metadata (phyloXML properties) in their labels (the file\'s figure setting can turn it on)'},
         {key: 'showMsaLogo', type: 'bool', hint: 'default: off; summarizes the alignment as a sequence logo (information content per column) over the tips of the tree or subtree shown, in place of the conservation bar'},
-        {key: 'showHeatmap', type: 'bool', hint: 'default: off; offered when the tree has two or more numeric per-tip fields'},
+        {key: 'showHeatmap', type: 'bool', hint: 'default: off, unless the file\'s figure setting draws columns as a matrix; offered when the tree has two or more numeric per-tip fields'},
         {key: 'heatmapColumnOrder', type: 'enum',
             values: ['document', 'clustered', 'clustered-presence', 'alphabetical', 'frequency', 'manual'],
             hint: 'how the heat map orders its columns; the clustered modes also draw the dendrogram. Default: clustered, Bray–Curtis when the matrix has zeros and no negatives, Euclidean otherwise'},
@@ -980,7 +981,7 @@
         {key: 'geneAnchor', type: 'string', hint: 'the family the gene rows line up on: auto, none, or a family ref such as pgfam:PGF_00019355'},
         {key: 'geneFamily', type: 'string', hint: 'the annotation namespace that colours the genes and anchors the rows: auto, or a prefix such as pgfam'},
         {key: 'geneLabels', type: 'enum', values: ['genes', 'legend', 'none'], hint: 'gene symbols on the arrows, a legend of the families, or nowhere'},
-        {key: 'cladeRank', type: 'string', hint: 'the taxonomic rank the clades are cut at: auto (the finest rank naming 2 to 20 taxa), or a rank such as genus, subtype or a file\'s own H5Clade'},
+        {key: 'cladeRank', type: 'string', hint: 'the taxonomic rank the clades are cut at: auto (of the ranks naming 2 to 20 taxa, the one naming the most), or a rank such as genus, subtype or a file\'s own H5Clade'},
         {key: 'colorBranches', type: 'bool', hint: 'default: on; the Color-by field paints the branches as well as the labels and nodes'},
         {key: 'colorizeByRank', type: 'bool', hint: 'default: off; paints the branches of every clade of one taxon at that rank in its colour'},
         {key: 'annotateByRank', type: 'bool', hint: 'default: off; marks every clade at that rank with a bar and the taxon\'s name beside the tips, or a shaded box'},

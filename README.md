@@ -756,7 +756,8 @@ archaeopteryx.launch('#tree', tree, config);
 
 Two search boxes (A and B), each with its own **field** menu (built from what
 the tree actually carries: names, taxonomy and sequence fields, every custom
-property, branch lengths, confidences, structural values) and **match mode**
+property, branch lengths, confidences, the events stated on branches (**Branch
+Events**, such as mutations; **Any Text** reads them too), structural values) and **match mode**
 (contains / starts with / ends with / whole word / regex for text;
 `= ≠ < ≤ > ≥` and range for numbers). Inside one text box, `,` means OR and
 `+` means AND (not in regex mode). While both boxes hold a search,
@@ -805,8 +806,9 @@ order and the representative tips are worked out on the whole tree, and a
 phyloXML, Newick or Nexus download holds every tip; the TSV and FASTA
 downloads list the tips shown, and the Download menu says so. The heat map
 keeps the whole tree's columns and scale. Deleting a subtree is not offered
-while tips are taken out. A search without a hit hides nothing.
-A shared view carries it as `onlyMatches`.
+while tips are taken out. A search without a hit hides nothing, and a note
+in the chip's place says so ("No tip matches: all 17 shown"); a downloaded
+picture leaves the note out. A shared view carries it as `onlyMatches`.
 
 **Create tree from the tips shown** (the button under the switch, greyed
 until a search is holding tips back) keeps what the filter is showing: the
@@ -814,11 +816,11 @@ tips in the picture are cut out into a tree of their own, which joins the
 tree menu and opens, exactly as *Select Representative Tips* does with the
 tips it keeps. The new tree is named `<parent>_40tips` and its description
 says how it was made — *Kept the 40 tips shown by the search for "cow" in
-Any Text (contains) in tree named "swine_flu" with 13,246 tips.* — so a
+Any Text (contains) in tree named "swine_flu" with 13246 tips.* — so a
 phyloXML download carries the provenance. A clade left with one branch has
 its lengths summed into the branch above, so every tip keeps its distance
-from the root. The tree it came from is left as it is, filter and all; the
-button is not offered in a subtree view.
+from the root. The tree it came from is left as it is, filter and all; in a
+subtree view the button is greyed, and says to return to the whole tree.
 
 ## Keyboard
 
@@ -861,8 +863,9 @@ is the desktop environment's Unicode entry, and stays with the text field.
 ## Sharing a view
 
 A view is what you made of a tree with the panel: the layout and display
-type, which labels show, the colour and shape fields, both searches with
-their options, the clade you switched to, the clades you collapsed, a
+type, which labels show, the colour and shape fields and whether the colour
+field colours the branches, both searches with their options and whether
+only their matches are shown, the clade you switched to, the clades you collapsed, a
 ladderizing and a midpoint, MAD or best-clock re-rooting, the font, node and
 branch sizes, the rotation and label direction, whether the branches show
 time or divergence, the scale bar, axis and grid, the tracks (which are
@@ -1395,7 +1398,9 @@ no slope to estimate):
   tree with a gap is not offered the plot, rather than plotted with tips
   missing. On such a tree the re-root button also offers **Best clock
   root**, which puts the root where this line fits best (see
-  [Rooting](#rooting)).
+  [Rooting](#rooting)), unless the tree may not be re-rooted: one that
+  states events on its branches, such as a TreeTime tree with mutations,
+  has the plot and not the root.
 
 The model's functions and the panel's internals are in
 [The clock plot](#the-clock-plot).
@@ -1643,7 +1648,7 @@ What is a **problem** and what is only stated:
 | A phyloxml older than 1.1.9: one that drops something when saving, writes a node's style as the earlier releases did, saves a domain without an E-value as one of 0, or reads a file whose `<sequence>` elements are out of the schema's order | **problem**, and "Read and save phyloXML" stays **on**, since it still reads and saves |
 | A phyloxml that only lays the file out differently from 1.1.9 (a newer release) | **note** |
 | phyloxml or sax not loaded, or a phyloxml that cannot read or write at all | **problem** |
-| What the last launch printed about its **config**: a deprecated key, an `initialVisualization` the tree cannot honour or that forces a field with too many or too few values over the viewer's own choice, a `cladeRank` the tree cannot honour, a bad `pngExportScale`, a thrown `onViewChange`, and why a launch threw (`launchArchaeopteryx` included) | **problem** |
+| What the last launch printed about its **config**: a deprecated key, an `initialVisualization` the tree cannot honour or that forces a field with too many values, or a value on too few tips, over the viewer's own choice, a `cladeRank` the tree cannot honour, a bad `pngExportScale`, a thrown `onViewChange`, and why a launch threw (`launchArchaeopteryx` included) | **problem** |
 | An export that failed (a clipboard the browser refused, a canvas too large), what the viewer left out of a tree (a domain or a gene it could not place), a key of the file's saved figure it could not honour, a size setting ignored | **note**: nothing a site's configuration decides |
 
 Only forester, jsPDF and d3's script build state a version; the others are
@@ -1798,7 +1803,8 @@ rectangular tree for speed (a subtree thinner than a pixel row drawn as one
 line, branches outside the window) is drawn in full in every SVG, PDF and PNG.
 
 **In a subtree, and with clades collapsed.** Every download follows the tree
-you are looking at. In a **subtree** the files hold the subtree only: the
+you are looking at (under Show Only Matches a picture shows the tips shown,
+while a tree file still holds every tip: see [Searching](#searching)). In a **subtree** the files hold the subtree only: the
 menu's Tree and Tip data groups say so ("subtree, 19 of 50 tips"), and
 phyloXML and Nexus name it after the tree, marked "(subtree)"; the subtree is
 written as a rooted tree of its own, its root keeping the branch that leads
@@ -1933,7 +1939,7 @@ them; neither is shrunk).
 
 The **control panel itself** follows the same idea. It opens showing the
 sections that describe the tree (what it can be coloured by, what it shows)
-plus Search, and folds the ones that are adjustments to make later: View &
+plus Search & Filter, and folds the ones that are adjustments to make later: View &
 Tools, Sizes, Domain Architectures, Genome regions, Clades by rank and
 Download. Whatever you open or close is then remembered, for the page and
 across reloads, even when you switch to another tree. In a short window the
@@ -1943,7 +1949,7 @@ shorter does the same, but only while the panel would not otherwise fit,
 never past the last section left open, and never on a tall screen. Growing
 the window back leaves the folds where they are. Anything that puts something
 into a folded section opens it, so jumping to the search box (⌘F / Ctrl+F) or
-a tool reporting its result as search hits unfolds Search. A host with little
+a tool reporting its result as search hits unfolds Search & Filter. A host with little
 room can also start the whole panel tighter and narrower with [`panelDensity:
 'compact'`](#configuration), or collapsed to its header bar with
 `collapseControlPanel`.
@@ -2059,7 +2065,7 @@ box; `view` and `onViewChange` are set by the page itself.
 | `displayWidth` | `800` | Width — only when dynamic sizing is off (ignored, with a console note, while it is on). |
 | `displayHeight` | `600` | Height — only when dynamic sizing is off (ignored, with a console note, while it is on). |
 | `zoomToFitUponWindowResize` | `true` | Re-fit the tree after a window resize, unless the reader has zoomed. |
-| `rootOffset` | `254` | Distance from the left edge to the root. The default clears the control panel: its inset plus its width plus a margin (`232` with `panelDensity: 'compact'`). |
+| `rootOffset` | `254` | Distance from the left edge to the root. The default clears the control panel: its inset plus its width plus a margin (`236` with `panelDensity: 'compact'`). |
 | `layout` | `'rectangular'` | The starting layout: `'rectangular'`, `'circular'`, or `'unrooted'`. Unset, the file's figure (`layout=`) chooses, else rectangular. |
 | `ladderizeTree` | `true` | Ladderize the tree on load: at each node, the larger clade first (any number of children, so a polytomy sorts too). |
 | `showMsa` | `false` | Open with the alignment track shown. Default: as the file's figure says (`show.SHOW_MSA=`), else off; an explicit `true`/`false` overrides both. The Alignment checkbox is offered whenever the tree carries an aligned `mol_seq`, whatever this says. Through 3.28.0 the default was on for such a tree. A `showMsaLogo: true` opens the track too. |
@@ -2093,7 +2099,7 @@ box; `view` and `onViewChange` are set by the page itself.
 | `onViewChange` | `null` | `function (state, encoded)`, called once per settled redraw when the view changed: `state` as `getViewState()` returns it, `encoded` its hash-ready string. The demo pages write it into the URL. |
 | `enableVisualizations` | `true` | Offer the Color / Shape visualizations (which fields they cover is decided from the tree). |
 | `initialVisualization` | `null` | The visualization to open with, by its Color-menu name (e.g. `'Host'`; case-insensitive). A name the tree cannot honour logs a console warning and falls back to the file's figure (`colorby=`), else to the automatic choice, so a site-wide value is safe on trees without that field. A name the tree *can* honour is always honoured, but when it is a field the automatic choice would not have opened with — more than 20 values, or a value on fewer than two thirds of the tips — a console warning says so and names the field the viewer would have chosen. Default: the figure's `colorby`, else the most informative field, chosen by the viewer. |
-| `visualizationsLegendXpos` | `254` | Legend position, x. The default is where the tree starts, clear of the control panel (`232` with `panelDensity: 'compact'`). |
+| `visualizationsLegendXpos` | `254` | Legend position, x. The default is where the tree starts, clear of the control panel (`236` with `panelDensity: 'compact'`). |
 | `visualizationsLegendYpos` | `30` | Legend position, y. |
 | `enableDownloads` | `true` | Offer the download buttons. |
 | `pngExportScale` | `4` | The PNG resolution the Download section starts on: 2, 4 or 8 (any other positive number is snapped to the nearest, with a console warning). |
@@ -2400,8 +2406,9 @@ Highest first, at each paint:
   `style:font_color`), then the background.
 * **Node outline**: darkened highlight, then the event colour, then the
   visualization's colour, then the style colour (not while a Color
-  visualization is active), then the clade's colour under Colorize subtrees,
-  then the phyloXML branch colour, then the branch default.
+  visualization is active), then the branch's colour as `branchColorOf` gives
+  it (the clade's under Colorize subtrees, else the Color-by's while Color
+  Branches is on, else the phyloXML branch colour), then the branch default.
 * **Node shape path**: none for highlighted or event nodes; else the chosen
   Shape visualization, else `style:node_shape`. A node earns its default dot
   when a Color visualization is active (and no shape was drawn), or when it
@@ -2419,7 +2426,8 @@ Styles checkbox is on.
 ### Legend anatomy
 
 One SVG card per active visualization, stacked colour, shape, then the
-clades-by-rank card, 10 px apart; all move together when one is dragged,
+clades-by-rank card, 10 px apart, under the "N of M tips shown" chip while
+Show Only Matches holds tips back; all move together when one is dragged,
 from the origin `visualizationsLegendXpos/Ypos`. Card: background
 `backgroundColorDefault` at 0.92 opacity, border `branchColorDefault` at
 0.5, radius 5, padding 9: theme colours, so the always-light export rewrite
@@ -2557,10 +2565,9 @@ extend either side and the other, never just one.
 | Camel | dromedary, bactrian camel, camelus dromedarius, camelus bactrianus, c. dromedarius |
 
 This is **display grouping, not data cleaning**: spelling and a short list
-of unambiguous synonyms, nothing semantic beyond it. It goes one step
-further than the desktop (which folds spellings and `human → Homo sapiens`
-only): the dictionary, the parenthesis repair, and folding to capitalized
-common names (`Human`, not `Homo sapiens`) are this viewer's own choices.
+of unambiguous synonyms, nothing semantic beyond it. Groups fold to
+capitalized common names (`Human`, not `Homo sapiens`), on the desktop as
+here.
 
 ### Readable tip names
 
@@ -3009,10 +3016,10 @@ several such values the one on most tips), read live, so the marks follow
 the Color-by menu and a pick on its card; else the dealt colour.
 `rankBranchColor(node)` is the clade's colour for a node in `cladeOf`, null
 for a tip not in `tipTaxon` and while Colorize subtrees is off. It is read
-first in `makeBranchColor` (so the file's branch colours yield), in
-`makeNodeStrokeColor` after the Color-by and a style, in `hoverGlowColor`
-before the file's colour, and by `collapsedColor` when no Color-by paints
-the wedge.
+first in `branchColorOf(node)`, the one reader of a branch's colour (so the
+Color-by's branch colour and the file's yield), which `makeBranchColor`,
+`makeNodeStrokeColor` (after the Color-by and a style) and `hoverGlowColor`
+all go through, and by `collapsedColor` when no Color-by paints the wedge.
 
 **Legend.** `rankVis()` builds a candidate-shaped record (`kind: 'rank'`,
 `label: '<Rank> clades'`, `values` = the taxa with a placed tip in the
@@ -3159,7 +3166,8 @@ hydropathy.
 **Navigation.** A lazily-created bar fixed at the viewport bottom, shown
 only while the alignment is wider than its window: first / page back /
 slider / page forward / last, a jump-to-column box (1-based, matching the
-hover readout) and a live "column N M of total". The wheel over the track
+hover readout) and a live readout: the word "column", the jump box holding
+the first column on view, then "M of total" for the last. The wheel over the track
 moves a tenth of a screen per notch, never under three columns. Every
 route lands in one `msaScrollTo()`, which clamps and redraws; the tree
 never moves.
@@ -3233,8 +3241,8 @@ whole model in the whole tree and, in a subtree view,
 the node holds a value in (a column only blank there is none), in the order
 given, with `min`/`max` over those tips' cells; no candidacy is decided again.
 Every tip under the view's root counts, folded or not: a fold changes only the
-drawing. The view's model is kept on the whole model (`m._view`, one view at a
-time), so whatever drops the model drops it, and the view's own order
+drawing; a tip Show Only Matches has taken out does not count. The view's model
+is kept on the whole model (`m._view`, one view and one filter at a time), so whatever drops the model drops it, and the view's own order
 (`_order`, `forester.heatmapOrder` over the subtree's root), input-order
 agreement (`_agreement`, the "as in the input" tooltip) and colour scale
 (`heatmapScale()`, `_scale`) are cached on it in turn. A new view root resets
@@ -3245,7 +3253,8 @@ render syncs them (`update` → `updateButtonEnabledState` →
 
 **Gates.** `heatmapAvailable()`: at least `HEATMAP_MIN_COLUMNS` (2) columns
 with values in the whole tree; one column is a stripe, not a matrix.
-`heatmapShown()`: the `showHeatmap` state (default **false**) AND **not** the
+`heatmapShown()`: the `showHeatmap` state (default **false**, **true** where
+the file's figure draws columns as a matrix) AND **not** the
 unrooted layout AND available. `heatmapOnView()`: shown, and the view has a
 column with a value; it gates the track, the rings, the reserves and the
 dendrogram, so a subtree whose tips hold no value draws nothing and keeps no
@@ -3491,11 +3500,13 @@ tree's scale and a **sticky** y, `min(tree y, window bottom − 6 px − strip)`
 (`FLOAT_STRIP_MARGIN`), so it rides at the tree's bottom edge until that edge
 would leave the window and holds there instead. A strip registered without a
 `span` takes the tree's x: an axis must stay under the tree it measures. The
-scale bar passes `span = {left, right}` (its extent in tree coordinates) and
-is held in the window sideways as well: it sits under the last row below the
-root while that place is in the window, and at the window's left or right
-edge, 6 px in, once it is not (at the left edge where the window is too
-narrow for both). Its strip ends above the alignment's navigation bar while
+scale bar passes `span = {left, right, top, bottom}` (its extent in tree
+coordinates) and is held in the window sideways as well: it sits under the
+last row below the root while that place is in the window, and at the
+window's left or right edge, 6 px in, once it is not (at the left edge where
+the window is too narrow for both). Where the control panel would cover it,
+`clearOfControlPanel` moves it to the panel's right, or to its left where
+the right has no room. Its strip ends above the alignment's navigation bar while
 an alignment is shown. In the circular and unrooted layouts the scale bar is
 in the tree group, below the fan at its left edge, and moves with it.
 
@@ -3555,7 +3566,7 @@ which `forester.reRoot` cannot keep), `'lengths'` (no branch has a length) or
 also carry `current` and `tips`. Otherwise it returns `{ok: true, node,
 distance, rate, r2, rss, current, alreadyBest, tips}`: `node` and `distance`
 are what `forester.reRoot(phy, node, distance)` takes (the distance is from
-the node's own end), `current` is `{rate, r2, rss}` at the root the tree has
+the node's own end), `current` is `{rate, r2, rss, syy}` at the root the tree has
 now, and `alreadyBest` says the tree is there already.
 
 Each branch of the UNROOTED tree is solved exactly on the closed [0, L] from
@@ -3574,7 +3585,8 @@ in two passes, since a tolerance comparison is not transitive.
 right corner and below anything the host page keeps there. The drawing is one
 SVG (440 × 300) in the panel's own `--p-*` inks. `renderClockPlot` runs at
 the end of every `update()`: it lays the points down again only when the top
-of the view or its node count changed, or a checkbox did; otherwise it only
+of the view or its node count changed, a checkbox did, or Show Only Matches
+changed the tips shown (its points are those tips); otherwise it only
 recolours them. A point's colour is its node's in the tree (found, selected,
 the Color visualization, the file's styles). A tree that loses its plot (the tip that made it deleted) loses the
 panel at its next render.
