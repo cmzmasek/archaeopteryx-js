@@ -2233,6 +2233,12 @@
         return matchesAny(VIS_EXCLUDED_WORD_RES, visNameWords(ref));
     }
 
+    // The field branch events are read from, by name: local name "mutations"
+    // (the Nexus key the reader takes, in any case).
+    function isEventsSourceRef(ref) {
+        return ref.substring(ref.indexOf(':') + 1).toLowerCase() === 'mutations';
+    }
+
     function visDeprioritizedRef(ref) {
         return matchesAny(VIS_DEPRIORITIZED_WORD_RES, visNameWords(ref));
     }
@@ -2471,6 +2477,18 @@
     // of 1s, and dropping it from the heat map hid a gene the file lists.
     forester.visualizationCandidates = function (tree, options) {
         let keepConstant = !!(options && options.keepConstant);
+        // THE FIELD THE BRANCH EVENTS WERE READ FROM IS NOT OFFERED: on a
+        // tree that states events on its branches, a property whose local
+        // name is "mutations" (any case, any namespace: TreeTime's Nexus
+        // annotation, kept as `treetime:mutations` beside the events made of
+        // it). It repeats the events, one list per node, and was the only
+        // candidate on a TreeTime tree: such a tree opened coloured by a
+        // legend with a row per node (90 values on 120 nodes, measured on
+        // four TreeTime outputs, where the text equals the events on every
+        // node). It stays a label field, a search field and in files.
+        // Without events the name is a field like any other.
+        // Christian's word, 2026-12-22.
+        let eventsSourceRefused = forester.hasBranchEvents(tree);
         let total = 0;
         let stats = Object.create(null);   // id -> {kind, ref, label, nodes, values:Set, multi}; null-proto: ids embed file refs
 
@@ -2506,7 +2524,8 @@
             if (n.properties) {
                 for (let i = 0; i < n.properties.length; ++i) {
                     let p = n.properties[i];
-                    if (p.ref && forester.isNodeScopedProperty(p) && !visExcludedRef(p.ref)) {
+                    if (p.ref && forester.isNodeScopedProperty(p) && !visExcludedRef(p.ref)
+                        && !(eventsSourceRefused && isEventsSourceRef(p.ref))) {
                         add('prop:' + p.ref, 'property', p.ref, null, p.value);
                     }
                 }

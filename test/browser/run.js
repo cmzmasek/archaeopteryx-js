@@ -75,6 +75,7 @@ const CASES = {
     'open_table_branch_data': [''],
     'events_delete_and_menu': [''],
     'search_branch_events': [''],
+    'events_source_not_colored': [''],
     'autohide_tiebreak': [''],
     'crowding': [''],
     'zero_labels': [''],

@@ -182,6 +182,27 @@ const TREES = {
         'nextstrain:num_date': i => (2020 + (i % 30) / 30).toFixed(3),  // decimal years, all distinct: numeric, offered
         'x:Mixed_Date':      i => i ? String(2000 + (i % 6)) : 'Jan-2006', // one spelling spoils the numbers: refused
         'x:Updated':         AB                                        // "date" inside a word is not the word: offered
+    }},
+
+    // The field the branch events were read from: on a tree that states
+    // events on its branches, a property with the local name "mutations"
+    // (any case, any namespace) is refused, however well it repeats.
+    events_source: {n: 30, a: {'aptx:branch_event': 'parent_branch'}, f: {
+        'aptx:branch_event':   i => (i % 5) ? null : 'A' + (i + 1) + 'G',   // an event on six tips' branches (never a candidate)
+        'treetime:mutations':  seq(3, 'A1G,C2T;'),                        // three values, evenly: refused all the same
+        'x:Mutations':         AB,                                        // another namespace, another case: refused
+        'x:Mutations_Count':   seq(4, 'n'),                               // the name is longer: offered
+        'x:Host':              AB                                         // any other field: offered
+    }},
+    // ... and without events the same names are fields like any other
+    events_source_none: {n: 30, f: {
+        'treetime:mutations':  seq(3, 'A1G,C2T;'),
+        'x:Mutations':         AB
+    }},
+    // an event without a text is no event (as for the re-rooting refusal)
+    events_source_empty: {n: 30, a: {'aptx:branch_event': 'parent_branch'}, f: {
+        'aptx:branch_event':   i => (i % 5) ? null : ' ',
+        'treetime:mutations':  seq(3, 'A1G,C2T;')
     }}
 };
 

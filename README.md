@@ -2209,6 +2209,11 @@ What gets offered:
   like Year. Database dates mix `2016`, `Jan-2006` and `14-Jun-2013`, and a
   colour per spelling says nothing about the tree. The field is still a label
   field and a search field. Year alone is not a date word.
+* **The field the branch events were read from is refused**: on a tree that
+  states events on its branches (`aptx:branch_event`, as for the re-rooting
+  refusal), a property whose local name is `mutations`, in any case and any
+  namespace (TreeTime's `treetime:mutations`). It repeats the events, one
+  list per node. Without events the name is a field like any other.
 * A field needs at least **2 distinct values**. A categorical field with as
   many distinct values as the tree has external nodes is an identifier and is
   refused; numbers have no uniqueness test (a measurement is naturally one

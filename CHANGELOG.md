@@ -32,6 +32,14 @@ users see a change only when a version is cut.
   branch stands for the whole clade below it: searching `S:D614G` shows
   every tip under the branch the change is on. A change further down that
   undoes it is not looked for.
+- **A TreeTime tree no longer opens coloured by its mutation lists.** The
+  Nexus `mutations` annotation is kept as a text field beside the branch
+  events read from it; it was the only Color-by field on such a tree, and
+  the tree opened with a legend holding a row per node. On a tree that
+  states events on its branches, a field with the local name `mutations`
+  (any case, any namespace) is no longer offered for Color-by. It is still
+  a label field and a search field, and stays in files; on a tree without
+  events the name is a field like any other.
 - **A tree at a web address** on the open page: `open.html?url=<address>` opens the
   tree there, with the view in the link's hash, and the landing card has a field for
   an address. While such a tree is open the address bar is a link to it. The browser

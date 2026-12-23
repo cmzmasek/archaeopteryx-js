@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8"><title>Color-by: the field the branch events were read from is not offered</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// Christian, 2026-12-22. A TreeTime Nexus tree keeps its `mutations` annotation as a text field beside
+// the branch events read from it. That field was the only Color-by candidate and opened the tree
+// coloured by a legend with a row per node. It is no longer offered on a tree with events; it stays
+// in the search menu and in Display Node Data. A field of that name on a tree WITHOUT events is a
+// field like any other.
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const launch = async (name, text) => { const v = archaeopteryx.launch('#p', archaeopteryx.parseTrees(name, text), {});
+        await v.ready; await sleep(1200); return v; };
+    const colorBy = () => { const s = document.getElementById('lcs_menu'); return s ? [...s.options].map((o) => o.textContent) : null; };
+    const svgTexts = () => [...document.querySelectorAll('#p svg text')].map((t) => t.textContent.trim());
+    const searchFields = () => [...document.querySelector('select.aptx-search-field').options].map((o) => o.textContent);
+    const nexus = (a, b) => '#NEXUS\nBegin trees;\ntree T = [&R] ((A:1[&mutations="' + a + '"],B:1[&mutations="' + a + '"])X:1,(C:1[&mutations="' + b + '"],D:1[&mutations="' + b + '"])Y:1);\nEnd;\n';
+    try {
+        // two values on four tips: a field that would be offered, and open the tree, on its values
+        await launch('events.nex', nexus('A1G,C2T', 'G3A'));
+        let menu = colorBy();
+        check('events read from the field: Color-by does not offer Mutations', !menu || menu.every((x) => !/mutations/i.test(x)), menu ? menu.join(' | ') : 'no menu');
+        check('... no legend of mutation lists is drawn', svgTexts().indexOf('Mutations') < 0 && svgTexts().every((x) => !/by count/.test(x)));
+        check('... the events are on the branches', svgTexts().some((x) => x === 'A1G, C2T') && svgTexts().some((x) => x === 'G3A'), svgTexts().join(' | '));
+        check('... and the field is still a search field, beside Branch Events',
+            searchFields().indexOf('Branch Events') > -1 && searchFields().some((x) => /mutations/i.test(x)), searchFields().join(' | '));
+        // the same file, its annotation not a mutation anywhere: no events, the field is offered
+        await launch('plain.nex', nexus('clade one', 'clade two'));
+        menu = colorBy();
+        check('no events: the same field is offered and colours the tree', !!menu && menu.some((x) => /mutations/i.test(x)) && svgTexts().indexOf('Mutations') > -1,
+            menu ? menu.join(' | ') : 'no menu');
+    } catch (e) {
+        check('the harness ran', false, e && e.stack ? e.stack : e);
+    }
+    window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true;
+})();
+</script>
