@@ -12426,8 +12426,8 @@ function (root, d3, forester, phyloXml) {
         {key: '-', label: '−', aliases: ['_'], what: 'Zoom out', run: function () { zoomOutY(); if (!radialDisplay()) { zoomOutX(); } }, typing: true},
         {key: 'arrowup', label: '↑', shift: true, what: 'Zoom in vertically', run: function () { zoomInY(); }},
         {key: 'arrowdown', label: '↓', shift: true, what: 'Zoom out vertically', run: function () { zoomOutY(); }},
-        {key: 'arrowright', label: '→', shift: true, what: 'Zoom in horizontally (circular: rotate)', run: function () { zoomInX(); }},
-        {key: 'arrowleft', label: '←', shift: true, what: 'Zoom out horizontally (circular: rotate back)', run: function () { zoomOutX(); }},
+        {key: 'arrowright', label: '→', shift: true, what: 'Zoom in horizontally (circular, unrooted: rotate)', run: function () { zoomInX(); }},
+        {key: 'arrowleft', label: '←', shift: true, what: 'Zoom out horizontally (circular, unrooted: rotate back)', run: function () { zoomOutX(); }},
         {key: 'e', label: 'E', shift: true, what: 'Expand vertically until the labels fit', run: function () { zoomToExpandY(); }},
         {key: 'l', label: 'L', shift: true, what: 'Next layout: rectangular, circular, unrooted', run: cycleLayout},
         {key: 'd', label: 'D', shift: true, what: 'Next display type: phylogram, aligned, cladogram', run: cycleDisplayType},
@@ -12678,7 +12678,11 @@ function (root, d3, forester, phyloXml) {
     function controlDescription(el) {
         let n = el;
         for (let i = 0; i < 4 && n; ++i) {
-            let t = (n.getAttribute && (n.getAttribute('title') || n.getAttribute('aria-label'))) || '';
+            // a control whose tooltip reports what is happening now ("hiding now:
+            // 1 in 2 labels shown", "Tree 1 of 10") keeps its standing words in
+            // baseTitle, and the sheet takes those: no live value on the sheet
+            let t = (n.dataset && n.dataset.baseTitle)
+                || (n.getAttribute && (n.getAttribute('title') || n.getAttribute('aria-label'))) || '';
             if (t.trim() !== '') {
                 return t.trim();
             }
@@ -12917,7 +12921,7 @@ function (root, d3, forester, phyloXml) {
         let rows = SHORTCUTS.map(function (sc) {
             return [shortcutLabel(sc), sc.what];
         }).concat([
-            [['Esc'], 'Back to the whole tree, the launch view (while the viewer fills the window: back to the page)'],
+            [['Esc'], 'Back to the whole tree, the launch view, as Home does (while the viewer fills the window, Esc goes back to the page)'],
             [['O'], 'Move the overview to the next corner'],
             [['PageUp'], 'Larger font'],
             [['PageDown'], 'Smaller font']
@@ -17491,13 +17495,20 @@ function (root, d3, forester, phyloXml) {
         '_labelBoxes', '_labelDropped', '_markBoxes'];
 
     // the whole tree's tip count, counted again only when the tree changes
-    // (every change makes new _basicTreeProperties)
-    let _repsTipCount = {properties: null, count: 0};
+    // (every change makes new _basicTreeProperties). Keyed on the ROOT too:
+    // the panel is first built before the tree is in place, the count taken
+    // then is 0, and the properties object can be the same one afterwards.
+    // Keyed on the properties alone, that 0 was kept: on trees such as the
+    // swine H1 demo the Representative tips button stayed greyed with "the
+    // tree needs at least three tips" (found 2026-12-23 by reading the cheat
+    // sheet row by row; 3.29.0 did not have it).
+    let _repsTipCount = {properties: null, root: null, count: 0};
 
     function wholeTreeTipCount() {
-        if (_repsTipCount.properties !== _basicTreeProperties) {
+        if (_repsTipCount.properties !== _basicTreeProperties || _repsTipCount.root !== _root_const) {
             _repsTipCount = {
                 properties: _basicTreeProperties,
+                root: _root_const,
                 count: _root_const ? readWholeTree(function () {
                     return forester.getAllExternalNodes(_root_const).length;
                 }) : 0
@@ -23090,7 +23101,9 @@ function (root, d3, forester, phyloXml) {
             let select = document.createElement('select');
             select.id = TREE_SELECT;
             select.name = TREE_SELECT;
-            select.title = 'Tree ' + (_treeIndex + 1) + ' of ' + n + ' -- pick another';
+            select.title = 'Tree ' + (_treeIndex + 1) + ' of ' + n + ': pick another';
+            select.dataset.baseTitle = 'to show another tree of the file';
+            select.setAttribute('aria-label', 'Tree');
             for (let i = 0; i < n; ++i) {
                 let opt = document.createElement('option');
                 opt.value = String(i);

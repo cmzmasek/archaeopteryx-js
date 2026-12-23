@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8"><title>the Representative tips button is live on a tree with three tips or more</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// Found 2026-12-23 while reading the cheat sheet row by row: on many trees (the swine H1 demo, apaf) the
+// button was greyed, saying "the tree needs at least three tips to select representatives", on a tree of
+// fifty. The whole tree's tip count was taken once, before the tree was in place (0), and kept. 3.29.0
+// did not have it. Here: a plain tree, a tree with sequences and taxonomy as phyloXML, and the real limit.
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const button = () => [...document.querySelectorAll('#p .aptx-panel button, #p .aptx-panel input')].find((b) => /representative/.test(b.title || ''));
+    const launch = async (name, text) => { document.getElementById('p').innerHTML = '';
+        const v = archaeopteryx.launch('#p', archaeopteryx.parseTrees(name, text), {}); await v.ready; await sleep(1200); };
+    const LIVE = 'select representative tips: one per group of close tips';
+    const tip = (n) => '<clade><name>' + n + '</name><branch_length>1</branch_length><taxonomy><code>' + n + '</code></taxonomy>'
+        + '<sequence><name>seq ' + n + '</name></sequence></clade>';
+    const xml = '<?xml version="1.0" encoding="UTF-8"?><phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade>'
+        + '<clade><branch_length>1</branch_length>' + tip('A') + tip('B') + '</clade>' + tip('C') + tip('D') + '</clade></phylogeny></phyloxml>';
+    try {
+        const cases = [['plain.nwk', '((A:1,B:1):1,(C:1,D:1):1,E:2);'], ['annotated.xml', xml],
+            ['nexus.nex', '#NEXUS\nBegin trees;\ntree T = [&R] ((A:1,B:1):1,(C:1,D:1):1);\nEnd;\n']];
+        for (const c of cases) {
+            await launch(c[0], c[1]);
+            let b = button();
+            check(c[0] + ': the button is live at launch', !!b && b.disabled === false && b.title === LIVE, b ? b.disabled + ' | ' + b.title : 'no button');
+            const cb = document.querySelector('#p .aptx-panel input[type=checkbox]'); cb.click(); await sleep(500); cb.click(); await sleep(500);
+            b = button();
+            check(c[0] + ': ... and after a redraw', !!b && b.disabled === false && b.title === LIVE, b ? b.disabled + ' | ' + b.title : 'no button');
+        }
+        await launch('two.nwk', '(A:1,B:1);');
+        const b2 = button();
+        check('two tips: greyed, with the reason', !!b2 && b2.disabled === true && b2.title === 'the tree needs at least three tips to select representatives',
+            b2 ? b2.disabled + ' | ' + b2.title : 'no button');
+        await launch('again.nwk', '((A:1,B:1):1,(C:1,D:1):1,E:2);');
+        const b3 = button();
+        check('a tree of five opened after it: live again', !!b3 && b3.disabled === false, b3 ? b3.disabled + ' | ' + b3.title : 'no button');
+    } catch (e) {
+        check('the harness ran', false, e && e.stack ? e.stack : e);
+    }
+    window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true;
+})();
+</script>

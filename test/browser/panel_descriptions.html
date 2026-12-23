@@ -112,6 +112,20 @@
         glyph: !!r.querySelector('svg'),
         words: (r.querySelector('.aptx-dialog-val') || {textContent: ''}).textContent.trim()
     }));
+    // NO LIVE VALUE ON THE SHEET (his rule, 2026-09-25). Two tooltips report what is happening now:
+    // Auto-hide Labels ("..., hiding now: 1 in 2 labels shown") and the tree menu ("Tree 1 of 10: pick
+    // another"). The sheet printed both until 2026-12-23. Asked only where the tree makes them live.
+    if (new URLSearchParams(location.search).get('live') === '1') {
+        const titles = [...document.querySelectorAll('.aptx-panel [title]')].map((e) => e.title);
+        check('the fixture: a tooltip says what is being hidden now', titles.some((t) => /hiding now: /.test(t)));
+        check('the fixture: the tree menu\'s tooltip says which tree is on view', titles.some((t) => /^Tree \d+ of \d+/.test(t)));
+        const live = rowText.filter((r) => /hiding now|Tree \d+ of \d+|\d+ in \d+/.test(r.words));
+        check('no row of the sheet states a live value', live.length === 0, live.map((r) => r.words.slice(-50)).join(' | '));
+        const auto = rowText.find((r) => r.name === 'Auto-hide Labels');
+        check('Auto-hide Labels keeps its standing words', !!auto && /^automatically hide external labels/.test(auto.words) && auto.words.length > 60, auto && auto.words.slice(0, 40));
+        const tree = rowText.find((r) => r.name === 'Tree');
+        check('the tree menu has a name and standing words', !!tree && tree.words === 'to show another tree of the file', tree && tree.words);
+    }
     const faceless = rowText.filter((r) => r.name === '' && !r.glyph);
     out.push('sheet: ' + rows.length + ' rows, ' + faceless.length
         + ' with neither a glyph nor a name');
