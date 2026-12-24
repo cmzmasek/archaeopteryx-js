@@ -27,6 +27,7 @@
     "format:check": "prettier --check .",
     "docs:sync": "cp archaeopteryx.js forester.js docs/lib/",
     "test:browser": "node test/browser/run.js",
+    "test:reference": "node test/make_control_reference.js --check",
     "test:browser:quick": "node test/browser/run.js --quick"
   },
   "repository": {
