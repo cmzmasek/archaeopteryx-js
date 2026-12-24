@@ -20496,8 +20496,11 @@ function (root, d3, forester, phyloXml) {
             + '.aptx-panel .aptx-search-row { display:flex; align-items:center; gap:6px; margin-bottom:2px; }'
             + '.aptx-panel .aptx-search-row input[type=text] { flex:1 1 auto; min-width:0; height:26px; }'
             + '.aptx-panel .aptx-search-row input[type=button] { flex:none; height:26px; width:26px; padding:0; margin:0; }'
-            + '.aptx-panel .aptx-search-menus { display:flex; gap:4px; margin:2px 0 3px; }'
-            + '.aptx-panel .aptx-search-menus select { flex:1 1 0; width:auto; min-width:0; height:24px; font:inherit; }'
+            + '.aptx-panel .aptx-search-menus { display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px; margin:6px 0 3px; }'
+            + '.aptx-panel .aptx-search-menus .aptx-field-label { order:0; flex:1 1 auto; margin:0; }'
+            + '.aptx-panel .aptx-search-menus select { width:auto; min-width:0; height:24px; font:inherit; }'
+            + '.aptx-panel .aptx-search-menus select.aptx-search-mode { order:1; flex:0 0 96px; }'
+            + '.aptx-panel .aptx-search-menus select.aptx-search-field { order:2; flex:1 1 100%; }'
             // red cue for an unmatchable query (bad regex / non-number); box-shadow, since the value boxes carry an inline outline:none
             // specific enough to beat the plain input rule (which used to keep
             // the border in the line colour, leaving only the ring)
@@ -23617,8 +23620,13 @@ function (root, d3, forester, phyloXml) {
             let reset = idx === 0 ? RESET_SEARCH_A_BTN : RESET_SEARCH_B_BTN;
             let resetTip = idx === 0 ? RESET_SEARCH_A_BTN_TOOLTIP : RESET_SEARCH_B_BTN_TOOLTIP;
             let h = "";
-            h = h.concat('<label class="aptx-field-label" for="' + val + '">' + label + '</label>');
+            // The field menu has a row to itself: beside the match menu it had
+            // half the panel, and showed "Branch Eve" for Branch Events and the
+            // first dozen letters of most metadata fields. The match menu sits
+            // on the label's line instead (placed there by the sheet's `order`;
+            // in the document the field still comes first, as it is read).
             h = h.concat('<div class="aptx-search-menus">');
+            h = h.concat('<label class="aptx-field-label" for="' + val + '">' + label + '</label>');
             h = h.concat('<select class="aptx-search-field" name="' + fsel + '" id="' + fsel
                 + '" aria-label="' + label + ' field" title="the field to search in"></select>');
             h = h.concat('<select class="aptx-search-mode" name="' + msel + '" id="' + msel

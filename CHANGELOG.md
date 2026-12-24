@@ -7,6 +7,11 @@ users see a change only when a version is cut.
 
 ## Unreleased
 
+### Changed
+- **The search field menu has a row to itself**, so a field's name is read in
+  full ("Branch Events", most metadata fields); the match menu moved up beside
+  the "Search A" / "Search B" label. The panel is no taller.
+
 ### Fixed
 - **A search that finds very many nodes no longer holds the page.** On a
   250,000-tip tree a search matching every tip blocked the page for close to
