@@ -542,6 +542,11 @@ function (root, d3, forester, phyloXml) {
     const SEARCH_OPTIONS_CASE_SENSITIVE_CB = 'so_cs_cb';
     const SEARCH_OPTIONS_GROUP = 'search_opts_g';
     const FILTERED_TREE_BUTTON = 'filt_tree_b';
+    const DATE_FILTER = 'date_filter';
+    const DATE_FILTER_READOUT = 'date_filter_readout';
+    const DATE_FROM_SLIDER = 'date_from_s';
+    const DATE_TO_SLIDER = 'date_to_s';
+    const DATE_SLIDER_STEPS = 1000;
     const SEARCH_OPTIONS_NEGATE_RES_CB = 'so_neg_cb';
     const SEARCH_OPTIONS_ONLY_MATCHES_CB = 'so_only_cb';
     const SEARCH_FIELD_SELECT_0 = 'sfs0';
@@ -3095,7 +3100,15 @@ function (root, d3, forester, phyloXml) {
             // A row dimmed by the filter in force is offered too: that is how one goes from one value to the next.
             let ask = r.noValue ? null : legendRowSearch(vis, r.value);
             if (ask) {
-                count.style('cursor', 'pointer')
+                // a transparent rect over the count, as the colour rows have over
+                // their swatch: the number's own text stays just the number
+                let countW = legendTextWidth(String(r.count), rowFont);
+                count.style('cursor', 'pointer');
+                g.append('rect')
+                    .attr('x', x + width - PAD - countW - 4).attr('y', swY - 2)
+                    .attr('width', countW + 8).attr('height', SWATCH + 4)
+                    .style('fill', 'transparent')
+                    .style('cursor', 'pointer')
                     .on('mousedown', function (event) {
                         event.stopPropagation();   // not a drag of the legend
                     })
@@ -18062,9 +18075,156 @@ function (root, d3, forester, phyloXml) {
         afterSearch(filterWas);
     }
 
+    // ---- the date sliders ----
+    // Offered where the tree has a NUMERIC date field: a metadata field whose
+    // local name is num_date (an Auspice or TreeTime tree: a decimal year),
+    // with two or more different values on the tips. They are a hand on the
+    // search, not a filter of their own: a move sets Search B to a range of
+    // that field and turns Show Only Matches on, so the chip, the files, a
+    // shared view and Create tree are the filter's own. A tree dated only by
+    // its tip names has no such field and gets no sliders (his word,
+    // 2026-12-23: "through the search, on trees with a numeric date field only").
+    let _dateFilter = null;        // {field, min, max} of the tree on view, or null
+    let _dateFilterTimer = null;
+
+    function dateFilterField() {
+        return _searchFields.find(function (f) {
+            return f.numeric === true && typeof f.extract === 'function'
+                && /(^|:)num_date$/i.test(f.label);
+        }) || null;
+    }
+
+    function setupDateFilter() {
+        let box = byId(DATE_FILTER);
+        _dateFilter = null;
+        if (!box) {
+            return;
+        }
+        let field = dateFilterField();
+        if (field && _treeData) {
+            let range = readWholeTree(function () {
+                let lo = Infinity, hi = -Infinity;
+                forester.getAllExternalNodes(_treeData).forEach(function (tip) {
+                    field.extract(tip).forEach(function (raw) {
+                        let v = Number(raw);
+                        if (raw !== '' && isFinite(v)) {
+                            lo = Math.min(lo, v);
+                            hi = Math.max(hi, v);
+                        }
+                    });
+                });
+                return {lo: lo, hi: hi};
+            });
+            if (range.hi > range.lo) {
+                _dateFilter = {field: field, min: range.lo, max: range.hi};
+            }
+        }
+        box.style.display = _dateFilter ? '' : 'none';
+        if (_dateFilter) {
+            [DATE_FROM_SLIDER, DATE_TO_SLIDER].forEach(function (id) {
+                let s = byId(id);
+                s.min = '0';
+                s.max = String(DATE_SLIDER_STEPS);
+                s.step = '1';
+            });
+            syncDateFilter();
+        }
+    }
+
+    function dateOfStep(step) {
+        return _dateFilter.min + ((_dateFilter.max - _dateFilter.min) * step / DATE_SLIDER_STEPS);
+    }
+
+    // The range Search B asks of the date field, or null when it asks something else
+    function dateRangeAsked() {
+        if (!_dateFilter) {
+            return null;
+        }
+        let b = currentSearchSpec(1);
+        let lo = forester.parseFiniteDouble(String(b.value || '').trim());
+        let hi = forester.parseFiniteDouble(String(b.value2 || '').trim());
+        return (b.field === _dateFilter.field && b.mode === 'range' && lo !== null && hi !== null) ? {lo: lo, hi: hi} : null;
+    }
+
+    function showDateReadout(from, to) {
+        let el = byId(DATE_FILTER_READOUT);
+        if (el) {
+            el.textContent = forester.decimalYearToIsoDate(dateOfStep(from)) + ' to ' + forester.decimalYearToIsoDate(dateOfStep(to));
+        }
+    }
+
+    // The sliders from the search: after every search, so a range typed into
+    // Search B, a shared view and a cleared box all move them.
+    function syncDateFilter() {
+        if (!_dateFilter || !byId(DATE_FROM_SLIDER)) {
+            return;
+        }
+        let asked = dateRangeAsked();
+        let span = _dateFilter.max - _dateFilter.min;
+        // the first step at or after the lower bound, the last at or before the upper:
+        // the sliders' own range is half a step wider than its handles (applyDateFilter)
+        let stepOf = function (v, round) {
+            return Math.max(0, Math.min(DATE_SLIDER_STEPS, round(((v - _dateFilter.min) / span) * DATE_SLIDER_STEPS)));
+        };
+        let from = asked ? stepOf(asked.lo, function (x) { return Math.ceil(x - 1e-6); }) : 0;
+        let to = asked ? stepOf(asked.hi, function (x) { return Math.floor(x + 1e-6); }) : DATE_SLIDER_STEPS;
+        if (document.activeElement !== byId(DATE_FROM_SLIDER) && document.activeElement !== byId(DATE_TO_SLIDER)) {
+            byId(DATE_FROM_SLIDER).value = String(from);
+            byId(DATE_TO_SLIDER).value = String(Math.max(from, to));
+            showDateReadout(from, Math.max(from, to));
+        }
+    }
+
+    // A slider was moved: the other gives way so that From never passes To;
+    // the search follows shortly after the last move, and at once on release.
+    function dateSliderMoved(id, now) {
+        if (!_dateFilter) {
+            return;
+        }
+        let fromEl = byId(DATE_FROM_SLIDER), toEl = byId(DATE_TO_SLIDER);
+        let from = Number(fromEl.value), to = Number(toEl.value);
+        if (from > to) {
+            if (id === DATE_FROM_SLIDER) {
+                to = from;
+                toEl.value = String(to);
+            } else {
+                from = to;
+                fromEl.value = String(from);
+            }
+        }
+        showDateReadout(from, to);
+        clearTimeout(_dateFilterTimer);
+        _dateFilterTimer = setTimeout(function () {
+            applyDateFilter(from, to);
+        }, now ? 0 : 200);
+    }
+
+    function applyDateFilter(from, to) {
+        if (!_dateFilter) {
+            return;
+        }
+        if (from <= 0 && to >= DATE_SLIDER_STEPS) {
+            // the whole range: nothing to ask. Search B is cleared only when it is the sliders' own.
+            if (dateRangeAsked()) {
+                applySearchState(1, {});
+                runSearches();
+            }
+            return;
+        }
+        // half a step wider than the handles: a tip dated exactly at a handle is in
+        let pad = (_dateFilter.max - _dateFilter.min) / DATE_SLIDER_STEPS / 2;
+        applySearchState(1, {field: _dateFilter.field.label, mode: 'range',
+            value: String(+(dateOfStep(from) - pad).toFixed(6)),
+            value2: String(+(dateOfStep(to) + pad).toFixed(6))});
+        _state.searchShowOnlyMatches = true;
+        setCheckboxValue(SEARCH_OPTIONS_ONLY_MATCHES_CB, true);
+        runSearches();
+    }
+
     // The hits are in: Show Only Matches narrows the view to them, and where
     // that changes the tips shown the view is measured and fitted again.
     function afterSearch(filterWas) {
+        syncDateFilter();
         let narrowed = tipFilterNarrow();
         if ((filterWas || narrowed) && !sameTipFilter(filterWas, _tipFilter)) {
             tipFilterChanged();
@@ -18181,6 +18341,7 @@ function (root, d3, forester, phyloXml) {
         populateSearchModeMenu(1);
         updateSearchAutocomplete(0);
         updateSearchAutocomplete(1);
+        setupDateFilter();
     }
 
     // Fill one box's mode dropdown with the string or numeric modes appropriate to
@@ -20630,6 +20791,8 @@ function (root, d3, forester, phyloXml) {
             + '.aptx-msa-nav-jump:focus { outline:none; border-color:var(--p-accent); }'
             + '.aptx-panel .aptx-seg:has(input:disabled) { opacity:0.4; }'
             + '.aptx-panel .aptx-seg:has(input:disabled) { cursor:default; }'
+            + '.aptx-panel .aptx-date-filter { margin-top:8px; }'
+            + '.aptx-panel .aptx-date-readout { margin:0 0 3px; font-size:11px; color:var(--p-ink); font-variant-numeric:tabular-nums; }'
             + '.aptx-panel .aptx-slider-row { display:flex; align-items:center; gap:7px; margin:3px 0; }'
             + '.aptx-panel .aptx-slider-row label { flex:0 0 42px; font-size:10px; color:var(--p-muted); }'
             + '.aptx-panel .aptx-slider-row input[type=range] { flex:1 1 auto; min-width:0; margin:0; }'
@@ -22955,6 +23118,10 @@ function (root, d3, forester, phyloXml) {
         on(SEARCH_OPTIONS_NEGATE_RES_CB, 'click', searchOptionsNegateResultCbClicked);
         on(SEARCH_OPTIONS_ONLY_MATCHES_CB, 'click', searchOptionsOnlyMatchesCbClicked);
         on(FILTERED_TREE_BUTTON, 'click', filteredTreeButtonPressed);
+        [DATE_FROM_SLIDER, DATE_TO_SLIDER].forEach(function (id) {
+            on(id, 'input', function () { dateSliderMoved(id, false); });
+            on(id, 'change', function () { dateSliderMoved(id, true); });
+        });
 
         on(RESET_SEARCH_A_BTN, 'click', resetSearch0);
         on(RESET_SEARCH_B_BTN, 'click', resetSearch1);
@@ -23720,6 +23887,13 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<input type="button" class="aptx-widebtn" value="Create tree from the tips shown" name="'
                 + FILTERED_TREE_BUTTON + '" id="' + FILTERED_TREE_BUTTON + '" title="'
                 + FILTERED_TREE_BUTTON_TOOLTIP + '">');
+            // the date sliders: shown by setupDateFilter where the tree has a numeric date field
+            h = h.concat('<div class="aptx-date-filter" id="' + DATE_FILTER + '" style="display:none">'
+                + '<div class="aptx-subhead">Dates</div>'
+                + '<div class="aptx-date-readout" id="' + DATE_FILTER_READOUT + '"></div>'
+                + makeSlider('From', DATE_FROM_SLIDER, 'to show only the tips dated on or after this day: sets Search B to a range of the tree\'s date field and turns Show Only Matches on')
+                + makeSlider('To', DATE_TO_SLIDER, 'to show only the tips dated on or before this day: sets Search B to a range of the tree\'s date field and turns Show Only Matches on')
+                + '</div>');
             return h;
         }
 

@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8"><title>the date sliders drive Search B</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// Christian, 2026-12-23: "yes, build the date slider through the search, on trees with a numeric date field only".
+// Two sliders, From and To, under "Dates" in Search & Filter, on a tree with a numeric num_date field. A move sets
+// Search B to a range of that field and turns Show Only Matches on; the whole range clears what the sliders set.
+// The Auspice demo: 20 tips dated 2019-12 to 2022-01 (nextstrain:num_date).
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const settle = () => sleep(1800);
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const byId = (id) => document.getElementById(id);
+    const shown = (el) => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0;
+    const tips = () => [...document.querySelectorAll('#p svg.aptx-tree g.node')].map((g) => g.__data__).filter((d) => d && !d.children && !d._children);
+    const dateOf = (d) => Number((d.properties || []).find((p) => p.ref === 'nextstrain:num_date').value);
+    const move = async (id, step, release) => { const s = byId(id); s.value = String(step);
+        s.dispatchEvent(new Event('input', {bubbles: true})); if (release !== false) { s.dispatchEvent(new Event('change', {bubbles: true})); } await settle(); };
+    const launch = async (name, text) => { document.getElementById('p').innerHTML = '';
+        const v = archaeopteryx.launch('#p', archaeopteryx.parseTrees(name, text), {}); await v.ready; await settle(); return v; };
+    try {
+        const text = await (await fetch('../../docs/data/nextstrain-ncov.json')).text();
+        await launch('nextstrain-ncov.json', text);
+        const all = tips().map(dateOf).sort((a, b) => a - b);
+        check('the fixture: 20 dated tips', all.length === 20 && all[0] < 2020.1 && all[19] > 2022, all.length + ': ' + all[0] + ' .. ' + all[19]);
+        check('the Dates group is shown, both sliders at the ends', byId('date_filter').style.display !== 'none' && byId('date_from_s').value === '0' && byId('date_to_s').value === '1000',
+            byId('date_from_s').value + ' ' + byId('date_to_s').value);
+        const readout = () => byId('date_filter_readout').textContent;
+        check('the readout names the whole range as days', /^2019-\d\d-\d\d to 2022-\d\d-\d\d$/.test(readout()), readout());
+        const mid = all[0] + (all[19] - all[0]) * 0.5;
+        await move('date_from_s', 500);
+        const later = tips().map(dateOf);
+        const want = all.filter((v) => v >= mid - 0.002);
+        check('From at the middle: exactly the tips dated from there on', later.length === want.length && later.every((v) => v >= mid - 0.002) && later.length > 0 && later.length < 20,
+            later.length + ' shown, ' + want.length + ' expected');
+        check('... Show Only Matches is ticked, and the chip counts them', byId('so_only_cb').checked && new RegExp('^' + want.length + ' of 20 tips shown').test((document.querySelector('#p .aptx-filter-chip') || {textContent: ''}).textContent));
+        check('... Search B asks a range of the date field', byId('sfs1').selectedOptions[0].textContent === 'nextstrain:num_date' && byId('sms1').value === 'range'
+            && Math.abs(Number(byId('sf1').value) - mid) < 0.003 && Number(byId('sv2_1').value) >= all[19], byId('sf1').value + ' .. ' + byId('sv2_1').value);
+        check('... Search A is left alone', byId('sf0').value === '');
+        check('... the readout starts in ' + forester.decimalYearToIsoDate(mid).slice(0, 7), readout().slice(0, 7) === forester.decimalYearToIsoDate(mid).slice(0, 7), readout());
+        await move('date_to_s', 300);
+        check('To dragged below From: From gives way, both at 300', byId('date_from_s').value === '300' && byId('date_to_s').value === '300', byId('date_from_s').value + ' ' + byId('date_to_s').value);
+        await move('date_from_s', 0); await move('date_to_s', 250);
+        const early = tips().map(dateOf); const cut = all[0] + (all[19] - all[0]) * 0.25;
+        const wantEarly = all.filter((v) => v <= cut + 0.002);
+        check('To at a quarter: exactly the tips dated up to there', early.length === wantEarly.length && early.every((v) => v <= cut + 0.002) && early.length > 0, early.length + ' shown, ' + wantEarly.length + ' expected');
+        check('... the earliest tip, dated exactly at the From end, is in', early.includes(all[0]));
+        // a range typed into Search B moves the sliders
+        byId('sf1').value = String(all[0] + (all[19] - all[0]) * 0.4); byId('sv2_1').value = String(all[0] + (all[19] - all[0]) * 0.8);
+        byId('sf1').dispatchEvent(new KeyboardEvent('keyup', {key: '1', bubbles: true})); await settle();
+        check('a range typed into Search B moves the sliders (400, 800)', byId('date_from_s').value === '400' && byId('date_to_s').value === '800', byId('date_from_s').value + ' ' + byId('date_to_s').value);
+        // the whole range again clears what the sliders set
+        await move('date_from_s', 0); await move('date_to_s', 1000);
+        check('back to the whole range: Search B is cleared and every tip is shown', byId('sf1').value === '' && tips().length === 20, byId('sf1').value + ' | ' + tips().length);
+        // a search of the user's own in B is not cleared by the whole range
+        byId('sf1').value = 'England'; byId('sf1').dispatchEvent(new KeyboardEvent('keyup', {key: 'd', bubbles: true})); await settle();
+        await move('date_to_s', 1000);
+        check('a search of the user\'s own in Search B is left alone by the whole range', byId('sf1').value === 'England', byId('sf1').value);
+        // a tree without a numeric date field: no sliders
+        await launch('plain.nwk', '((A_2001:1,B_2002:1):1,(C_2003:1,D_2004:1):1,E_2005:2);');
+        check('a tree dated only by its tip names has no Dates group', !!byId('date_filter') && byId('date_filter').style.display === 'none');
+        check('forester.decimalYearToIsoDate: mid-day values and the ends of a year', forester.decimalYearToIsoDate(forester.tipDateToDecimalYear(2020, 2, 29)) === '2020-02-29'
+            && forester.decimalYearToIsoDate(2021) === '2021-01-01' && forester.decimalYearToIsoDate(2021.9999) === '2021-12-31' && forester.decimalYearToIsoDate('x') === null,
+            forester.decimalYearToIsoDate(forester.tipDateToDecimalYear(2020, 2, 29)) + ' ' + forester.decimalYearToIsoDate(2021) + ' ' + forester.decimalYearToIsoDate(2021.9999));
+    } catch (e) { check('the harness ran', false, e && e.stack ? e.stack : e); }
+    window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true;
+})();
+</script>

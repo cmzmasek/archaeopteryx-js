@@ -29,8 +29,8 @@
         + '</clade></phylogeny></phyloxml>';
     const byId = (id) => document.getElementById(id);
     const drawn = () => [...document.querySelectorAll('#p svg.aptx-tree g.node')].map((g) => g.__data__).filter((d) => d && !d.children && !d._children).map((d) => d.name).sort().join(' ');
-    // a legend row's count: the text whose <title> starts "show only"
-    const counts = () => [...document.querySelectorAll('#p svg.aptx-tree text')].filter((t) => t.querySelector('title') && /^show only /.test(t.querySelector('title').textContent));
+    // a legend row's count: the transparent rect over it, whose <title> starts "show only"
+    const counts = () => [...document.querySelectorAll('#p svg.aptx-tree rect')].filter((t) => t.querySelector('title') && /^show only /.test(t.querySelector('title').textContent));
     const countFor = (label) => counts().find((t) => t.querySelector('title').textContent.endsWith('with "' + label + '"'));
     const click = async (el) => { el.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true, view: window}));
         el.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, view: window})); await settle(); };
@@ -63,7 +63,7 @@
             await click(cow);
             const got = drawn();
             out.push('   Cow row shows: ' + got + '   search: ' + byId('sf0').value);
-            check('Cow: exactly the tips of that row, as the legend counted them', got.split(' ').length === Number(cow.firstChild.nodeValue), got + ' vs count ' + cow.firstChild.nodeValue);
+            check('Cow: exactly the tips of that row, as the legend counted them', got.split(' ').length === Number(/the (\d+) tips/.exec(cow.querySelector('title').textContent)[1]), got);
             byId('so_only_cb').click(); await settle();
         } else { check('a Cow row is offered', false); }
         const odd = counts().find((t) => /A\.B/.test(t.querySelector('title').textContent));

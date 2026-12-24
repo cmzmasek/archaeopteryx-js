@@ -78,6 +78,7 @@ const CASES = {
     'events_source_not_colored': [''],
     'reps_button': [''],
     'legend_show_only': [''],
+    'date_slider': [''],
     'autohide_tiebreak': [''],
     'crowding': [''],
     'zero_labels': [''],

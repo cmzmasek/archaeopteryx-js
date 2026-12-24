@@ -11844,6 +11844,26 @@
         return year + ((tipDateDayOfYear(year, month, day) - 0.5) / len);
     };
 
+    // The calendar day a decimal year falls in, as YYYY-MM-DD: the way back
+    // from tipDateToDecimalYear, which puts a day at its middle. null for
+    // what is not a finite number.
+    forester.decimalYearToIsoDate = function (decimalYear) {
+        let y = Number(decimalYear);
+        if (decimalYear === null || decimalYear === '' || !isFinite(y)) {
+            return null;
+        }
+        let year = Math.floor(y);
+        let len = tipDateYearLength(year);
+        let doy = Math.min(len, Math.floor((y - year) * len) + 1);
+        let month = 1;
+        while (month < 12 && doy > tipDateMonthLength(year, month)) {
+            doy -= tipDateMonthLength(year, month);
+            ++month;
+        }
+        let two = function (n) { return (n < 10 ? '0' : '') + n; };
+        return (year < 0 ? '-' : '') + String(Math.abs(year)).padStart(4, '0') + '-' + two(month) + '-' + two(doy);
+    };
+
     // A full date, validated (an impossible one like 2021-13-40 or Feb 30 is
     // not a date). The RANGE is the whole day the label names.
     function tipDateFromYmd(year, month, day, matched, format, ambiguous) {

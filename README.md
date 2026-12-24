@@ -811,7 +811,10 @@ subtree's tips shown). Deleting a subtree is not offered
 while tips are taken out. A click on the count of a legend row is a shortcut
 to it: Search A is set to find exactly that row's tips (every spelling the
 legend folded into the row, as a regular expression) and the switch is turned
-on. A search without a hit hides nothing, and a note
+on. On a tree with a numeric date field (a metadata field named `num_date`,
+as Auspice and TreeTime trees carry) two sliders under **Dates**, From and To,
+do the same for a span of time: a move sets Search B to a range of that field,
+and the whole range clears it again. A search without a hit hides nothing, and a note
 in the chip's place says so ("No tip matches: all 17 shown"); a downloaded
 picture leaves the note out. A shared view carries it as `onlyMatches`.
 

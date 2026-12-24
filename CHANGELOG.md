@@ -14,6 +14,13 @@ users see a change only when a version is cut.
   ("human" and "Homo sapiens" under Human), so the search names every spelling
   the tree holds for it, whole value. For metadata fields; a taxonomy or
   sequence field's legend and the "no value" row do not offer it.
+- **Date sliders.** On a tree with a numeric date field (a metadata field
+  named `num_date`, as an Auspice or TreeTime tree carries) the Search &
+  Filter section has two sliders, From and To, with the range read out as
+  days. A move sets Search B to a range of that field and turns Show Only
+  Matches on; the whole range clears what the sliders set, and a range typed
+  into Search B moves them. A tree dated only by its tip names has none.
+  `forester.decimalYearToIsoDate` is new.
 - **A demo for the Auspice mutations reader**: "Nextstrain mutations (branch
   events)", the synthetic Nextstrain tree with mutations on the branches that
   found its clades (`docs/data/nextstrain-mutations.json`, written by
