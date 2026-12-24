@@ -7,6 +7,12 @@ users see a change only when a version is cut.
 
 ## Unreleased
 
+### Added
+- **A demo for the Auspice mutations reader**: "Nextstrain mutations (branch
+  events)", the synthetic Nextstrain tree with mutations on the branches that
+  found its clades (`docs/data/nextstrain-mutations.json`, written by
+  `test/make_auspice_mutations_demo.js`).
+
 ### Changed
 - **The search field menu has a row to itself**, so a field's name is read in
   full ("Branch Events", most metadata fields); the match menu moved up beside

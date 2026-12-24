@@ -32,6 +32,7 @@ JSON box takes the others) and shows the exact config JSON to copy into your
 own `launch()` call.
 
 * [Auspice / Nextstrain JSON (Time | Div, Clock plot)](https://cmzmasek.github.io/archaeopteryx-js/demo.html?tree=auspice)
+* [Nextstrain mutations, read as branch events](https://cmzmasek.github.io/archaeopteryx-js/demo.html?tree=auspice_mutations)
 * [Swine H1 HA1 + alignment (Nexus; Clock plot from the years in the names)](https://cmzmasek.github.io/archaeopteryx-js/demo.html?tree=swh1)
 * [BEAST annotations (Nexus)](https://cmzmasek.github.io/archaeopteryx-js/demo.html?tree=beast)
 * [Flavivirus mature peptides (10 trees)](https://cmzmasek.github.io/archaeopteryx-js/demo.html?tree=flavivirus)
