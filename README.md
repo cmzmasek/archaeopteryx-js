@@ -814,7 +814,9 @@ legend folded into the row, as a regular expression) and the switch is turned
 on. On a tree with a numeric date field (a metadata field named `num_date`,
 as Auspice and TreeTime trees carry) two sliders under **Dates**, From and To,
 do the same for a span of time: a move sets Search B to a range of that field,
-and the whole range clears it again. A search without a hit hides nothing, and a note
+and the whole range clears it again. Both shortcuts untick Inverse, and where
+the other search box holds a search they set Combine to A AND B, so the two
+narrow each other. A search without a hit hides nothing, and a note
 in the chip's place says so ("No tip matches: all 17 shown"); a downloaded
 picture leaves the note out. A shared view carries it as `onlyMatches`.
 

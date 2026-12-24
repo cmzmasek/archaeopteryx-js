@@ -3098,8 +3098,9 @@ function (root, d3, forester, phyloXml) {
             // exactly that row's tips and turns Show Only Matches on, so the chip,
             // the note, the files and the way back are the filter's own.
             // A row dimmed by the filter in force is offered too: that is how one goes from one value to the next.
-            let ask = r.noValue ? null : legendRowSearch(vis, r.value);
-            if (ask) {
+            // Whether it is offered is asked cheaply here (this runs at every redraw);
+            // the search itself, a walk of the whole tree, is built at the click.
+            if (!r.noValue && legendRowField(vis, r.value)) {
                 // a transparent rect over the count, as the colour rows have over
                 // their swatch: the number's own text stays just the number
                 let countW = legendTextWidth(String(r.count), rowFont);
@@ -3114,7 +3115,7 @@ function (root, d3, forester, phyloXml) {
                     })
                     .on('click', function (event) {
                         event.stopPropagation();
-                        showOnlyLegendRow(ask);
+                        showOnlyLegendRow(legendRowSearch(vis, r.value));
                     })
                     .append('title')
                     .text('show only the ' + (r.dim || r.count < 1 ? 'tips' : r.count === 1 ? 'tip' : r.count.toLocaleString() + ' tips') + ' with "' + r.text + '"');
@@ -3130,18 +3131,24 @@ function (root, d3, forester, phyloXml) {
     // ("human", "Homo sapiens" under Human), so the search names every
     // spelling the tree holds for it, whole value, as a regular expression;
     // a number is asked for by value.
-    function legendRowSearch(vis, value) {
+    // The search field a legend row's click would ask, or null where none is offered
+    function legendRowField(vis, value) {
         if (!vis || vis.kind !== 'property' || !vis.ref || !_treeData) {
             return null;
         }
         let field = _searchFields.find(function (f) {
             return f.label === vis.ref && typeof f.extract === 'function';
         });
+        return (field && (!field.numeric || isFinite(Number(value)))) ? field : null;
+    }
+
+    function legendRowSearch(vis, value) {
+        let field = legendRowField(vis, value);
         if (!field) {
             return null;
         }
         if (field.numeric) {
-            return isFinite(Number(value)) ? {field: field.label, mode: 'eq', value: String(value)} : null;
+            return {field: field.label, mode: 'eq', value: String(value)};
         }
         let spellings = readWholeTree(function () {
             let seen = new Set();
@@ -3162,14 +3169,31 @@ function (root, d3, forester, phyloXml) {
             return null;
         }
         let escaped = spellings.map(function (t) {
-            return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            // a run of blanks as \s+: the search folds blanks in what is typed, not in the value
+            return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
         });
         return {field: field.label, mode: 'regex',
             value: '^\\s*' + (escaped.length === 1 ? escaped[0] : '(?:' + escaped.join('|') + ')') + '\\s*$'};
     }
 
     function showOnlyLegendRow(ask) {
+        if (!ask) {
+            return;
+        }
         applySearchState(0, ask);
+        showOnlyBySearch();
+    }
+
+    // What a legend row's click and the date sliders share once their search box
+    // is set: they SHOW ONLY what they name. So Inverse is unticked (it would show
+    // the opposite), and where the other box holds a search too the two narrow
+    // each other: "independent" would show the tips of either.
+    function showOnlyBySearch() {
+        _state.searchNegateResult = false;
+        setCheckboxValue(SEARCH_OPTIONS_NEGATE_RES_CB, false);
+        if (getValue(SEARCH_COMBINE_SELECT) === 'independent') {
+            setValue(SEARCH_COMBINE_SELECT, 'and');
+        }
         _state.searchShowOnlyMatches = true;
         setCheckboxValue(SEARCH_OPTIONS_ONLY_MATCHES_CB, true);
         runSearches();
@@ -18216,9 +18240,7 @@ function (root, d3, forester, phyloXml) {
         applySearchState(1, {field: _dateFilter.field.label, mode: 'range',
             value: String(+(dateOfStep(from) - pad).toFixed(6)),
             value2: String(+(dateOfStep(to) + pad).toFixed(6))});
-        _state.searchShowOnlyMatches = true;
-        setCheckboxValue(SEARCH_OPTIONS_ONLY_MATCHES_CB, true);
-        runSearches();
+        showOnlyBySearch();
     }
 
     // The hits are in: Show Only Matches narrows the view to them, and where

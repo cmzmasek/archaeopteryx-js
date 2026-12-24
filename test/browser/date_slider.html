@@ -64,6 +64,20 @@
         byId('sf1').value = 'England'; byId('sf1').dispatchEvent(new KeyboardEvent('keyup', {key: 'd', bubbles: true})); await settle();
         await move('date_to_s', 1000);
         check('a search of the user\'s own in Search B is left alone by the whole range', byId('sf1').value === 'England', byId('sf1').value);
+        // Inverse left ticked: a move unticks it and shows the range, not its opposite
+        byId('sf1').value = ''; byId('sf1').dispatchEvent(new KeyboardEvent('keyup', {key: 'x', bubbles: true})); await settle();
+        byId('so_neg_cb').click(); await settle();
+        await move('date_from_s', 500);
+        const inv = tips().map(dateOf);
+        check('with Inverse ticked: a move unticks it and shows the tips from there on', !byId('so_neg_cb').checked && inv.length === want.length && inv.every((v) => v >= mid - 0.002), inv.length + ' inverse ' + byId('so_neg_cb').checked);
+        // a search in A and the sliders narrow each other
+        await move('date_from_s', 0);
+        byId('sf0').value = 'India'; byId('sf0').dispatchEvent(new KeyboardEvent('keyup', {key: 'a', bubbles: true})); await settle();
+        const withA = tips().length;
+        await move('date_from_s', 500);
+        const both = tips().map(dateOf);
+        check('with a search in A: the two narrow each other, Combine is A AND B', byId('scmb').value === 'and' && both.length > 0 && both.length < want.length && both.length <= withA && both.every((v) => v >= mid - 0.002),
+            both.length + ' of A ' + withA + ' and dates ' + want.length + ', combine ' + byId('scmb').value);
         // a tree without a numeric date field: no sliders
         await launch('plain.nwk', '((A_2001:1,B_2002:1):1,(C_2003:1,D_2004:1):1,E_2005:2);');
         check('a tree dated only by its tip names has no Dates group', !!byId('date_filter') && byId('date_filter').style.display === 'none');

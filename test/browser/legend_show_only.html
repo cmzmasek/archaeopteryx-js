@@ -25,7 +25,7 @@
     const xml = '<?xml version="1.0" encoding="UTF-8"?><phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade>'
         + '<clade><branch_length>1</branch_length>' + tip('h1', 'Human') + tip('h2', 'human') + tip('h3', 'Homo sapiens') + tip('p1', 'Swine') + '</clade>'
         + '<clade><branch_length>1</branch_length>' + tip('h4', 'Human') + tip('p2', 'Swine') + tip('p3', 'Swine') + tip('c1', 'Cow') + '</clade>'
-        + '<clade><branch_length>1</branch_length>' + tip('c2', 'Cow (calf)') + tip('x1', '') + tip('q1', 'A.B (x)') + tip('q2', 'A.B (x)') + tip('r1', 'Humanoid') + tip('r3', 'Nonhuman') + tip('r2', 'AxB (x)') + '</clade>'
+        + '<clade><branch_length>1</branch_length>' + tip('c2', 'Cow (calf)') + tip('x1', '') + tip('q1', 'A.B (x)') + tip('q2', 'A.B (x)') + tip('r1', 'Humanoid') + tip('r3', 'Nonhuman') + tip('r2', 'AxB (x)') + tip('d1', 'Fruit  bat') + tip('d2', 'Fruit  bat') + '</clade>'
         + '</clade></phylogeny></phyloxml>';
     const byId = (id) => document.getElementById(id);
     const drawn = () => [...document.querySelectorAll('#p svg.aptx-tree g.node')].map((g) => g.__data__).filter((d) => d && !d.children && !d._children).map((d) => d.name).sort().join(' ');
@@ -39,7 +39,7 @@
         const v = archaeopteryx.launch('#p', archaeopteryx.parseTrees('hosts.xml', xml), {});
         await v.ready; await settle();
         const all = drawn();
-        check('the fixture: fifteen tips, coloured by Host', all.split(' ').length === 15 && /host/i.test(byId('lcs_menu') ? byId('lcs_menu').selectedOptions[0].textContent : ''), all);
+        check('the fixture: seventeen tips, coloured by Host', all.split(' ').length === 17 && /host/i.test(byId('lcs_menu') ? byId('lcs_menu').selectedOptions[0].textContent : ''), all);
         const titles = counts().map((t) => t.querySelector('title').textContent);
         out.push('   offered: ' + titles.join(' | '));
         check('every row with a value offers it, by its count', titles.length >= 4 && !!countFor('Human') && !!countFor('Pig'), titles.length);
@@ -47,9 +47,9 @@
             countFor('Human') && countFor('Human').querySelector('title').textContent);
         await click(countFor('Human'));
         check('Human: the four tips of the row, whatever their spelling, and not the tip whose host only starts or ends so (Humanoid, Nonhuman)', drawn() === 'h1 h2 h3 h4', drawn());
-        check('... Show Only Matches is ticked, and the chip says 4 of 15', byId('so_only_cb').checked && /4 of 15 tips shown/.test(chip()), chip());
+        check('... Show Only Matches is ticked, and the chip says 4 of 17', byId('so_only_cb').checked && /4 of 17 tips shown/.test(chip()), chip());
         check('... Search A holds the field, the regex mode and every spelling', byId('sfs0').selectedOptions[0].textContent === 'data:host' && byId('sms0').value === 'regex'
-            && /Homo sapiens/.test(byId('sf0').value) && /[Hh]uman/.test(byId('sf0').value), byId('sf0').value);
+            && /Homo\\s\+sapiens/.test(byId('sf0').value) && /[Hh]uman/.test(byId('sf0').value), byId('sf0').value);
         // under the filter the legend describes the tips shown (the filter's own rule): one row
         check('filtered: the legend lists the row shown, and nothing else to pick', counts().length === 1 && !!countFor('Human'), counts().length);
         byId('so_only_cb').click(); await settle();
@@ -70,6 +70,22 @@
         check('a value with regex characters is offered', !!odd);
         if (odd) { await click(odd);
             check('... and finds its two tips, the characters taken literally', drawn() === 'q1 q2', drawn() + '   ' + byId('sf0').value); }
+        // a value with two blanks in a row: the search folds blanks in the query, so the row asks \s+
+        byId('so_only_cb').click(); await settle();
+        const bat = counts().find((t) => /Fruit/.test(t.querySelector('title').textContent));
+        check('a value with two blanks in a row is offered', !!bat);
+        if (bat) { await click(bat); check('... and finds its two tips', drawn() === 'd1 d2', drawn() + '   ' + byId('sf0').value); }
+        // Inverse left ticked from an earlier search: the click shows the row, not its opposite
+        byId('so_only_cb').click(); await settle();
+        byId('so_neg_cb').click(); await settle();
+        await click(countFor('Pig'));
+        check('with Inverse ticked: the click unticks it and shows the row', drawn() === 'p1 p2 p3' && !byId('so_neg_cb').checked, drawn() + ' inverse ' + byId('so_neg_cb').checked);
+        // a search in B and the click narrow each other
+        byId('so_only_cb').click(); await settle();
+        byId('sf0').value = ''; byId('sf0').dispatchEvent(new KeyboardEvent('keyup', {key: 'x', bubbles: true}));
+        byId('sf1').value = 'h1'; byId('sf1').dispatchEvent(new KeyboardEvent('keyup', {key: '1', bubbles: true})); await settle();
+        await click(countFor('Human'));
+        check('with a search in B: the two narrow each other (h1 alone), Combine is A AND B', drawn() === 'h1' && byId('scmb').value === 'and', drawn() + ' combine ' + byId('scmb').value);
         // the "no value" row offers nothing
         const noValueTitles = counts().filter((t) => /no value/i.test(t.querySelector('title').textContent));
         check('the no-value row offers nothing', noValueTitles.length === 0);
