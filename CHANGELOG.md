@@ -8,6 +8,12 @@ users see a change only when a version is cut.
 ## Unreleased
 
 ### Added
+- **Show only one legend row's tips.** A click on a row's count in a Color or
+  Shape legend asks Search A for exactly that row's tips and turns Show Only
+  Matches on; the chip brings the rest back. A row is a group of spellings
+  ("human" and "Homo sapiens" under Human), so the search names every spelling
+  the tree holds for it, whole value. For metadata fields; a taxonomy or
+  sequence field's legend and the "no value" row do not offer it.
 - **A demo for the Auspice mutations reader**: "Nextstrain mutations (branch
   events)", the synthetic Nextstrain tree with mutations on the branches that
   found its clades (`docs/data/nextstrain-mutations.json`, written by

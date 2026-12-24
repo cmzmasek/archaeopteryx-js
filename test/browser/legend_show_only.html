@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8"><title>a legend row's count shows only that row's tips</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// Christian, 2026-12-23: "do 3, 4, and 5" (5: the filter follow-ups; a legend row's "show only this value").
+// A click on a row's COUNT asks Search A for exactly that row's tips and turns Show Only Matches on. A row is a
+// group of spellings (the legend folds "human", "Homo sapiens" and "Human" into Human), so the search names
+// every spelling the tree holds, whole value: "Human (vaccinated)" is another row and must stay out.
+// (The legend's own folding names Swine "Pig" and puts "Cow (calf)" under Cow.)
+//   Host: h1 Human, h2 human, h3 Homo sapiens, h4 Human   p1..p3 Swine   c1 Cow   c2 "Cow (calf)"   x1 (none)   q1 q2 "A.B (x)"   r1 Humanoid   r2 "AxB (x)" (what an unescaped dot would take for A.B)
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const settle = () => sleep(1800);
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const tip = (n, host) => '<clade><name>' + n + '</name><branch_length>1</branch_length>'
+        + (host ? '<property ref="data:host" datatype="xsd:string" applies_to="node">' + host + '</property>' : '') + '</clade>';
+    const xml = '<?xml version="1.0" encoding="UTF-8"?><phyloxml xmlns="http://www.phyloxml.org"><phylogeny rooted="true"><clade>'
+        + '<clade><branch_length>1</branch_length>' + tip('h1', 'Human') + tip('h2', 'human') + tip('h3', 'Homo sapiens') + tip('p1', 'Swine') + '</clade>'
+        + '<clade><branch_length>1</branch_length>' + tip('h4', 'Human') + tip('p2', 'Swine') + tip('p3', 'Swine') + tip('c1', 'Cow') + '</clade>'
+        + '<clade><branch_length>1</branch_length>' + tip('c2', 'Cow (calf)') + tip('x1', '') + tip('q1', 'A.B (x)') + tip('q2', 'A.B (x)') + tip('r1', 'Humanoid') + tip('r3', 'Nonhuman') + tip('r2', 'AxB (x)') + '</clade>'
+        + '</clade></phylogeny></phyloxml>';
+    const byId = (id) => document.getElementById(id);
+    const drawn = () => [...document.querySelectorAll('#p svg.aptx-tree g.node')].map((g) => g.__data__).filter((d) => d && !d.children && !d._children).map((d) => d.name).sort().join(' ');
+    // a legend row's count: the text whose <title> starts "show only"
+    const counts = () => [...document.querySelectorAll('#p svg.aptx-tree text')].filter((t) => t.querySelector('title') && /^show only /.test(t.querySelector('title').textContent));
+    const countFor = (label) => counts().find((t) => t.querySelector('title').textContent.endsWith('with "' + label + '"'));
+    const click = async (el) => { el.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true, view: window}));
+        el.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, view: window})); await settle(); };
+    const chip = () => { const c = document.querySelector('#p .aptx-filter-chip'); return c ? c.textContent : ''; };
+    try {
+        const v = archaeopteryx.launch('#p', archaeopteryx.parseTrees('hosts.xml', xml), {});
+        await v.ready; await settle();
+        const all = drawn();
+        check('the fixture: fifteen tips, coloured by Host', all.split(' ').length === 15 && /host/i.test(byId('lcs_menu') ? byId('lcs_menu').selectedOptions[0].textContent : ''), all);
+        const titles = counts().map((t) => t.querySelector('title').textContent);
+        out.push('   offered: ' + titles.join(' | '));
+        check('every row with a value offers it, by its count', titles.length >= 4 && !!countFor('Human') && !!countFor('Pig'), titles.length);
+        check('the wording counts the tips: "show only the 4 tips with "Human""', !!countFor('Human') && countFor('Human').querySelector('title').textContent === 'show only the 4 tips with "Human"',
+            countFor('Human') && countFor('Human').querySelector('title').textContent);
+        await click(countFor('Human'));
+        check('Human: the four tips of the row, whatever their spelling, and not the tip whose host only starts or ends so (Humanoid, Nonhuman)', drawn() === 'h1 h2 h3 h4', drawn());
+        check('... Show Only Matches is ticked, and the chip says 4 of 15', byId('so_only_cb').checked && /4 of 15 tips shown/.test(chip()), chip());
+        check('... Search A holds the field, the regex mode and every spelling', byId('sfs0').selectedOptions[0].textContent === 'data:host' && byId('sms0').value === 'regex'
+            && /Homo sapiens/.test(byId('sf0').value) && /[Hh]uman/.test(byId('sf0').value), byId('sf0').value);
+        // under the filter the legend describes the tips shown (the filter's own rule): one row
+        check('filtered: the legend lists the row shown, and nothing else to pick', counts().length === 1 && !!countFor('Human'), counts().length);
+        byId('so_only_cb').click(); await settle();
+        await click(countFor('Pig'));
+        check('then Pig (the legend\'s name for Swine): its three tips', drawn() === 'p1 p2 p3', drawn());
+        // back to all
+        byId('so_only_cb').click(); await settle();
+        check('the switch off: every tip again', drawn() === all, drawn());
+        const cow = countFor('Cow');
+        if (cow) {
+            await click(cow);
+            const got = drawn();
+            out.push('   Cow row shows: ' + got + '   search: ' + byId('sf0').value);
+            check('Cow: exactly the tips of that row, as the legend counted them', got.split(' ').length === Number(cow.firstChild.nodeValue), got + ' vs count ' + cow.firstChild.nodeValue);
+            byId('so_only_cb').click(); await settle();
+        } else { check('a Cow row is offered', false); }
+        const odd = counts().find((t) => /A\.B/.test(t.querySelector('title').textContent));
+        check('a value with regex characters is offered', !!odd);
+        if (odd) { await click(odd);
+            check('... and finds its two tips, the characters taken literally', drawn() === 'q1 q2', drawn() + '   ' + byId('sf0').value); }
+        // the "no value" row offers nothing
+        const noValueTitles = counts().filter((t) => /no value/i.test(t.querySelector('title').textContent));
+        check('the no-value row offers nothing', noValueTitles.length === 0);
+    } catch (e) { check('the harness ran', false, e && e.stack ? e.stack : e); }
+    window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true;
+})();
+</script>

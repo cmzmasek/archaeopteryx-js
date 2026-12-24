@@ -3082,16 +3082,84 @@ function (root, d3, forester, phyloXml) {
             if (r.dim && (r.noValue || kind !== 'color')) {
                 label.append('title').text(LEGEND_HIDDEN_ONLY_TIP);   // a colour row says it on its hit area
             }
-            g.append('text')
+            let count = g.append('text')
                 .attr('x', x + width - PAD).attr('y', baseline)
                 .style('text-anchor', 'end')
                 .style('font', rowFont)
                 .style('fill', ink)
                 .style('fill-opacity', r.dim ? LEGEND_DIM_OPACITY : 0.55)
                 .text(r.count);
+            // SHOW ONLY THIS VALUE: a click on a row's count asks the search for
+            // exactly that row's tips and turns Show Only Matches on, so the chip,
+            // the note, the files and the way back are the filter's own.
+            // A row dimmed by the filter in force is offered too: that is how one goes from one value to the next.
+            let ask = r.noValue ? null : legendRowSearch(vis, r.value);
+            if (ask) {
+                count.style('cursor', 'pointer')
+                    .on('mousedown', function (event) {
+                        event.stopPropagation();   // not a drag of the legend
+                    })
+                    .on('click', function (event) {
+                        event.stopPropagation();
+                        showOnlyLegendRow(ask);
+                    })
+                    .append('title')
+                    .text('show only the ' + (r.dim || r.count < 1 ? 'tips' : r.count === 1 ? 'tip' : r.count.toLocaleString() + ' tips') + ' with "' + r.text + '"');
+            }
         });
 
         return height;
+    }
+
+    // The search that finds exactly one legend row's tips, or null where the
+    // search has no field for what the legend shows (a taxonomy or sequence
+    // slot; a clade rank). A row is a GROUP: spellings folded together
+    // ("human", "Homo sapiens" under Human), so the search names every
+    // spelling the tree holds for it, whole value, as a regular expression;
+    // a number is asked for by value.
+    function legendRowSearch(vis, value) {
+        if (!vis || vis.kind !== 'property' || !vis.ref || !_treeData) {
+            return null;
+        }
+        let field = _searchFields.find(function (f) {
+            return f.label === vis.ref && typeof f.extract === 'function';
+        });
+        if (!field) {
+            return null;
+        }
+        if (field.numeric) {
+            return isFinite(Number(value)) ? {field: field.label, mode: 'eq', value: String(value)} : null;
+        }
+        let spellings = readWholeTree(function () {
+            let seen = new Set();
+            forester.preOrderTraversalAll(_treeData, function (nd) {
+                if (forester.visualizationNodeValue(nd, vis) === value) {
+                    field.extract(nd).forEach(function (raw) {
+                        // of several values on one node only those of this row
+                        let one = {properties: [{ref: vis.ref, value: raw, applies_to: 'node'}]};
+                        if (forester.visualizationNodeValue(one, vis) === value) {
+                            seen.add(String(raw).trim());
+                        }
+                    });
+                }
+            });
+            return Array.from(seen).sort();
+        });
+        if (spellings.length === 0) {
+            return null;
+        }
+        let escaped = spellings.map(function (t) {
+            return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        });
+        return {field: field.label, mode: 'regex',
+            value: '^\\s*' + (escaped.length === 1 ? escaped[0] : '(?:' + escaped.join('|') + ')') + '\\s*$'};
+    }
+
+    function showOnlyLegendRow(ask) {
+        applySearchState(0, ask);
+        _state.searchShowOnlyMatches = true;
+        setCheckboxValue(SEARCH_OPTIONS_ONLY_MATCHES_CB, true);
+        runSearches();
     }
 
         function preciseRound(num, decimals) {

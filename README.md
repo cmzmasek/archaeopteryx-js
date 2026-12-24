@@ -808,7 +808,10 @@ phyloXML, Newick or Nexus download holds every tip; the TSV and FASTA
 downloads list the tips shown, and the Download menu says so. The heat map
 keeps the whole tree's columns and scale (in a subtree view: those of the
 subtree's tips shown). Deleting a subtree is not offered
-while tips are taken out. A search without a hit hides nothing, and a note
+while tips are taken out. A click on the count of a legend row is a shortcut
+to it: Search A is set to find exactly that row's tips (every spelling the
+legend folded into the row, as a regular expression) and the switch is turned
+on. A search without a hit hides nothing, and a note
 in the chip's place says so ("No tip matches: all 17 shown"); a downloaded
 picture leaves the note out. A shared view carries it as `onlyMatches`.
 

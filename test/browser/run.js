@@ -77,6 +77,7 @@ const CASES = {
     'search_branch_events': [''],
     'events_source_not_colored': [''],
     'reps_button': [''],
+    'legend_show_only': [''],
     'autohide_tiebreak': [''],
     'crowding': [''],
     'zero_labels': [''],
