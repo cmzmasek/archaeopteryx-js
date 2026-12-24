@@ -15,7 +15,7 @@ the panel's order, with the icon it draws and what it does. The words are
 the control's own tooltip, as the panel's cheat sheet lists them (the card
 button in the panel header, "Control panel: what each control does"); no
 row shows a live value. The panel draws a control only when the tree on view
-gives it something to do, so this is the union over the 27 demo trees of
+gives it something to do, so this is the union over the 28 demo trees of
 ``demo.html``, and the last column says which of them show the control.
 A control with two icons shows the one for what the next click will do. The
 Download section ends with the formats of the Download… button's menu, each with
@@ -206,13 +206,13 @@ Layout and display type
      - all demos
    * - Time
      - lay the tree out by TIME (each branch at its stated length in time; from the node dates where the tree arrived showing divergence)
-     - auspice, beast
+     - auspice, auspice\_mutations, beast
    * - Div
      - lay the tree out by DIVERGENCE (substitutions per site: as the tree records it, or on a BEAST tree each branch's time x its clock rate)
-     - auspice, beast
+     - auspice, auspice\_mutations, beast
    * - Clock plot
      - clock plot: each tip's date against its divergence from the root, with a line through the tips (its slope is the rate); a panel linked to the tree
-     - auspice, swh1, influenza
+     - auspice, auspice\_mutations, swh1, influenza
 
 Visualizations
 --------------
@@ -229,7 +229,7 @@ Visualizations
      - all demos but swh1, sarscov2, genome\_regions, alignment\_nt, genome\_alignment, alignment, sequence\_logo, dinosaur, ammonite, late\_cretaceous
    * - Shape
      - change the node shape by a field the tree carries
-     - auspice, beast, herpes\_dnapol, adenoviridae, clustergram, influenza, node\_data\_links, confidences, branch\_events, flu\_h5, circular, woese, flu\_h5n1\_seg3
+     - auspice, auspice\_mutations, beast, herpes\_dnapol, adenoviridae, clustergram, influenza, node\_data\_links, confidences, branch\_events, flu\_h5, circular, woese, flu\_h5n1\_seg3
 
 Display Data
 ------------
@@ -251,7 +251,7 @@ Display Data
      - flavivirus, caliciviridae\_500, adenoviridae, apaf, bcl2, node\_data\_links
    * - Sequence
      - to show/hide node sequence information
-     - all demos but auspice, beast, sarscov2, herpes\_dnapol, clustergram, dinosaur, ammonite, late\_cretaceous, bcl2, flu\_h5, circular, woese, flu\_h5n1\_seg3
+     - swh1, flavivirus, caliciviridae\_500, adenoviridae, apaf, genome\_regions, alignment\_nt, genome\_alignment, alignment, sequence\_logo, influenza, node\_data\_links, confidences, branch\_events
    * - Metadata
      - to show/hide the nodes' metadata (phyloXML properties: species, host, …) in their labels; Metadata fields… chooses which, and in what order
      - all demos but swh1, sarscov2, apaf, genome\_regions, alignment\_nt, genome\_alignment, alignment, sequence\_logo, dinosaur, ammonite, late\_cretaceous, bcl2
@@ -266,7 +266,7 @@ Display Data
      - all demos
    * - Int. Labels
      - to show/hide internal node labels
-     - auspice, flavivirus, sarscov2, caliciviridae\_500, adenoviridae, dinosaur, ammonite, late\_cretaceous, bcl2, flu\_h5, woese
+     - auspice, auspice\_mutations, flavivirus, sarscov2, caliciviridae\_500, adenoviridae, dinosaur, ammonite, late\_cretaceous, bcl2, flu\_h5, woese
 
 .. list-table::
    :header-rows: 1
@@ -288,12 +288,12 @@ Display Data
    * - Control
      - What it does
      - Shown for
+   * - Branch Events
+     - to show/hide branch events (e.g. mutations)
+     - auspice\_mutations, branch\_events
    * - Node Events
      - to show speciations and duplications as colored nodes (e.g. speciations green, duplications red)
      - bcl2
-   * - Branch Events
-     - to show/hide branch events (e.g. mutations)
-     - branch\_events
 
 .. rubric:: Options
 
@@ -330,7 +330,7 @@ Display Data
      - all demos but swh1, sarscov2, genome\_regions, alignment\_nt, genome\_alignment, alignment, sequence\_logo, dinosaur, ammonite, late\_cretaceous
    * - Heat Map
      - to show/hide a cell per tip and numeric field beside the tree, every column on one color scale; concentric rings in the circular layout (not in the unrooted one, where a column has no ring to be)
-     - auspice, clustergram, influenza, confidences
+     - auspice, auspice\_mutations, clustergram, influenza, confidences
    * - Domain Architectures
      - to show/hide the protein domain architectures beside the tips
      - flavivirus, apaf, node\_data\_links
@@ -342,19 +342,19 @@ Display Data
      - all demos
    * - Scale Axis
      - to show/hide a labeled distance axis from the root to the deepest tip (phylogram; rectangular and circular layouts)
-     - all demos but auspice, sarscov2, dinosaur, ammonite, late\_cretaceous
+     - all demos but auspice, auspice\_mutations, sarscov2, dinosaur, ammonite, late\_cretaceous
+   * - Scale Axis
+     - to show/hide the calendar time axis and node-age bars (a distance axis while the branches show divergence) (phylogram; rectangular and circular layouts)
+     - auspice, auspice\_mutations, sarscov2
    * - Scale Axis
      - to show/hide the geologic (ICS) time axis and node-age bars (a distance axis while the branches show divergence) (phylogram; rectangular and circular layouts)
      - dinosaur, ammonite, late\_cretaceous
-   * - Scale Axis
-     - to show/hide the calendar time axis and node-age bars (a distance axis while the branches show divergence) (phylogram; rectangular and circular layouts)
-     - auspice, sarscov2
    * - Scale Grid
      - to show/hide grid lines (rings, in circular) at the scale axis ticks
-     - all demos but auspice, sarscov2, dinosaur, ammonite, late\_cretaceous
+     - all demos but auspice, auspice\_mutations, sarscov2, dinosaur, ammonite, late\_cretaceous
    * - Scale Grid
      - to show/hide grid lines (rings, in circular) at the time axis's intervals or ticks
-     - auspice, sarscov2, dinosaur, ammonite, late\_cretaceous
+     - auspice, auspice\_mutations, sarscov2, dinosaur, ammonite, late\_cretaceous
 
 Domain Architectures
 --------------------
@@ -426,7 +426,7 @@ Heat Map
      - clustergram
    * - Reorder columns…
      - drag the columns into the order you want; doing so sets Manual
-     - auspice, clustergram, influenza, confidences
+     - auspice, auspice\_mutations, clustergram, influenza, confidences
 
 View & Tools
 ------------
@@ -491,10 +491,10 @@ View & Tools
      - all demos
    * - |midpoint|
      - re-root the tree: MAD or midpoint
-     - all demos but auspice, swh1, beast, sarscov2, caliciviridae\_500, adenoviridae, influenza, dinosaur, ammonite, late\_cretaceous, bcl2, branch\_events
+     - all demos but auspice, auspice\_mutations, swh1, beast, sarscov2, caliciviridae\_500, adenoviridae, influenza, dinosaur, ammonite, late\_cretaceous, bcl2, branch\_events
    * - |midpoint|
      - Time trees can't be re-rooted: their branch lengths are times measured from this root.
-     - auspice, beast, sarscov2, dinosaur, ammonite, late\_cretaceous
+     - auspice, auspice\_mutations, beast, sarscov2, dinosaur, ammonite, late\_cretaceous
    * - |midpoint|
      - This tree is marked as not re-rootable (rerootable="false").
      - caliciviridae\_500, adenoviridae, bcl2
@@ -520,16 +520,16 @@ Clades by rank
      - Shown for
    * - Rank
      - the taxonomic rank the clades are cut at, with how many taxa the tree names there and how many tips it places: by a tip's own taxonomy at that rank, a field named for the rank (Genus, family...), or the nearest ancestor annotated at it. A tip the file does not place does not vote
-     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
+     - auspice, auspice\_mutations, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
    * - Colorize subtrees
      - to paint the branches of every clade of one taxon at the chosen rank in that taxon's color (a tip the file does not place keeps its branch gray); the colors are listed in a legend
-     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
+     - auspice, auspice\_mutations, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
    * - Annotate clades
      - to mark every clade of one taxon at the chosen rank with its taxon's name and a bar beside the tips or a shaded box over the clade (the Marks choice below)
-     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
+     - auspice, auspice\_mutations, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
    * - Marks
      - how Annotate clades marks a clade: a bar beside the tips (an arc in the circular layout, a swatch at the mouth of the wedge in the unrooted one), or a shaded box under the tree from the clade's root to the tips (a sector in the radial layouts)
-     - auspice, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
+     - auspice, auspice\_mutations, flavivirus, caliciviridae\_500, adenoviridae, influenza, bcl2, confidences, branch\_events, flu\_h5, woese, flu\_h5n1\_seg3
 
 Sizes
 -----
@@ -833,10 +833,10 @@ reference and are to be checked like any draft.
      - all demos; with enableManualNodeSelection
    * - Reroot
      - re-root the tree on the branch above this node; when the new root would change the clade of an internal node that carries data, a warning says how many before anything changes
-     - all demos but auspice, beast, sarscov2, caliciviridae\_500, adenoviridae, dinosaur, ammonite, late\_cretaceous, bcl2, branch\_events
+     - all demos but auspice, auspice\_mutations, beast, sarscov2, caliciviridae\_500, adenoviridae, dinosaur, ammonite, late\_cretaceous, bcl2, branch\_events
    * - Reroot
      - Time trees can't be re-rooted: their branch lengths are times measured from this root.
-     - auspice, beast, sarscov2, dinosaur, ammonite, late\_cretaceous; with enableManualNodeSelection
+     - auspice, auspice\_mutations, beast, sarscov2, dinosaur, ammonite, late\_cretaceous; with enableManualNodeSelection
    * - Reroot
      - This tree is marked as not re-rootable (rerootable="false").
      - caliciviridae\_500, adenoviridae, bcl2

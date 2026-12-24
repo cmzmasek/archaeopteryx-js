@@ -259,10 +259,10 @@ Display Data
 
    * - Control
      - What it does
-   * - Node Events
-     - to show speciations and duplications as colored nodes (e.g. speciations green, duplications red)
    * - Branch Events
      - to show/hide branch events (e.g. mutations)
+   * - Node Events
+     - to show speciations and duplications as colored nodes (e.g. speciations green, duplications red)
 
 .. rubric:: Options
 
@@ -299,9 +299,9 @@ Display Data
    * - Scale Axis
      - to show/hide a labeled distance axis from the root to the deepest tip (phylogram; rectangular and circular layouts)
 
-       to show/hide the geologic (ICS) time axis and node-age bars (a distance axis while the branches show divergence) (phylogram; rectangular and circular layouts)
-
        to show/hide the calendar time axis and node-age bars (a distance axis while the branches show divergence) (phylogram; rectangular and circular layouts)
+
+       to show/hide the geologic (ICS) time axis and node-age bars (a distance axis while the branches show divergence) (phylogram; rectangular and circular layouts)
    * - Scale Grid
      - to show/hide grid lines (rings, in circular) at the scale axis ticks
 
