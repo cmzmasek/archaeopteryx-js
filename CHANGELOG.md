@@ -7,6 +7,12 @@ users see a change only when a version is cut.
 
 ## Unreleased
 
+### Fixed
+- **A search that finds very many nodes no longer holds the page.** On a
+  250,000-tip tree a search matching every tip blocked the page for close to
+  two minutes, and clearing it for as long again; now about 7 s and 1.5 s.
+  Older than 3.30.0. Trees of a few thousand tips never showed it.
+
 ## 3.30.0 — 2026-12-23
 
 ### Added

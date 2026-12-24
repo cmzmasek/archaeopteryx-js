@@ -5574,12 +5574,25 @@ function (root, d3, forester, phyloXml) {
     };
 
     // Clear `layer` down, or fill it up, to `count` children of `tag`.
+    // The count is read ONCE: asked again on every turn of the loops it cost
+    // the browser a walk over the children each time, and a search that
+    // found every tip of a 250,000-tip tree (a halo each) held the page for
+    // 109 s on the way in and 104 s on the way out (measured 2026-12-23).
     function sizeLayer(layer, tag, count) {
-        while (layer.childElementCount > count) {
+        let have = layer.childElementCount;
+        if (count === 0 && have > 0) {
+            layer.replaceChildren();
+            return layer.children;
+        }
+        for (; have > count; --have) {
             layer.lastChild.remove();
         }
-        while (layer.childElementCount < count) {
-            layer.appendChild(document.createElementNS(d3.namespaces.svg, tag));
+        if (have < count) {
+            let more = document.createDocumentFragment();
+            for (; have < count; ++have) {
+                more.appendChild(document.createElementNS(d3.namespaces.svg, tag));
+            }
+            layer.appendChild(more);
         }
         return layer.children;
     }
