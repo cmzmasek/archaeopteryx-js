@@ -23,8 +23,8 @@ users see a change only when a version is cut.
   `forester.decimalYearToIsoDate` is new.
   Both shortcuts, the legend click and the sliders, show only what they name:
   Inverse is unticked, and where the other search box holds a search too,
-  Combine goes from "independent" to "A AND B" so that the two narrow each
-  other.
+  Combine is set to "A AND B" (from "independent" or "A OR B") so that the
+  two narrow each other.
 - **A demo for the Auspice mutations reader**: "Nextstrain mutations (branch
   events)", the synthetic Nextstrain tree with mutations on the branches that
   found its clades (`docs/data/nextstrain-mutations.json`, written by

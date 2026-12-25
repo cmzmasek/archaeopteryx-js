@@ -94,6 +94,12 @@
         byId('sf1').value = 'h1'; byId('sf1').dispatchEvent(new KeyboardEvent('keyup', {key: '1', bubbles: true})); await settle();
         await click(countFor('Human'));
         check('with a search in B: the two narrow each other (h1 alone), Combine is A AND B', drawn() === 'h1' && byId('scmb').value === 'and', drawn() + ' combine ' + byId('scmb').value);
+        // a chosen "A OR B" gives way too (his word, 2026-12-25)
+        byId('so_only_cb').click(); await settle();
+        byId('sf1').value = 'p1'; byId('sf1').dispatchEvent(new KeyboardEvent('keyup', {key: '1', bubbles: true})); await settle();
+        byId('scmb').value = 'or'; byId('scmb').dispatchEvent(new Event('change', {bubbles: true})); await settle();
+        await click(countFor('Pig'));
+        check('with Combine on A OR B and a search in B: the click sets A AND B and narrows (p1 alone)', drawn() === 'p1' && byId('scmb').value === 'and', drawn() + ' combine ' + byId('scmb').value);
         // the "no value" row offers nothing
         const noValueTitles = counts().filter((t) => /no value/i.test(t.querySelector('title').textContent));
         check('the no-value row offers nothing', noValueTitles.length === 0);

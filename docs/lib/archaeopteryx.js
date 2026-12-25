@@ -3196,7 +3196,8 @@ function (root, d3, forester, phyloXml) {
     function showOnlyBySearch(own) {
         _state.searchNegateResult = false;
         setCheckboxValue(SEARCH_OPTIONS_NEGATE_RES_CB, false);
-        if (getValue(SEARCH_COMBINE_SELECT) === 'independent' && searchBoxCanMatch(1 - own)) {
+        // a chosen "A OR B" gives way as well (his word, 2026-12-25): it would show the tips of either
+        if (getValue(SEARCH_COMBINE_SELECT) !== 'and' && searchBoxCanMatch(1 - own)) {
             setValue(SEARCH_COMBINE_SELECT, 'and');
         }
         _state.searchShowOnlyMatches = true;
