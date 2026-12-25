@@ -80,6 +80,14 @@
         byId('so_neg_cb').click(); await settle();
         await click(countFor('Pig'));
         check('with Inverse ticked: the click unticks it and shows the row', drawn() === 'p1 p2 p3' && !byId('so_neg_cb').checked, drawn() + ' inverse ' + byId('so_neg_cb').checked);
+        check('with nothing in B the click leaves Combine alone', byId('scmb').value === 'independent', byId('scmb').value);
+        // a query in B that cannot match (a broken regular expression) does not empty the result
+        byId('so_only_cb').click(); await settle();
+        byId('sms1').value = 'regex'; byId('sms1').dispatchEvent(new Event('change', {bubbles: true}));
+        byId('sf1').value = '('; byId('sf1').dispatchEvent(new KeyboardEvent('keyup', {key: '(', bubbles: true})); await settle();
+        await click(countFor('Human'));
+        check('with a broken regular expression in B: the row is shown all the same, Combine left alone', drawn() === 'h1 h2 h3 h4' && byId('scmb').value === 'independent', drawn() + ' combine ' + byId('scmb').value);
+        byId('sms1').value = 'contains'; byId('sms1').dispatchEvent(new Event('change', {bubbles: true}));
         // a search in B and the click narrow each other
         byId('so_only_cb').click(); await settle();
         byId('sf0').value = ''; byId('sf0').dispatchEvent(new KeyboardEvent('keyup', {key: 'x', bubbles: true}));

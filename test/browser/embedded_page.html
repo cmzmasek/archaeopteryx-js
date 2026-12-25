@@ -18,6 +18,9 @@
     try {
         const btn = await until(() => frame.contentDocument.querySelector('.aptx-window-btn'), 20000);
         const win = frame.contentWindow, doc = frame.contentDocument;
+        // Wait for what is asked, not for a time: with five other cases running the tree
+        // took longer than a fixed pause (2026-12-24: this case passed only when run alone).
+        await until(() => doc.querySelectorAll('#phylogram1 svg.aptx-tree path').length > 10, 20000);
         await sleep(1500);
         const box = () => doc.getElementById('phylogram1').getBoundingClientRect();
         const W = win.innerWidth, H = win.innerHeight;
@@ -36,7 +39,9 @@
         // ?look=in / ?look=fill: stop here for a screenshot (SHOT=... cdp_run.js)
         const look = new URLSearchParams(location.search).get('look');
         if (look === 'in') { throw new Error('stopped for a look'); }
-        btn.click(); await sleep(2500);
+        btn.click();
+        await until(() => Math.abs(box().width - W) < 1 && Math.abs(box().height - H) < 1 && ours() === places.length, 15000);
+        await sleep(800);
         if (look === 'fill') { throw new Error('stopped for a look'); }
         const b = box();
         check('filled: the viewer covers the window', Math.abs(b.left) < 1 && Math.abs(b.top) < 1 && Math.abs(b.width - W) < 1 && Math.abs(b.height - H) < 1,
@@ -44,7 +49,9 @@
         check('filled: the viewer is on top everywhere, header and splitters included', ours() === places.length, ours() + ' of ' + places.length);
         check('filled: the button now leads back', btn.title === 'Back to the page (Esc)', btn.title);
 
-        btn.click(); await sleep(2500);
+        btn.click();
+        await until(() => Math.abs(box().width - before.width) < 1 && Math.abs(box().height - before.height) < 1 && raised() === 0, 15000);
+        await sleep(800);
         const a = box();
         check('back: the pane as before', Math.abs(a.width - before.width) < 1 && Math.abs(a.height - before.height) < 1
             && Math.abs(a.left - before.left) < 1 && Math.abs(a.top - before.top) < 1, [a.left, a.top, a.width, a.height].map(Math.round).join(' '));

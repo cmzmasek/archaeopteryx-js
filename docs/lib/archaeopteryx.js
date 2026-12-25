@@ -3181,17 +3181,22 @@ function (root, d3, forester, phyloXml) {
             return;
         }
         applySearchState(0, ask);
-        showOnlyBySearch();
+        showOnlyBySearch(0);
     }
 
     // What a legend row's click and the date sliders share once their search box
     // is set: they SHOW ONLY what they name. So Inverse is unticked (it would show
     // the opposite), and where the other box holds a search too the two narrow
     // each other: "independent" would show the tips of either.
-    function showOnlyBySearch() {
+    // `own` is the box the shortcut has just set (0 = A, 1 = B). Combine is
+    // touched only while the OTHER box asks something that can match: an empty
+    // box leaves the menu as it was (it is hidden then, and the change would
+    // wait unseen for the next search), and a query that cannot match (a broken
+    // regular expression, a word on a numeric field) would empty the result.
+    function showOnlyBySearch(own) {
         _state.searchNegateResult = false;
         setCheckboxValue(SEARCH_OPTIONS_NEGATE_RES_CB, false);
-        if (getValue(SEARCH_COMBINE_SELECT) === 'independent') {
+        if (getValue(SEARCH_COMBINE_SELECT) === 'independent' && searchBoxCanMatch(1 - own)) {
             setValue(SEARCH_COMBINE_SELECT, 'and');
         }
         _state.searchShowOnlyMatches = true;
@@ -18240,7 +18245,7 @@ function (root, d3, forester, phyloXml) {
         applySearchState(1, {field: _dateFilter.field.label, mode: 'range',
             value: String(+(dateOfStep(from) - pad).toFixed(6)),
             value2: String(+(dateOfStep(to) + pad).toFixed(6))});
-        showOnlyBySearch();
+        showOnlyBySearch(1);
     }
 
     // The hits are in: Show Only Matches narrows the view to them, and where
@@ -18285,6 +18290,20 @@ function (root, d3, forester, phyloXml) {
                 : input.dataset.baseTitle;
         }
         if (input2) input2.classList.toggle('aptx-search-invalid', badSecondary);
+    }
+
+    // Does this box hold a query that can match something? Not an empty box,
+    // nor what updateSearchFieldValidity flags red.
+    function searchBoxCanMatch(idx) {
+        let spec = currentSearchSpec(idx);
+        let v = (spec.value === null || spec.value === undefined) ? '' : String(spec.value).trim();
+        if (v.length < 1) {
+            return false;
+        }
+        if (spec.field.numeric) {
+            return forester.parseFiniteDouble(v) !== null;
+        }
+        return spec.mode !== 'regex' || forester.makeSearchStringTest(v, 'regex', spec.caseSensitive) !== null;
     }
 
     function resetSearch0() {
