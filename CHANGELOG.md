@@ -34,6 +34,9 @@ users see a change only when a version is cut.
   `test/make_auspice_mutations_demo.js`).
 
 ### Changed
+- Show Only Matches: `X_confidence` and `X_entropy` on an ancestor are read as
+  companions of `X`, like `X_set` and `X.prob`: they claim no tip that states
+  `X` itself.
 - **The search field menu has a row to itself**, so a field's name is read in
   full ("Branch Events", most metadata fields); the match menu moved up beside
   the "Search A" / "Search B" label. The panel is no taller.

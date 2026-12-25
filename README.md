@@ -791,7 +791,8 @@ are shown; a hit there in a metadata or sequence field (a host or a region
 the file states on ancestors too) stands only for the tips below that carry
 nothing in that field, up to the next ancestor stating another value, so an
 ancestor placed in Europe shows no tip sampled in Asia (nor does the set of
-states a reconstruction gives an ancestor, `region_set` beside `region`:
+states a reconstruction gives an ancestor, `region_set` beside `region`,
+or its `region_confidence` and `region_entropy`:
 a tip stating the trait has spoken there too). With two searches
 combined by AND a tip is shown where both speak for it (a clade one names,
 a host the other finds). Under Inverse the tips alone count, and hits that

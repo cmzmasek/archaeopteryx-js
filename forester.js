@@ -10888,7 +10888,9 @@
     // "region_set" / "region_set_prob" beside "region"; a BEAST or TreeTime
     // file's "location.set", "location.set.prob", "location.prob"): a tip
     // that states the trait has spoken in these too (forester.searchTips).
-    const PROPERTY_COMPANION = /^(.+?)(?:[._]set(?:[._]prob)?|[._]prob)$/;
+    // Also "region_confidence" and "region_entropy", the names Nextstrain's own
+    // files give the same two things (his word, 2026-12-25).
+    const PROPERTY_COMPANION = /^(.+?)(?:[._]set(?:[._]prob)?|[._]prob|[._]confidence|[._]entropy)$/;
 
     function propertyField(ref, numeric) {
         let companion = PROPERTY_COMPANION.exec(ref);

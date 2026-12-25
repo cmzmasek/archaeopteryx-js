@@ -610,6 +610,13 @@ function testSearchTips() {
     expect('a trait\'s set of states on an ancestor claims no tip stating the trait', tips('x:Region_set', 'contains', 'Asia'), 'D,E');
     expect('... through Any Text: the Asia tips, and the two silent in both', tips('Any Text', 'contains', 'Asia'), 'B,C,D,E');
     b.CDE.properties.pop();
+    // ... and under the names Nextstrain's own files use for them
+    b.CDE.properties.push({ref: 'x:Region_confidence', value: 'Europe 0.6, Asia 0.4', applies_to: 'node'});
+    expect('X_confidence is a companion of X', tips('x:Region_confidence', 'contains', 'Asia'), 'D,E');
+    b.CDE.properties.pop();
+    b.CDE.properties.push({ref: 'x:Region_entropy', value: '0.67', applies_to: 'node'});
+    expect('X_entropy is a companion of X', tips('x:Region_entropy', 'ge', '0.5'), 'D,E');
+    b.CDE.properties.pop();
     // an AND across two state fields is no clade, whatever the node is called
     b.CDE.properties.push({ref: 'x:Host', value: 'cow', applies_to: 'node'});
     b.C.properties.push({ref: 'x:Host', value: 'pig', applies_to: 'node'});

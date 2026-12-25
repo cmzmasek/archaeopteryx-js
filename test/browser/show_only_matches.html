@@ -132,7 +132,11 @@
         check('no group is drawn for a tip taken out, nor for the emptied clades C and F',
             !qa('g.node').some((g) => ['b2', 'c1', 'c3', 'f1', 'C', 'F'].includes(g.__data__.name)));
         const legend = () => { const g = q('g.legendLabelColor'); return g ? [...g.querySelectorAll('text')].map((t) => t.textContent).join('|') : ''; };
-        check('the legend describes the tips shown: Cow 7 and no Pig', /Cow\|7/.test(legend()) && !/Pig/.test(legend()), legend());
+        // his word, 2026-12-25: a row the filter took out stays listed, dimmed, after the rows shown,
+        // with its count in the whole view (until then it was left out: "Cow 7 and no Pig")
+        const pig = () => { const g = q('g.legendLabelColor'); return g ? [...g.querySelectorAll('text')].find((t) => t.firstChild && t.firstChild.nodeValue === 'Pig') : null; };
+        check('the legend counts the tips shown (Cow 7) and keeps the row taken out, dimmed, after it (Pig 9)',
+            /^Host\|Cow\|7\|Pig[^|]*\|9$/.test(legend()) && !!pig() && Number(pig().style.fillOpacity) < 0.5, legend());
 
         // ---- the tree is not changed: files and the search see every tip ----
         byId('dl_b').click(); await sleep(200);
