@@ -2233,7 +2233,8 @@ What gets offered:
   states events on its branches (`aptx:branch_event`, as for the re-rooting
   refusal), a property whose local name is `mutations`, in any case and any
   namespace (TreeTime's `treetime:mutations`). It repeats the events, one
-  list per node. Without events the name is a field like any other.
+  list per node. Without events the name is a field like any other, and so
+  is a field of that name holding numbers (a count of mutations).
 * A field needs at least **2 distinct values**. A categorical field with as
   many distinct values as the tree has external nodes is an identifier and is
   refused; numbers have no uniqueness test (a measurement is naturally one

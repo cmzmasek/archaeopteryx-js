@@ -192,6 +192,7 @@ const TREES = {
         'treetime:mutations':  seq(3, 'A1G,C2T;'),                        // three values, evenly: refused all the same
         'x:Mutations':         AB,                                        // another namespace, another case: refused
         'x:Mutations_Count':   seq(4, 'n'),                               // the name is longer: offered
+        'y:MUTATIONS':         i => String(i % 4),                        // the name, holding NUMBERS (a count): offered (2026-12-25)
         'x:Host':              AB                                         // any other field: offered
     }},
     // ... and without events the same names are fields like any other

@@ -2234,7 +2234,8 @@
     }
 
     // The field branch events are read from, by name: local name "mutations"
-    // (the Nexus key the reader takes, in any case).
+    // (the Nexus key the reader takes, in any case). Refused as a Color-by
+    // candidate only where its values are text (visualizationCandidates).
     function isEventsSourceRef(ref) {
         return ref.substring(ref.indexOf(':') + 1).toLowerCase() === 'mutations';
     }
@@ -2524,8 +2525,7 @@
             if (n.properties) {
                 for (let i = 0; i < n.properties.length; ++i) {
                     let p = n.properties[i];
-                    if (p.ref && forester.isNodeScopedProperty(p) && !visExcludedRef(p.ref)
-                        && !(eventsSourceRefused && isEventsSourceRef(p.ref))) {
+                    if (p.ref && forester.isNodeScopedProperty(p) && !visExcludedRef(p.ref)) {
                         add('prop:' + p.ref, 'property', p.ref, null, p.value);
                     }
                 }
@@ -2608,6 +2608,12 @@
             // a date or month as text is refused whatever its distribution;
             // as numbers it goes on as a measurement (VIS_DATE_WORD_RE)
             if (!numeric && s.kind === 'property' && visDateRef(s.ref)) {
+                return;
+            }
+            // the events' source field, as TEXT (his word, 2026-12-25): a
+            // field of that name holding numbers (a count of mutations) is a
+            // measurement like any other
+            if (!numeric && s.kind === 'property' && eventsSourceRefused && isEventsSourceRef(s.ref)) {
                 return;
             }
             if (numeric) {

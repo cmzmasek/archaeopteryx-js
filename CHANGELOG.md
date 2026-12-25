@@ -34,6 +34,9 @@ users see a change only when a version is cut.
   `test/make_auspice_mutations_demo.js`).
 
 ### Changed
+- On a tree with branch events a field named `mutations` is kept out of Color by
+  only where it holds text (the events' source); one holding numbers, a count
+  of mutations, is offered like any other measurement.
 - The open page, a tree by its address: a link to a file's page on GitHub
   (`github.com/…/blob/…` or `/raw/…`) is fetched from its raw address, and the
   status line says so.

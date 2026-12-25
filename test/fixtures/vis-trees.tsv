@@ -83,6 +83,7 @@ events_source	aptx:branch_event	refused	-	-	-	-	-	-	-	-	-	x:Host	-	-
 events_source	treetime:mutations	refused	-	-	-	-	-	-	-	-	-	x:Host	-	-
 events_source	x:Mutations	refused	-	-	-	-	-	-	-	-	-	x:Host	-	-
 events_source	x:Mutations_Count	offered	0	1	0	0	0	0	0	category	1	x:Host	4	0
+events_source	y:MUTATIONS	offered	1	2	1	0	0	0	0	category	1	x:Host	4	0
 events_source	x:Host	offered	0	0	0	0	0	0	0	category	1	x:Host	2	0
 events_source_none	treetime:mutations	offered	0	0	0	0	0	0	0	category	1	treetime:mutations	3	0
 events_source_none	x:Mutations	offered	0	1	0	0	0	0	0	category	1	treetime:mutations	2	0
