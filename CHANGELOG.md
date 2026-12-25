@@ -41,7 +41,9 @@ users see a change only when a version is cut.
   view or a layout is first fitted, the legend column goes to the corner where
   it covers the least of the tree: the top-left as before (and on a tie), else
   the bottom-left or the bottom-right. A position set by the config, dragged
-  to, or brought by a shared view is kept, and a filter moves nothing.
+  to, or brought by a shared view is kept. The legends are never put over a
+  track right of the names or over the overview, stay inside the part of the
+  viewer the window shows, and in a bottom corner grow upward.
 - A branch events label longer than its branch, near the root, starts at the
   tree's left edge (rectangular layouts); it used to begin left of the tree,
   under the control panel.

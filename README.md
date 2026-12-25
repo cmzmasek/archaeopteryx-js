@@ -2698,8 +2698,10 @@ window. `visualizationsLegendXpos` and `visualizationsLegendYpos` set where
 they start out. Without them the viewer chooses: when a tree, a subtree view
 or a layout is first fitted, the legends go to the corner where they cover the
 least of the drawing (the top-left as the default and on a tie, else the
-bottom-left or the bottom-right). A position you set, dragged to, or opened
-with a shared view is kept.
+bottom-left or the bottom-right; never over a track right of the names, and
+above the overview's corner). In a bottom corner the column is held by its
+foot, so added rows grow upward, and it follows the window's size. A position
+you set, dragged to, or opened with a shared view is kept.
 
 ## The layouts, tracks and time axes (developer spec)
 

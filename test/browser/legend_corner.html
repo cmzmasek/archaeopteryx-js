@@ -38,14 +38,25 @@
         out.push('   window ' + W + 'x' + H + ', card at ' + at() + ', nodes under it ' + nodesUnder());
         check('a tree whose first clade is at the top-left: the card is not there', b1.y > H / 2, at());
         check('... it covers no node', nodesUnder() === 0, nodesUnder());
-        check('... and is inside the window, clear of its foot', b1.r <= W - 8 && b1.b <= H - 40 && b1.x > 300, Math.round(b1.r) + ',' + Math.round(b1.b));
+        check('... and is inside the window, clear of its foot', b1.r <= W - 8 && b1.b <= H - 40 && b1.x > 300 && b1.y > 0, Math.round(b1.r) + ',' + Math.round(b1.b));
+        // the overview appears at the first zoom, in its own corner (bottom-right unless moved): the card is not there
+        const svgEl = document.querySelector('#p svg.aptx-tree');
+        svgEl.dispatchEvent(new WheelEvent('wheel', {deltaY: -400, clientX: 600, clientY: 300, bubbles: true, cancelable: true, view: window})); await settle();
+        const ov = [...svgEl.querySelectorAll(':scope > g')].map((g) => g.getBoundingClientRect()).filter((r) => r.width > 100 && r.width < 320 && r.bottom > H - 120 && r.left > W / 2)[0];
+        const hit = !!ov && !(ov.right < box().x || ov.left > box().r || ov.bottom < box().y || ov.top > box().b);
+        out.push('   overview ' + (ov ? Math.round(ov.left) + ',' + Math.round(ov.top) + ' ' + Math.round(ov.width) + 'x' + Math.round(ov.height) : 'not found') + ', card ' + at());
+        check('zoomed in: the overview and the card do not overlap', !!ov && !hit, at());
         // a filter does not move it (a click on a count would lose its card)
         const count = [...document.querySelectorAll('#p svg.aptx-tree rect')].find((t) => t.querySelector('title') && /^show only .*Delta/.test(t.querySelector('title').textContent));
         // the column's origin: under a filter the chip heads it and the card moves down by the chip
         const origin = () => { const c = document.querySelector('#p svg.aptx-tree g.aptx-filter-chip'); const r = (c || card()).getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); };
         const before = origin();
         count.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, view: window})); await settle();
-        check('a filter leaves the column where it is', origin() === before && /2 of 20/.test((document.querySelector('#p .aptx-filter-chip') || {textContent: ''}).textContent), before + ' -> ' + origin());
+        check('a filter leaves the card held by its right edge and its foot', Math.abs(box().r - b1.r) < 6 && Math.abs(box().b - b1.b) < 3 && /2 of 20/.test((document.querySelector('#p .aptx-filter-chip') || {textContent: ''}).textContent), Math.round(b1.r) + ',' + Math.round(b1.b) + ' -> ' + Math.round(box().r) + ',' + Math.round(box().b));
+        // ... and the column, held by its foot, stays inside the window with the chip on top of it
+        const chipBox = document.querySelector('#p svg.aptx-tree g.aptx-filter-chip').getBoundingClientRect();
+        check('... with the chip heading it the column still ends above the window\'s foot, the card where it was', box().b <= H - 40 && chipBox.top < box().y && Math.abs(box().b - b1.b) < 3,
+            Math.round(box().b) + ' (was ' + Math.round(b1.b) + '), chip top ' + Math.round(chipBox.top));
         byId('so_only_cb').click(); await settle();
         // another layout is decided anew
         byId('layout_circ_b').click(); await settle();
@@ -67,6 +78,33 @@
         // a tree with nothing at the top-left: as before
         await launch('w.xml', woese, {layout: 'unrooted'});
         check('a tree that leaves the top-left empty: the card stays there (y 30)', Math.abs(box().y - 30) < 8 && nodesUnder() === 0, at());
+
+        // a second launch decides for itself (the same parsed tree, as a host relaunching does)
+        const parsed = archaeopteryx.parseTrees('m.json', muts);
+        document.getElementById('p').innerHTML = ''; let v2 = archaeopteryx.launch('#p', parsed, {}); await v2.ready; await settle();
+        const first = at();
+        document.getElementById('p').innerHTML = ''; v2 = archaeopteryx.launch('#p', parsed, {}); await v2.ready; await settle();
+        check('launched again with the same tree: placed as the first time', at() === first && box().y > H / 2, first + ' / ' + at());
+        // x given, y not: the config's choice, though it is the default's number
+        await launch('m.json', muts, {visualizationsLegendXpos: 254});
+        check('only x given by the config (the default\'s own number): it stays at the top', Math.abs(box().x - 254) < 3 && Math.abs(box().y - 30) < 8, at());
+        // a tree with a track right of the names (the alignment of the sequence-logo demo): never the bottom-right
+        // the mutations tree again, whose top-left is taken and whose bottom-right is free: with a heat map there, that corner is the track's
+        await launch('m.json', muts, {showHeatmap: true});
+        const track = document.querySelector('#p svg.aptx-tree [class*="heatmap"]');
+        check('a tree with a heat map and a legend: the card is at the left, off the track', !!card() && !!track && box().x < 300,
+            (card() ? at() : 'no card') + ', track ' + (track ? Math.round(track.getBoundingClientRect().left) : 'none'));
+        // the viewer made smaller (the page's pane follows the window): a column of ours follows
+        await launch('m.json', muts, {enableDynamicSizing: true});
+        const pane = document.getElementById('p');
+        const big = at();
+        pane.style.inset = 'auto'; pane.style.left = '0'; pane.style.top = '0'; pane.style.width = '800px'; pane.style.height = '600px';
+        window.dispatchEvent(new Event('resize'));
+        await settle(); await settle();
+        const sv = document.querySelector('#p svg.aptx-tree').getBoundingClientRect();
+        check('the viewer made smaller: the card is inside it', sv.width < 900 && box().r <= sv.right + 1 && box().b <= sv.bottom + 1 && box().x >= sv.left, big + ' -> ' + at() + ' in ' + Math.round(sv.width) + 'x' + Math.round(sv.height));
+        pane.style.cssText = '';
+        await settle();
 
         // a position that is somebody's choice stays
         await launch('m.json', muts, {visualizationsLegendXpos: 400, visualizationsLegendYpos: 30});

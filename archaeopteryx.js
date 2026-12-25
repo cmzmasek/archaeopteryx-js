@@ -3309,26 +3309,119 @@ function (root, d3, forester, phyloXml) {
 
     // ---- where the legends start (his word, 2026-12-25) ----
     // The cards used to start at the top-left of the tree's area whatever was
-    // drawn there, and on most trees that is the first clade. When a tree, a
-    // view of it or a layout is first fitted, the column is put in the corner
-    // where it covers the least of the drawing: top-left (as before, and the
-    // choice on a tie), bottom-left or bottom-right. The top-right is left to
-    // the page, which often puts its own controls there.
-    // Only while the position is the viewer's own: one that was dragged, given
-    // by the config or brought by a shared view is somebody's choice and
-    // stays. And only once per tree, view and layout: a filter or a fit of the
-    // same picture does not move a card the pointer may be on.
-    let _legendDefaultAt = null;    // where initializeSettings put the column
+    // drawn there, and on most trees that is the first clade. The column is
+    // put in the corner where it covers the least of the drawing: top-left
+    // (as before, and the choice on a tie), bottom-left or bottom-right. The
+    // top-right is left to the page, which often puts its own controls there.
+    //
+    // WHEN: once per tree, view, layout and visible area -- at the fit, or when
+    // a card first appears (a Color-by chosen later), or when the window
+    // changes size. A filter or another fit of the same picture moves nothing:
+    // the pointer may be on a card.
+    // WHOSE: only while the position is the viewer's own. One that was
+    // dragged, given by the config or brought by a shared view stays.
+    // A column in a bottom corner is held by its FOOT (and its right edge on
+    // the right): it grows upward when rows, a card or the filter's chip are
+    // added, never out of the window.
+    let _legendDefaultAt = null;    // where initializeSettings put the column, when the config said nothing
     let _legendAutoAt = null;       // where this rule last put it
-    let _legendPlacedFor = null;    // {tree, top, layout} it was last decided for
+    let _legendCorner = 'tl';       // ... and in which corner
+    let _legendPlacedFor = null;    // {tree, top, layout, right, bottom, fitted} it was last decided for
+    let _legendPlacing = false;     // a redraw of ours is under way
     const LEGEND_CORNER_MARGIN = 16;
     const LEGEND_CORNER_FOOT = 50;  // clear of the axis and the scale bar at the window's foot
+    const LEGEND_OWN_CARD_COST = 100000;   // another card of the viewer's is never covered
 
     function legendPositionIsOurs() {
         let x = _state.visualizationsLegendXpos, y = _state.visualizationsLegendYpos;
         return [_legendDefaultAt, _legendAutoAt].some(function (at) {
             return at !== null && at.x === x && at.y === y;
         });
+    }
+
+    // The column as drawn: its width and height from its origin, the filter's
+    // chip included. Null while no card is drawn.
+    function legendColumnSize() {
+        let w = 0, h = 0, cards = 0;
+        let x = _state.visualizationsLegendXpos, y = _state.visualizationsLegendYpos;
+        _baseSvg.selectAll('g.' + LEGEND_LABEL_COLOR + ', g.' + LEGEND_NODE_SHAPE + ', g.' + LEGEND_RANK
+            + ', g.' + TIP_FILTER_CHIP).each(function () {
+            let box;
+            try {
+                box = this.getBBox();
+            } catch {
+                return;   // not rendered (no layout yet): nothing to measure
+            }
+            if (!this.classList.contains(TIP_FILTER_CHIP)) {
+                ++cards;
+            }
+            w = Math.max(w, (box.x + box.width) - x);
+            h = Math.max(h, (box.y + box.height) - y);
+        });
+        return (cards > 0 && w > 0 && h > 0) ? {w: w, h: h} : null;
+    }
+
+    // The part of the drawing area the browser window shows: a viewer taller
+    // or wider than the window has its foot or its right edge below the fold.
+    function legendVisibleArea() {
+        let size = svgSize();
+        if (!size) {
+            return null;
+        }
+        let r = _baseSvg.node().getBoundingClientRect();
+        let right = Math.min(size.w, window.innerWidth - r.left);
+        let bottom = Math.min(size.h, window.innerHeight - r.top);
+        return {right: Math.round(right > 0 ? right : size.w), bottom: Math.round(bottom > 0 ? bottom : size.h), rect: r};
+    }
+
+    function legendCornerOrigin(corner, col, area) {
+        let left = leftPanelClearance();
+        if (corner === 'tl') {
+            return {x: left, y: VISUALIZATIONS_LEGEND_YPOS_DEFAULT};
+        }
+        let at = {x: Math.round(corner === 'br' ? area.right - col.w - LEGEND_CORNER_MARGIN : left),
+            y: Math.round(area.bottom - col.h - LEGEND_CORNER_FOOT)};
+        // the overview's own corner: the column stands on top of it
+        let ov = overviewPlace();
+        if (ov && ov.x0 <= at.x + col.w && ov.x1 >= at.x && ov.y0 <= at.y + col.h && ov.y1 >= at.y) {
+            at.y = Math.round(ov.y0 - col.h - LEGEND_CORNER_MARGIN);
+        }
+        return at;
+    }
+
+    // Where the overview is or will be: it is hidden while the whole tree is
+    // in view and appears at the first zoom, so its place counts from the start.
+    function overviewPlace() {
+        let size = svgSize();
+        if (!_overviewGroup || !size) {
+            return null;
+        }
+        let pos = _overviewPos ? clampOverviewPos(_overviewPos, size) : overviewCornerPos(_overviewCorner, size);
+        return {x0: pos.x, y0: pos.y, x1: pos.x + OVERVIEW_WIDTH, y1: pos.y + OVERVIEW_HEIGHT};
+    }
+
+    // The viewer's other cards, which sit in corners of their own (the
+    // overview, the domain and gene legends, the circular heat map's scale).
+    function legendOwnCards(area) {
+        let boxes = [];
+        let add = function (el) {
+            if (!el || el.style.display === 'none') {
+                return;
+            }
+            let r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) {
+                boxes.push({x0: r.left - area.rect.left, y0: r.top - area.rect.top,
+                    x1: r.right - area.rect.left, y1: r.bottom - area.rect.top});
+            }
+        };
+        let ov = overviewPlace();
+        if (ov) {
+            boxes.push(ov);
+        }
+        _baseSvg.selectAll('g.' + LEGEND_DOMAINS + ', g.' + LEGEND_GENES + ', g.aptx-heatmap-ringlegend').each(function () {
+            add(this);
+        });
+        return boxes;
     }
 
     // How much of the drawing a window rectangle covers: the nodes in it, the
@@ -3393,58 +3486,75 @@ function (root, d3, forester, phyloXml) {
         return covered;
     }
 
-    function placeLegendsWhereEmptiest() {
-        if (!_baseSvg || !_root || !_vis || !legendPositionIsOurs()) {
+    function legendRedrawAt(at, corner) {
+        _state.visualizationsLegendXpos = at.x;
+        _state.visualizationsLegendYpos = at.y;
+        _legendAutoAt = {x: at.x, y: at.y};
+        _legendCorner = corner;
+        _legendPlacing = true;
+        try {
+            addLegends();
+        } finally {
+            _legendPlacing = false;
+        }
+    }
+
+    // `fitted`: called at the end of a fit, when the tree is where it will be
+    // drawn. A decision made before that (a card appearing during the launch's
+    // first update) is made again at the fit.
+    function placeLegendsWhereEmptiest(fitted) {
+        if (_legendPlacing || !_baseSvg || !_root || !_vis || !legendPositionIsOurs()) {
             return;
+        }
+        let area = legendVisibleArea();
+        let col = legendColumnSize();
+        if (!area || !col) {
+            return;       // no card: decided when there is one
         }
         let layout = _state.unrootedDisplay ? 'unrooted' : (_state.circularDisplay ? 'circular' : 'rectangular');
         let top = displayedRoot();
-        if (_legendPlacedFor && _legendPlacedFor.tree === _treeData && _legendPlacedFor.top === top
-            && _legendPlacedFor.layout === layout) {
+        let was = _legendPlacedFor;
+        if (was && was.tree === _treeData && was.top === top && was.layout === layout
+            && was.right === area.right && was.bottom === area.bottom && (was.fitted || !fitted)) {
+            // the same picture: nothing is chosen again, but a column in a
+            // bottom corner follows its own size
+            let keep = legendCornerOrigin(_legendCorner, col, area);
+            if (_legendCorner !== 'tl' && (keep.x !== _state.visualizationsLegendXpos || keep.y !== _state.visualizationsLegendYpos)) {
+                legendRedrawAt(keep, _legendCorner);
+            }
             return;
         }
-        let size = svgSize();
-        if (!size) {
-            return;
+        _legendPlacedFor = {tree: _treeData, top: top, layout: layout, right: area.right, bottom: area.bottom, fitted: fitted === true};
+        let corners = ['tl'];
+        // a bottom corner is offered while a column there is clear of one at the top
+        let below = function (corner) {
+            return legendCornerOrigin(corner, col, area).y > VISUALIZATIONS_LEGEND_YPOS_DEFAULT + col.h;
+        };
+        if (below('bl')) {
+            corners.push('bl');
         }
-        addLegends();   // as they are, to be measured
-        let w = 0, h = 0;
-        let x = _state.visualizationsLegendXpos, y = _state.visualizationsLegendYpos;
-        _baseSvg.selectAll('g.' + LEGEND_LABEL_COLOR + ', g.' + LEGEND_NODE_SHAPE + ', g.' + LEGEND_RANK).each(function () {
-            let box;
-            try {
-                box = this.getBBox();
-            } catch {
-                return;   // not rendered (no layout yet): nothing to measure
-            }
-            w = Math.max(w, (box.x + box.width) - x);
-            h = Math.max(h, (box.y + box.height) - y);
-        });
-        if (w <= 0 || h <= 0) {
-            return;       // no card: asked again when there is one
+        // right of the tip names is where the tracks are (the alignment, the heat map,
+        // the domains, the genes, the clade marks): never under a card
+        let tracks = !radialDisplay() && (_msaReserve + _heatmapReserve + _domainReserve + _geneReserve + _rankReserve) > 0;
+        if (!tracks && below('br') && area.right - col.w - LEGEND_CORNER_MARGIN > leftPanelClearance() + col.w) {
+            corners.push('br');
         }
-        _legendPlacedFor = {tree: _treeData, top: top, layout: layout};
-        let left = leftPanelClearance();
-        let corners = [{x: left, y: VISUALIZATIONS_LEGEND_YPOS_DEFAULT}];
-        let foot = size.h - h - LEGEND_CORNER_FOOT;
-        let right = size.w - w - LEGEND_CORNER_MARGIN;
-        if (foot > VISUALIZATIONS_LEGEND_YPOS_DEFAULT + h) {
-            corners.push({x: left, y: foot});
-            if (right > left + w) {
-                corners.push({x: right, y: foot});
-            }
-        }
+        let own = legendOwnCards(area);
         let best = null;
-        corners.forEach(function (c) {
-            c.covered = drawingUnder({x0: c.x - 4, y0: c.y - 4, x1: c.x + w + 4, y1: c.y + h + 4});
-            if (best === null || c.covered < best.covered) {
-                best = c;
+        corners.forEach(function (corner) {
+            let at = legendCornerOrigin(corner, col, area);
+            let rect = {x0: at.x - 4, y0: at.y - 4, x1: at.x + col.w + 4, y1: at.y + col.h + 4};
+            let cost = drawingUnder(rect);
+            own.forEach(function (o) {
+                if (o.x0 <= rect.x1 && o.x1 >= rect.x0 && o.y0 <= rect.y1 && o.y1 >= rect.y0) {
+                    cost += LEGEND_OWN_CARD_COST;
+                }
+            });
+            if (best === null || cost < best.cost) {
+                best = {corner: corner, at: at, cost: cost};
             }
         });
-        _state.visualizationsLegendXpos = Math.round(best.x);
-        _state.visualizationsLegendYpos = Math.round(best.y);
-        _legendAutoAt = {x: _state.visualizationsLegendXpos, y: _state.visualizationsLegendYpos};
-        addLegends();
+        legendRedrawAt(best.at, best.corner);
     }
 
     function addLegends() {
@@ -3483,6 +3593,8 @@ function (root, d3, forester, phyloXml) {
                 drawLegendCard(LEGEND_RANK, x, y, rv, 'color');
             }
         }
+        // a card that has just appeared is placed; a column in a bottom corner follows its size
+        placeLegendsWhereEmptiest(false);
     }
 
 
@@ -7669,12 +7781,15 @@ function (root, d3, forester, phyloXml) {
         // === undefined, not a truthy check: 0 is a legitimate explicit
         // position (the legend's top-left corner) and must survive, not be
         // silently replaced by the computed default.
+        if (_state.visualizationsLegendXpos === undefined && _state.visualizationsLegendYpos === undefined) {
+            // the config said nothing about either: the position is the viewer's to choose (placeLegendsWhereEmptiest)
+            _legendDefaultAt = {x: leftPanelClearance(), y: VISUALIZATIONS_LEGEND_YPOS_DEFAULT};
+        }
         if (_state.visualizationsLegendXpos === undefined) {
             // The legend was hard-coded to 220 and so came up underneath the
             // control panel, exactly as the root did. It starts where the tree
             // starts instead.
             _state.visualizationsLegendXpos = leftPanelClearance();
-            _legendDefaultAt = {x: _state.visualizationsLegendXpos, y: VISUALIZATIONS_LEGEND_YPOS_DEFAULT};
         }
         if (_state.visualizationsLegendYpos === undefined) {
             _state.visualizationsLegendYpos = VISUALIZATIONS_LEGEND_YPOS_DEFAULT;
@@ -8046,6 +8161,9 @@ function (root, d3, forester, phyloXml) {
                 syncFillWindowButton();
                 geometryFollowsView();   // a larger window shows what was left out of the paths
                 placeFloatingOverlays();   // the scale bar keeps clear of the control panel, whose height changes
+                if (_baseSvg && _root && _vis && _treeData) {
+                    placeLegendsWhereEmptiest(false);   // a legend of ours in a bottom corner follows the window
+                }
             }
         });
         _containerObserver.observe(watched);
@@ -8393,6 +8511,10 @@ function (root, d3, forester, phyloXml) {
         _heatmapOffsetRoot = null;
         _heatmapModel = null;   // the columns and the scale belong to THIS tree
         _legendShownCache = null;   // ... and the legends' dimmed rows
+        _legendDefaultAt = null;    // ... and where the legends start is decided for this launch
+        _legendAutoAt = null;
+        _legendPlacedFor = null;
+        _legendCorner = 'tl';
         _heatmapGeom = null;
         // ---- synchronous: the cheap setup ---------------------------------
         //
@@ -9427,7 +9549,7 @@ function (root, d3, forester, phyloXml) {
             } else {
                 centerNode(_root, _settings.rootOffset, TOP_AND_BOTTOM_BORDER_HEIGHT);
             }
-            placeLegendsWhereEmptiest();
+            placeLegendsWhereEmptiest(true);
         }
     }
 
