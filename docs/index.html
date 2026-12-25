@@ -128,10 +128,17 @@
 </footer>
 
 <script>
-    // Keep this list in sync with demo.html.
+    // Keep this list in sync with demo.html (an entry with `href` is a link of this page only).
     var TREES = [
         {key: 'auspice', label: 'Auspice / Nextstrain JSON', desc: 'A Nextstrain v2 dataset.json, read directly: opens on the time view with node-age bars, and Region, Country, Host and Clade become Color-by properties.'},
         {key: 'auspice_mutations', label: 'Nextstrain mutations (branch events)', desc: 'The same synthetic Nextstrain tree with mutations on the branches that found its clades. They are read as branch events: drawn on the branch (three, then "+N more"), listed in full on hover, and found by the search field Branch Events.'},
+        // Not a file of this site: the open page fetches it from Nextstrain when the card is
+        // opened (no licence is stated for a copy), so it is the build as it is that day.
+        {href: 'open.html?url=' + encodeURIComponent('https://nextstrain.org/charon/getDataset?prefix=zika'),
+            label: 'Mutations on a real Nextstrain build (Zika, fetched live)',
+            desc: 'Nextstrain\'s current Zika build, about a thousand genomes, fetched from nextstrain.org when you open it: the mutations on its branches are read as branch events, drawn on the branches and found by the Branch Events search; From and To under Dates filter it by time. It needs a connection, and is whatever Nextstrain serves that day.',
+            cite: {text: 'Data and analysis: Nextstrain (Hadfield et al., Bioinformatics 2018) and the authors and laboratories who shared the sequences; cite them, not this page.', url: 'https://nextstrain.org/zika', link: 'nextstrain.org/zika'},
+            open: 'Open live →'},
         {key: 'swh1', label: 'Swine H1 HA1 + alignment (Nexus)', desc: 'One Nexus file carrying both: 50 swine influenza H1 strains across all 12 HA clades, and their 331-column HA1 protein alignment.'},
         {key: 'beast', label: 'BEAST annotations (Nexus)', desc: 'A TreeAnnotator-style tree: posterior support, node heights with 95% HPD intervals, and per-branch rates, read from the [&...] annotations.'},
         {key: 'flavivirus', label: 'Flavivirus mature peptides (10 trees)', desc: 'Several trees in one file: a phyloXML with ten phylogenies, one per mature peptide of the flavivirus polyprotein (C, prM, E, NS1 … NS5) in genome order, 110–188 representative sequences each. A picker at the top of the control panel steps through them.'},
@@ -171,7 +178,7 @@
             ? '<p class="cite">' + t.cite.text + ' <a href="' + t.cite.url + '" target="_blank" rel="noopener">' + t.cite.link + '</a></p>'
             : '';
         card.innerHTML = '<h3>' + t.label + '</h3><p>' + t.desc + '</p>' + cite
-            + '<a class="open" href="demo.html?tree=' + t.key + '">Open demo →</a>';
+            + '<a class="open" href="' + (t.href || 'demo.html?tree=' + t.key) + '">' + (t.open || 'Open demo →') + '</a>';
         grid.appendChild(card);
     });
 </script>

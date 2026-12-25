@@ -28,6 +28,9 @@ users see a change only when a version is cut.
   Inverse is unticked, and where the other search box holds a search too,
   Combine is set to "A AND B" (from "independent" or "A OR B") so that the
   two narrow each other.
+- **A real Nextstrain build as a demo, by link.** The landing page has a card
+  that opens Nextstrain's current Zika build through the open page, fetched
+  from nextstrain.org in the reader's browser; no copy of it is kept here.
 - **A demo for the Auspice mutations reader**: "Nextstrain mutations (branch
   events)", the synthetic Nextstrain tree with mutations on the branches that
   found its clades (`docs/data/nextstrain-mutations.json`, written by
