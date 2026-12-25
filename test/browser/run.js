@@ -79,6 +79,7 @@ const CASES = {
     'reps_button': [''],
     'legend_show_only': [''],
     'date_slider': [''],
+    'legend_corner': [''],
     'autohide_tiebreak': [''],
     'crowding': [''],
     'zero_labels': [''],

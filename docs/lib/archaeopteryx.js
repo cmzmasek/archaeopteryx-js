@@ -3307,6 +3307,146 @@ function (root, d3, forester, phyloXml) {
                 }));
     }
 
+    // ---- where the legends start (his word, 2026-12-25) ----
+    // The cards used to start at the top-left of the tree's area whatever was
+    // drawn there, and on most trees that is the first clade. When a tree, a
+    // view of it or a layout is first fitted, the column is put in the corner
+    // where it covers the least of the drawing: top-left (as before, and the
+    // choice on a tie), bottom-left or bottom-right. The top-right is left to
+    // the page, which often puts its own controls there.
+    // Only while the position is the viewer's own: one that was dragged, given
+    // by the config or brought by a shared view is somebody's choice and
+    // stays. And only once per tree, view and layout: a filter or a fit of the
+    // same picture does not move a card the pointer may be on.
+    let _legendDefaultAt = null;    // where initializeSettings put the column
+    let _legendAutoAt = null;       // where this rule last put it
+    let _legendPlacedFor = null;    // {tree, top, layout} it was last decided for
+    const LEGEND_CORNER_MARGIN = 16;
+    const LEGEND_CORNER_FOOT = 50;  // clear of the axis and the scale bar at the window's foot
+
+    function legendPositionIsOurs() {
+        let x = _state.visualizationsLegendXpos, y = _state.visualizationsLegendYpos;
+        return [_legendDefaultAt, _legendAutoAt].some(function (at) {
+            return at !== null && at.x === x && at.y === y;
+        });
+    }
+
+    // How much of the drawing a window rectangle covers: the nodes in it, the
+    // branches crossing it and the tip names reaching into it, each counted once.
+    function drawingUnder(rect) {
+        let t = d3.zoomTransform(_baseSvg.node());
+        let onScreen = function (pt) {
+            return [t.x + (t.k * pt[0]), t.y + (t.k * pt[1])];
+        };
+        let inside = function (x, y) {
+            return x >= rect.x0 && x <= rect.x1 && y >= rect.y0 && y <= rect.y1;
+        };
+        // a horizontal or vertical stretch against the rectangle
+        let hCross = function (xa, xb, y) {
+            return y >= rect.y0 && y <= rect.y1 && Math.max(xa, xb) >= rect.x0 && Math.min(xa, xb) <= rect.x1;
+        };
+        let vCross = function (x, ya, yb) {
+            return x >= rect.x0 && x <= rect.x1 && Math.max(ya, yb) >= rect.y0 && Math.min(ya, yb) <= rect.y1;
+        };
+        let radial = radialDisplay();
+        let glyph = _state.externalNodeFontSize * 0.55 * t.k;
+        let covered = 0;
+        for (let i = 0; i !== _hitNodes.length; ++i) {
+            let d = _hitNodes[i];
+            let b = onScreen(layoutPointXY(d));
+            if (inside(b[0], b[1])) {
+                ++covered;
+            }
+            let p = drawnParent(d);
+            if (p) {
+                let a = onScreen(layoutPointXY(p));
+                if (!radial) {
+                    if (hCross(a[0], b[0], b[1]) || vCross(a[0], a[1], b[1])) {
+                        ++covered;
+                    }
+                } else {
+                    for (let k = 1; k < 6; ++k) {
+                        if (inside(a[0] + ((b[0] - a[0]) * k / 6), a[1] + ((b[1] - a[1]) * k / 6))) {
+                            ++covered;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!d.children && d._extLabelText) {
+                let len = (_state.nodeLabelGap * t.k) + (d._extLabelText.length * glyph);
+                if (!radial) {
+                    if (hCross(b[0], b[0] + len, b[1])) {
+                        ++covered;
+                    }
+                } else {
+                    let ang = spokeAngle(d);
+                    for (let k = 1; k <= 4; ++k) {
+                        if (inside(b[0] + (Math.cos(ang) * len * k / 4), b[1] + (Math.sin(ang) * len * k / 4))) {
+                            ++covered;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        return covered;
+    }
+
+    function placeLegendsWhereEmptiest() {
+        if (!_baseSvg || !_root || !_vis || !legendPositionIsOurs()) {
+            return;
+        }
+        let layout = _state.unrootedDisplay ? 'unrooted' : (_state.circularDisplay ? 'circular' : 'rectangular');
+        let top = displayedRoot();
+        if (_legendPlacedFor && _legendPlacedFor.tree === _treeData && _legendPlacedFor.top === top
+            && _legendPlacedFor.layout === layout) {
+            return;
+        }
+        let size = svgSize();
+        if (!size) {
+            return;
+        }
+        addLegends();   // as they are, to be measured
+        let w = 0, h = 0;
+        let x = _state.visualizationsLegendXpos, y = _state.visualizationsLegendYpos;
+        _baseSvg.selectAll('g.' + LEGEND_LABEL_COLOR + ', g.' + LEGEND_NODE_SHAPE + ', g.' + LEGEND_RANK).each(function () {
+            let box;
+            try {
+                box = this.getBBox();
+            } catch {
+                return;   // not rendered (no layout yet): nothing to measure
+            }
+            w = Math.max(w, (box.x + box.width) - x);
+            h = Math.max(h, (box.y + box.height) - y);
+        });
+        if (w <= 0 || h <= 0) {
+            return;       // no card: asked again when there is one
+        }
+        _legendPlacedFor = {tree: _treeData, top: top, layout: layout};
+        let left = leftPanelClearance();
+        let corners = [{x: left, y: VISUALIZATIONS_LEGEND_YPOS_DEFAULT}];
+        let foot = size.h - h - LEGEND_CORNER_FOOT;
+        let right = size.w - w - LEGEND_CORNER_MARGIN;
+        if (foot > VISUALIZATIONS_LEGEND_YPOS_DEFAULT + h) {
+            corners.push({x: left, y: foot});
+            if (right > left + w) {
+                corners.push({x: right, y: foot});
+            }
+        }
+        let best = null;
+        corners.forEach(function (c) {
+            c.covered = drawingUnder({x0: c.x - 4, y0: c.y - 4, x1: c.x + w + 4, y1: c.y + h + 4});
+            if (best === null || c.covered < best.covered) {
+                best = c;
+            }
+        });
+        _state.visualizationsLegendXpos = Math.round(best.x);
+        _state.visualizationsLegendYpos = Math.round(best.y);
+        _legendAutoAt = {x: _state.visualizationsLegendXpos, y: _state.visualizationsLegendYpos};
+        addLegends();
+    }
+
     function addLegends() {
         removeColorLegend(LEGEND_LABEL_COLOR);
         removeShapeLegend(LEGEND_NODE_SHAPE);
@@ -3910,7 +4050,7 @@ function (root, d3, forester, phyloXml) {
             })
             .attr('dy', branchMarkPlacement('event', _state.branchDataFontSize).dy)
             .style('text-anchor', function (d) {
-                return eventLabelStartsAtNode(d) ? 'start' : 'middle';
+                return (eventLabelStartsAtNode(d) || eventLabelEdgeStart(d, d._eventText) !== null) ? 'start' : 'middle';
             })
             .attr('x', function (d) {
                 if (radialDisplay()) {
@@ -3918,6 +4058,10 @@ function (root, d3, forester, phyloXml) {
                 }
                 if (eventLabelStartsAtNode(d)) {
                     return ROOT_EVENT_LABEL_GAP;
+                }
+                let start = eventLabelEdgeStart(d, d._eventText);
+                if (start !== null) {
+                    return start - d.y;   // the group sits at the node
                 }
                 let p = drawnParent(d);
                 if (p) {
@@ -4760,6 +4904,26 @@ function (root, d3, forester, phyloXml) {
         return !radialDisplay() && (d === topNode() || !drawnParent(d));
     }
 
+    // A label longer than its branch, on a branch near the root, ran past the
+    // tree's left edge the same way (his word, 2026-12-25: such a label
+    // starts at that edge instead, as the root's own does). Where the label,
+    // centred on its branch, would begin left of the top node, this is the x
+    // it starts at, in the layout's coordinates; null where it stays centred.
+    // ONE decision for the drawing and for the box the label claims.
+    function eventLabelEdgeStart(d, text) {
+        if (radialDisplay() || !text || eventLabelStartsAtNode(d)) {
+            return null;
+        }
+        let p = drawnParent(d);
+        let top = topNode();
+        if (!p || !top) {
+            return null;
+        }
+        let w = legendTextWidth(text, _state.branchDataFontSize + 'px ' + FONT_DEFAULTS);
+        let edge = top.y + ROOT_EVENT_LABEL_GAP;
+        return (d.y + (0.5 * (p.y - d.y)) - (w / 2)) < edge ? edge : null;
+    }
+
     function branchMarkBox(d, kind, text, fontPx) {
         let w = legendTextWidth(text, fontPx + 'px ' + FONT_DEFAULTS);
         let fm = branchFontMetrics(fontPx);
@@ -4794,6 +4958,12 @@ function (root, d3, forester, phyloXml) {
         let span = p ? (p.y - d.y) : 0;
         if (kind === 'event' && eventLabelStartsAtNode(d)) {
             return [d.y + ROOT_EVENT_LABEL_GAP, (d.x + at.dy) - fm.ascent, w, h];
+        }
+        if (kind === 'event') {
+            let start = eventLabelEdgeStart(d, text);
+            if (start !== null) {
+                return [start, (d.x + at.dy) - fm.ascent, w, h];
+            }
         }
         let x = at.mid
             ? (d.y + (0.5 * span) - (w / 2))          // middle-anchored
@@ -7504,6 +7674,7 @@ function (root, d3, forester, phyloXml) {
             // control panel, exactly as the root did. It starts where the tree
             // starts instead.
             _state.visualizationsLegendXpos = leftPanelClearance();
+            _legendDefaultAt = {x: _state.visualizationsLegendXpos, y: VISUALIZATIONS_LEGEND_YPOS_DEFAULT};
         }
         if (_state.visualizationsLegendYpos === undefined) {
             _state.visualizationsLegendYpos = VISUALIZATIONS_LEGEND_YPOS_DEFAULT;
@@ -9256,6 +9427,7 @@ function (root, d3, forester, phyloXml) {
             } else {
                 centerNode(_root, _settings.rootOffset, TOP_AND_BOTTOM_BORDER_HEIGHT);
             }
+            placeLegendsWhereEmptiest();
         }
     }
 

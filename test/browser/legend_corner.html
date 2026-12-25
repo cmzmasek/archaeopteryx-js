@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8"><title>the legends start where the drawing is emptiest</title>
+<style>html,body{margin:0;height:100%}#p{position:absolute;inset:0}</style>
+<script src="../../docs/lib/d3.v7.min.js"></script>
+<script src="../../docs/lib/sax.js"></script>
+<script src="../../docs/lib/phyloxml.js"></script>
+<script src="../../docs/lib/forester.js"></script>
+<script src="../../docs/lib/archaeopteryx.js"></script>
+<div id="p"></div>
+<script>
+// Christian, 2026-12-25 ("C for legend"): when a tree, a view or a layout is first fitted, the legend column is put
+// in the corner where it covers the least of the drawing (top-left as before and on a tie, bottom-left, bottom-right).
+// A position given by the config (or dragged, or brought by a shared view) stays; a filter does not move the card.
+// And "B for label": an events label that would begin left of the tree starts at the tree's left edge.
+(async function () {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const settle = () => sleep(1800);
+    const out = []; let failures = 0;
+    const check = (l, ok, d) => { if (!ok) { failures++; }
+        out.push((ok ? 'pass  ' : 'FAIL  ') + l + (d === undefined ? '' : '   [' + d + ']')); };
+    const byId = (id) => document.getElementById(id);
+    const card = () => document.querySelector('#p svg.aptx-tree g.legendLabelColor');
+    const box = () => { const r = card().getBoundingClientRect(); return {x: r.left, y: r.top, r: r.right, b: r.bottom}; };
+    const at = () => Math.round(box().x) + ',' + Math.round(box().y);
+    // the drawn node dots and branch paths' node groups under the card
+    const nodesUnder = () => { const b = box(); return [...document.querySelectorAll('#p svg.aptx-tree g.node')].filter((g) => {
+        const r = g.getBoundingClientRect(); const x = r.left, y = r.top + (r.height / 2);
+        return g.__data__ && x >= b.x && x <= b.r && y >= b.y && y <= b.b; }).length; };
+    const launch = async (name, text, config) => { document.getElementById('p').innerHTML = '';
+        const v = archaeopteryx.launch('#p', archaeopteryx.parseTrees(name, text), config || {}); await v.ready; await settle(); return v; };
+    try {
+        const muts = await (await fetch('../../docs/data/nextstrain-mutations.json')).text();
+        const woese = await (await fetch('../../docs/data/woese-tree-of-life.xml')).text();
+        const W = window.innerWidth, H = window.innerHeight;
+
+        await launch('m.json', muts);
+        const b1 = box();
+        out.push('   window ' + W + 'x' + H + ', card at ' + at() + ', nodes under it ' + nodesUnder());
+        check('a tree whose first clade is at the top-left: the card is not there', b1.y > H / 2, at());
+        check('... it covers no node', nodesUnder() === 0, nodesUnder());
+        check('... and is inside the window, clear of its foot', b1.r <= W - 8 && b1.b <= H - 40 && b1.x > 300, Math.round(b1.r) + ',' + Math.round(b1.b));
+        // a filter does not move it (a click on a count would lose its card)
+        const count = [...document.querySelectorAll('#p svg.aptx-tree rect')].find((t) => t.querySelector('title') && /^show only .*Delta/.test(t.querySelector('title').textContent));
+        // the column's origin: under a filter the chip heads it and the card moves down by the chip
+        const origin = () => { const c = document.querySelector('#p svg.aptx-tree g.aptx-filter-chip'); const r = (c || card()).getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); };
+        const before = origin();
+        count.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, view: window})); await settle();
+        check('a filter leaves the column where it is', origin() === before && /2 of 20/.test((document.querySelector('#p .aptx-filter-chip') || {textContent: ''}).textContent), before + ' -> ' + origin());
+        byId('so_only_cb').click(); await settle();
+        // another layout is decided anew
+        byId('layout_circ_b').click(); await settle();
+        check('in the circular layout it is decided again: inside the window, on next to nothing', box().r <= W && box().b <= H && nodesUnder() <= 2, at() + ', ' + nodesUnder());
+
+        // the events label that would begin left of the tree
+        await launch('m.json', muts);
+        const rootX = Math.min(...[...document.querySelectorAll('#p svg.aptx-tree g.node')].map((g) => g.getBoundingClientRect().left));
+        const labels = [...document.querySelectorAll('#p svg.aptx-tree text.brancheventlabel')].filter((t) => t.textContent);
+        const lefts = labels.map((t) => Math.round(t.getBoundingClientRect().left - rootX));
+        // the one this window leaves too little branch for (which one depends on the window): it is not the root's own
+        const long = labels.find((t) => t.style.textAnchor === 'start' && t.parentNode.__data__ && t.parentNode.__data__.parent && t.parentNode.__data__.parent.parent);
+        check('no events label begins left of the tree', labels.length >= 3 && lefts.every((x) => x >= -3), lefts.join(' ') + ' | ' + labels.map((t) => t.textContent.slice(0, 12)).join(' | '));
+        check('... the one longer than its branch starts at the edge, whole', !!long && long.style.textAnchor === 'start'
+            && Math.abs(long.getBoundingClientRect().left - rootX - 4) < 6, long && (long.style.textAnchor + ' ' + Math.round(long.getBoundingClientRect().left - rootX)));
+        const centred = labels.find((t) => /^E:T9I/.test(t.textContent));
+        check('... and one with room stays centred on its branch', !!centred && centred.style.textAnchor === 'middle', centred && centred.style.textAnchor);
+
+        // a tree with nothing at the top-left: as before
+        await launch('w.xml', woese, {layout: 'unrooted'});
+        check('a tree that leaves the top-left empty: the card stays there (y 30)', Math.abs(box().y - 30) < 8 && nodesUnder() === 0, at());
+
+        // a position that is somebody's choice stays
+        await launch('m.json', muts, {visualizationsLegendXpos: 400, visualizationsLegendYpos: 30});
+        check('a position given by the config stays, whatever is under it', Math.abs(box().x - 400) < 3 && Math.abs(box().y - 30) < 8, at() + ', nodes under ' + nodesUnder());
+    } catch (e) { check('the harness ran', false, e && e.stack ? e.stack : e); }
+    window.__benchResult = {report: out.join('\n'), failures: failures}; window.__benchDone = true;
+})();
+</script>

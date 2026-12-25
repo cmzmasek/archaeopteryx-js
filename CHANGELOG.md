@@ -37,6 +37,14 @@ users see a change only when a version is cut.
   `test/make_auspice_mutations_demo.js`).
 
 ### Changed
+- **The legends start where the drawing is emptiest.** When a tree, a subtree
+  view or a layout is first fitted, the legend column goes to the corner where
+  it covers the least of the tree: the top-left as before (and on a tie), else
+  the bottom-left or the bottom-right. A position set by the config, dragged
+  to, or brought by a shared view is kept, and a filter moves nothing.
+- A branch events label longer than its branch, near the root, starts at the
+  tree's left edge (rectangular layouts); it used to begin left of the tree,
+  under the control panel.
 - On a tree with branch events a field named `mutations` is kept out of Color by
   only where it holds text (the events' source); one holding numbers, a count
   of mutations, is offered like any other measurement.
