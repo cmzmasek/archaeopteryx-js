@@ -2114,7 +2114,7 @@ box; `view` and `onViewChange` are set by the page itself.
 | `onViewChange` | `null` | `function (state, encoded)`, called once per settled redraw when the view changed: `state` as `getViewState()` returns it, `encoded` its hash-ready string. The demo pages write it into the URL. |
 | `enableVisualizations` | `true` | Offer the Color / Shape visualizations (which fields they cover is decided from the tree). |
 | `initialVisualization` | `null` | The visualization to open with, by its Color-menu name (e.g. `'Host'`; case-insensitive). A name the tree cannot honour logs a console warning and falls back to the file's figure (`colorby=`), else to the automatic choice, so a site-wide value is safe on trees without that field. A name the tree *can* honour is always honoured, but when it is a field the automatic choice would not have opened with — more than 20 values, or a value on fewer than two thirds of the tips — a console warning says so and names the field the viewer would have chosen. Default: the figure's `colorby`, else the most informative field, chosen by the viewer. |
-| `visualizationsLegendXpos` | `254` | Legend position, x. The default is where the tree starts, clear of the control panel (`236` with `panelDensity: 'compact'`); left unset, the viewer moves the legends to the emptiest corner of the drawing. |
+| `visualizationsLegendXpos` | `254` | Legend position, x. The default is where the tree starts, clear of the control panel (`236` with `panelDensity: 'compact'`); left unset, the viewer moves the legends to a bottom corner when they would cover the drawing here and that corner is clear. |
 | `visualizationsLegendYpos` | `30` | Legend position, y. |
 | `enableDownloads` | `true` | Offer the download buttons. |
 | `pngExportScale` | `4` | The PNG resolution the Download section starts on: 2, 4 or 8 (any other positive number is snapped to the nearest, with a console warning). |
@@ -2696,10 +2696,9 @@ The legends drawn over the tree are **dragged with the mouse**: grab one
 anywhere and all move together, keeping their stacked order, held inside the
 window. `visualizationsLegendXpos` and `visualizationsLegendYpos` set where
 they start out. Without them the viewer chooses: when a tree, a subtree view
-or a layout is first fitted, the legends go to the corner where they cover the
-least of the drawing (the top-left as the default, kept unless another corner
-covers less than half as much; else the
-bottom-left or the bottom-right; never over a track right of the names, and
+or a layout is first fitted, the legends stay at the top-left unless they
+would cover part of the drawing there and the bottom-left or the bottom-right
+is completely clear; then they go to that corner (never over a track right of the names, and
 above the overview's corner). In a bottom corner the column is held by its
 foot, so added rows grow upward, and it follows the window's size. A position
 you set, dragged to, or opened with a shared view is kept.

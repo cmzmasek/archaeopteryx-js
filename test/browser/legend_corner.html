@@ -8,8 +8,9 @@
 <script src="../../docs/lib/archaeopteryx.js"></script>
 <div id="p"></div>
 <script>
-// Christian, 2026-12-25 ("C for legend"): when a tree, a view or a layout is first fitted, the legend column is put
-// in the corner where it covers the least of the drawing (top-left as before and on a tie, bottom-left, bottom-right).
+// Christian, 2026-12-25 ("C for legend"): when a tree, a view or a layout is first fitted, the legend column is moved
+// off the drawing: it leaves the top-left only when it covers something there and the bottom-left or the bottom-right
+// covers nothing (his rule, 2026-12-25, "go with A").
 // A position given by the config (or dragged, or brought by a shared view) stays; a filter does not move the card.
 // And "B for label": an events label that would begin left of the tree starts at the tree's left edge.
 (async function () {
@@ -110,7 +111,7 @@
         await launch('m.json', muts);
         const wasRight = box().x > W / 2;
         byId('heatmap_cb').click(); await settle();
-        check('a heat map turned on after the card went bottom-right: the card leaves the track\'s side', wasRight && box().x < 300, wasRight + ' -> ' + at());
+        check('a heat map turned on after the card went bottom-right: no corner is clear now, and the card is back at the top-left', wasRight && box().x < 300 && Math.abs(box().y - 30) < 8 && nodesUnder() > 0, wasRight + ' -> ' + at() + ', nodes under ' + nodesUnder());
         // a position that is somebody's choice stays
         await launch('m.json', muts, {visualizationsLegendXpos: 400, visualizationsLegendYpos: 30});
         check('a position given by the config stays, whatever is under it', Math.abs(box().x - 400) < 3 && Math.abs(box().y - 30) < 8, at() + ', nodes under ' + nodesUnder());

@@ -3310,8 +3310,8 @@ function (root, d3, forester, phyloXml) {
     // ---- where the legends start (his word, 2026-12-25) ----
     // The cards used to start at the top-left of the tree's area whatever was
     // drawn there, and on most trees that is the first clade. The column is
-    // put in the corner where it covers the least of the drawing: top-left
-    // (as before, and the choice on a tie), bottom-left or bottom-right. The
+    // moved off it: it stays top-left unless that covers something AND the
+    // bottom-left or the bottom-right covers nothing at all (the first such). The
     // top-right is left to the page, which often puts its own controls there.
     //
     // WHEN: once per picture -- the tree, the view, the layout, the visible area
@@ -3332,7 +3332,6 @@ function (root, d3, forester, phyloXml) {
     let _legendPlacing = false;     // a redraw of ours is under way
     const LEGEND_CORNER_MARGIN = 16;
     const LEGEND_CORNER_FOOT = 50;  // clear of the axis and the scale bar at the window's foot
-    const LEGEND_MOVE_FACTOR = 0.5;   // a bottom corner must cover less than this share of what the top-left covers
     const LEGEND_OWN_CARD_COST = 100000;   // another card of the viewer's is never covered
 
     function legendPositionIsOurs() {
@@ -3571,9 +3570,10 @@ function (root, d3, forester, phyloXml) {
                     cost += LEGEND_OWN_CARD_COST;
                 }
             });
-            // the top-left is the place people know: another corner takes the column only by
-            // covering less than half as much (on a crowded drawing no corner is good, and it stays)
-            if (best === null || cost < (best.corner === 'tl' ? best.cost * LEGEND_MOVE_FACTOR : best.cost)) {
+            // his rule, 2026-12-25: the top-left is the place people know, and the column leaves it only
+            // for a corner that covers NOTHING. Counting cannot judge between two occupied corners:
+            // a dense column of tips outweighs the few deep branches a reader most wants to see.
+            if (best === null || (best.cost > 0 && cost === 0)) {
                 best = {corner: corner, at: at, cost: cost};
             }
         });

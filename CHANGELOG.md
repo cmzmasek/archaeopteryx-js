@@ -37,10 +37,10 @@ users see a change only when a version is cut.
   `test/make_auspice_mutations_demo.js`).
 
 ### Changed
-- **The legends start where the drawing is emptiest.** When a tree, a subtree
-  view or a layout is first fitted, the legend column goes to the corner where
-  it covers the least of the tree: the top-left as before, unless the
-  bottom-left or the bottom-right covers less than half as much. A tree laid
+- **The legends move off the tree where they can.** When a tree, a subtree
+  view or a layout is first fitted, the legend column stays at the top-left
+  unless it would cover part of the drawing there and the bottom-left or the
+  bottom-right is completely clear; then it goes to that corner. A tree laid
   out again (other labels, a track turned on) is decided again. A position set by the config, dragged
   to, or brought by a shared view is kept. The legends are never put over a
   track right of the names or over the overview, stay inside the part of the
