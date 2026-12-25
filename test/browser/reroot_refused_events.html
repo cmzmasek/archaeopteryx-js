@@ -35,7 +35,7 @@
     try {
         // the baseline: the same tree without events may be re-rooted
         let b = await open('plain.nex', nexus(''));
-        check('a tree without events: the re-root button is live', !!b && b.disabled === false && /^re-root the tree/.test(b.title), b && b.title);
+        check('a tree without events: the re-root button is live', !!b && b.disabled === false && /^Re-root the tree/.test(b.title), b && b.title);
         b = await open('m.nex', nexus('[&mutations="A1G"]'));
         check('one mutation on one tip: greyed, and says why', refused(b), b && (b.disabled + ' | ' + b.title));
         b = await open('label.xml', xml(ev('gain of a gene'), ''));

@@ -37,6 +37,12 @@ users see a change only when a version is cut.
   `test/make_auspice_mutations_demo.js`).
 
 ### Changed
+- The domain tracks start at a fifth of the viewer's width (was a quarter).
+- Every tooltip is in sentence case.
+- Tooltips (and so the control-panel cheat sheet) shortened and brought in
+  line with the program's own words: "subtree view" and "whole tree", a
+  shorter phylogram, Node Name, Auto-hide Labels, Sequence Logo, Heat Map,
+  Rank and Anchor.
 - **The legends move off the tree where they can.** When a tree, a subtree
   view or a layout is first fitted, the legend column stays at the top-left
   unless it would cover part of the drawing there and the bottom-left or the
@@ -62,6 +68,9 @@ users see a change only when a version is cut.
   the "Search A" / "Search B" label. The panel is no taller.
 
 ### Fixed
+- In the circular layout, Ext. Labels on with every label field off drew
+  the dashed lines from the tips to the label ring with no label at their
+  end.
 - **A search that finds very many nodes no longer holds the page.** On a
   250,000-tip tree a search matching every tip blocked the page for close to
   two minutes, and clearing it for as long again; now about 7 s and 1.5 s.

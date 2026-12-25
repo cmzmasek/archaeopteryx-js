@@ -141,7 +141,7 @@
             const hit = [...q('g.legendLabelColor').querySelectorAll('rect')].find((r) => r.querySelector('title')
                 && /"H1"/.test(r.querySelector('title').textContent));
             check('X collapsed: the dimmed H1 row says "only in collapsed clades" on hover',
-                !!hit && hit.querySelector('title').textContent.startsWith('only in collapsed clades'), hit ? hit.querySelector('title').textContent : 'no hit area');
+                !!hit && hit.querySelector('title').textContent.startsWith('Only in collapsed clades'), hit ? hit.querySelector('title').textContent : 'no hit area');
             if (hit) { hit.dispatchEvent(new MouseEvent('click', {bubbles: true})); }
             await sleep(400);
             check('X collapsed: the dimmed H1 row still opens the colour picker', !!document.querySelector('.aptx-cp-sv'));

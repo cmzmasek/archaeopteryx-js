@@ -114,47 +114,47 @@ const MENU_SECTION = 'Node menu';
 // gives the entries no tooltip). An entry whose label carries a value is
 // keyed by menuLabel().
 const MENU_WORDS = {
-    'Display Node Data': 'show what the file says about this node: name, branch length, date, taxonomy, '
+    'Display Node Data': 'Show what the file says about this node: name, branch length, date, taxonomy, '
         + 'sequence, properties and the rest, in a window to copy from',
-    'Switch to Subtree': 'show only the clade under this node, as a tree of its own (for a tip, its parent\'s '
+    'Switch to Subtree': 'Show only the clade under this node, as a tree of its own (for a tip, its parent\'s '
         + 'clade); the whole-tree button of View & Tools, or Esc, returns to the whole tree',
-    'Return to Whole Tree': 'on the root of a subtree view, in the place of Switch to Subtree: show the whole '
+    'Return to Whole Tree': 'On the root of a subtree view, in the place of Switch to Subtree: show the whole '
         + 'tree again, as the whole-tree button of View & Tools does',
-    'Move Up One Level': 'on the root of a subtree view: show the clade one node further toward the root, as '
+    'Move Up One Level': 'On the root of a subtree view: show the clade one node further toward the root, as '
         + 'the up-one-level button of View & Tools does; not offered where that is the whole tree',
-    'Collapse/Uncollapse': 'fold the clade under this node into a wedge, or open it again; greyed for a tip and '
+    'Collapse/Uncollapse': 'Fold the clade under this node into a wedge, or open it again; greyed for a tip and '
         + 'in the unrooted layout',
-    'Uncollapse Subtree': 'open every collapsed clade under this node; greyed when nothing below it is collapsed',
-    'Swap Descendants': 'exchange the order of this node\'s child clades',
-    'Ladderize Subtree': 'order the clades under this node by size, largest first or smallest first in turn',
-    'Reroot': 're-root the tree on the branch above this node; when the new root would change the clade of an '
+    'Uncollapse Subtree': 'Open every collapsed clade under this node; greyed when nothing below it is collapsed',
+    'Swap Descendants': 'Exchange the order of this node\'s child clades',
+    'Ladderize Subtree': 'Order the clades under this node by size, largest first or smallest first in turn',
+    'Reroot': 'Re-root the tree on the branch above this node; when the new root would change the clade of an '
         + 'internal node that carries data, a warning says how many before anything changes',
-    'Select/Deselect Node': 'add this node to the selection, or take it out; offered when the host page enables '
+    'Select/Deselect Node': 'Add this node to the selection, or take it out; offered when the host page enables '
         + 'manual node selection',
-    'Select/Deselect Tips': 'add every tip under this node to the selection, taking out those already '
+    'Select/Deselect Tips': 'Add every tip under this node to the selection, taking out those already '
         + 'in it; offered when the host page enables manual node selection',
-    'Download Ext. Node Data': 'download the tips under this node as a tab-separated table: name, taxonomy, '
+    'Download Ext. Node Data': 'Download the tips under this node as a tab-separated table: name, taxonomy, '
         + 'sequence, branch length and one column per property',
-    'List Sequences in Fasta': 'show the molecular sequences of the tips under this node in FASTA format, in a '
+    'List Sequences in Fasta': 'Show the molecular sequences of the tips under this node in FASTA format, in a '
         + 'window to copy from; offered when the tree carries sequences',
-    'Download Sequences in Fasta': 'download the molecular sequences of the tips under this node as a FASTA '
+    'Download Sequences in Fasta': 'Download the molecular sequences of the tips under this node as a FASTA '
         + 'file; offered when the tree carries sequences',
-    'Open PDB [entry]': 'open the RCSB PDB page of the structure this node names, in a new browser tab; offered '
+    'Open PDB [entry]': 'Open the RCSB PDB page of the structure this node names, in a new browser tab; offered '
         + 'when the node names one PDB entry, by a sequence accession or cross-reference whose source is PDB '
         + 'or in a metadata field named for PDB identifiers (pdb_ids and its kin, in any namespace)',
-    'Open PDB\u2026': 'list the PDB entries this node names, each a link to its RCSB PDB page; offered when '
+    'Open PDB\u2026': 'List the PDB entries this node names, each a link to its RCSB PDB page; offered when '
         + 'the node names several',
-    'Open Sequence DB [accession]': 'open the database record of this node\'s accession (NCBI protein or nucleotide, '
+    'Open Sequence DB [accession]': 'Open the database record of this node\'s accession (NCBI protein or nucleotide, '
         + 'RefSeq, UniProt) in a new browser tab; offered when the node has one, among its properties or '
         + 'sequences or as a UniProt-style name such as CASP9_HUMAN',
-    'Delete Subtree': 'remove this node and its whole clade from the tree on view; the visualizations and the '
+    'Delete Subtree': 'Remove this node and its whole clade from the tree on view; the visualizations and the '
         + 'search are recomputed on what is left; not offered in a subtree view or while Show Only Matches holds tips back',
-    'Delete External Node': 'remove this tip from the tree on view; the visualizations and the search are '
+    'Delete External Node': 'Remove this tip from the tree on view; the visualizations and the search are '
         + 'recomputed on what is left; not offered in a subtree view or while Show Only Matches holds tips back'
 };
 
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.xml': 'text/xml',
-    '.json': 'application/json', '.nex': 'text/plain', '.nexus': 'text/plain', '.css': 'text/css'};
+    '.json': 'Application/json', '.nex': 'text/plain', '.nexus': 'text/plain', '.css': 'text/css'};
 
 function serve() {
     return new Promise((resolve) => {

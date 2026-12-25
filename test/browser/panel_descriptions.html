@@ -122,9 +122,9 @@
         const live = rowText.filter((r) => /hiding now|Tree \d+ of \d+|\d+ in \d+/.test(r.words));
         check('no row of the sheet states a live value', live.length === 0, live.map((r) => r.words.slice(-50)).join(' | '));
         const auto = rowText.find((r) => r.name === 'Auto-hide Labels');
-        check('Auto-hide Labels keeps its standing words', !!auto && /^automatically hide external labels/.test(auto.words) && auto.words.length > 60, auto && auto.words.slice(0, 40));
+        check('Auto-hide Labels keeps its standing words', !!auto && /^To hide external labels/.test(auto.words) && auto.words.length > 60, auto && auto.words.slice(0, 40));
         const tree = rowText.find((r) => r.name === 'Tree');
-        check('the tree menu has a name and standing words', !!tree && tree.words === 'to show another tree of the file', tree && tree.words);
+        check('the tree menu has a name and standing words', !!tree && tree.words === 'To show another tree of the file', tree && tree.words);
     }
     const faceless = rowText.filter((r) => r.name === '' && !r.glyph);
     out.push('sheet: ' + rows.length + ' rows, ' + faceless.length

@@ -48,7 +48,7 @@
         out.push('   overview ' + (ov ? Math.round(ov.left) + ',' + Math.round(ov.top) + ' ' + Math.round(ov.width) + 'x' + Math.round(ov.height) : 'not found') + ', card ' + at());
         check('zoomed in: the overview and the card do not overlap', !!ov && !hit, at());
         // a filter does not move it (a click on a count would lose its card)
-        const count = [...document.querySelectorAll('#p svg.aptx-tree rect')].find((t) => t.querySelector('title') && /^show only .*Delta/.test(t.querySelector('title').textContent));
+        const count = [...document.querySelectorAll('#p svg.aptx-tree rect')].find((t) => t.querySelector('title') && /^Show only .*Delta/.test(t.querySelector('title').textContent));
         // the column's origin: under a filter the chip heads it and the card moves down by the chip
         const origin = () => { const c = document.querySelector('#p svg.aptx-tree g.aptx-filter-chip'); const r = (c || card()).getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); };
         const before = origin();

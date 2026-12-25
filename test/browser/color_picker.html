@@ -54,7 +54,7 @@
         out.push('container in viewport coordinates: top ' + Math.round(area.top) + ', bottom ' + Math.round(area.bottom) + ', scrollY ' + Math.round(scrollY));
         check('the tree opens coloured (a legend exists to click)', viewer.getViewState().colorBy !== 'none', viewer.getViewState().colorBy);
         // the clickable hit rect of a legend row, found by its own title
-        const title = [...document.querySelectorAll('#p svg title')].find((t) => /click to change the color for/.test(t.textContent));
+        const title = [...document.querySelectorAll('#p svg title')].find((t) => /click to change the color for/i.test(t.textContent));
         check('a legend row offers the colour picker', !!title, title && title.textContent);
         const hit = title.parentNode;             // the transparent rect
         const card = hit.parentNode;              // the legend card's group, what the picker anchors to

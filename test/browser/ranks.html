@@ -536,7 +536,7 @@
             s.value = opt.value; s.dispatchEvent(new Event('change', {bubbles: true})); await settle(); };
         // a swatch's hit box on a card, by the row's name; a click on it opens the picker
         const pickOn = async (card, name, hexValue) => {
-            const hit = [...card.querySelectorAll('title')].find((t) => t.textContent === 'click to change the color for "' + name + '"').parentNode;
+            const hit = [...card.querySelectorAll('title')].find((t) => t.textContent === 'Click to change the color for "' + name + '"').parentNode;
             const box = hit.getBoundingClientRect();
             hit.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, clientX: box.left + 4, clientY: box.top + 4})); await sleep(400);
             const dlg = byId('color_picker_dialog');

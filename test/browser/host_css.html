@@ -381,7 +381,7 @@
                 const d = topDialog();
                 return [d && d.querySelector('input') && d.querySelector('button.aptx-reps-button') ? '' : 'no dialog with a field', d ? [d] : []]; }],
             ['the colour picker', async () => {
-                const t = Array.from(container.querySelectorAll('svg title')).find((x) => /click to change the color for/.test(x.textContent));
+                const t = Array.from(container.querySelectorAll('svg title')).find((x) => /click to change the color for/i.test(x.textContent));
                 if (!t) { return ['no legend row to click', []]; }
                 const box = t.parentNode.parentNode.getBoundingClientRect();
                 t.parentNode.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, clientX: box.left + 10, clientY: box.top + 20}));

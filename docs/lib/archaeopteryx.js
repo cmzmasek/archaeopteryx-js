@@ -274,8 +274,8 @@ function (root, d3, forester, phyloXml) {
     // theme's colours light by matching them, and files take a shape's own
     // opacity as an attribute (paintAsAttributes); never on a group either.
     const LEGEND_DIM_OPACITY = 0.35;
-    const LEGEND_HIDDEN_ONLY_TIP = 'only in collapsed clades';
-    const LEGEND_FILTERED_OUT_TIP = 'not among the tips shown';
+    const LEGEND_HIDDEN_ONLY_TIP = 'Only in collapsed clades';
+    const LEGEND_FILTERED_OUT_TIP = 'Not among the tips shown';
     const LEGEND_RANK = 'legendRank';
     const NH_EXPORT_FORMAT = 'Newick';
     const NEXUS_EXPORT_FORMAT = 'Nexus';
@@ -288,8 +288,8 @@ function (root, d3, forester, phyloXml) {
     const PDF_EXPORT_FORMAT = 'PDF';
     const PHYLOXML_EXPORT_FORMAT = 'phyloXML';
     const PNG_EXPORT_FORMAT = 'PNG';
-    const RESET_SEARCH_A_BTN_TOOLTIP = 'reset (remove) search result A';
-    const RESET_SEARCH_B_BTN_TOOLTIP = 'reset (remove) search result B';
+    const RESET_SEARCH_A_BTN_TOOLTIP = 'Reset (remove) search result A';
+    const RESET_SEARCH_B_BTN_TOOLTIP = 'Reset (remove) search result B';
     // Auto-hide Labels is only offered once a tree is dense enough for labels
     // to actually collide.
     // A tree small enough to draw boldly. Thin hairlines suit a crowded tree;
@@ -510,13 +510,12 @@ function (root, d3, forester, phyloXml) {
     // Each says WHEN it is greyed, whether or not it is greyed now: that is a
     // property of the control, not of the view, and a reader of the sheet in
     // one layout is owed what happens in the others.
-    const PHYLOGRAM_WHAT = 'phylogram: branch lengths drawn to scale, so the tips end ragged.'
-        + ' Greyed in the circular layout, which always carries its labels to the outer ring,'
-        + ' so there the aligned phylogram is the one drawn';
-    const PHYLOGRAM_ALIGNED_WHAT = 'aligned phylogram: branch lengths to scale, with every tip'
-        + ' carried on to a common column, or in the circular layout to the outer ring.'
-        + ' Greyed in the unrooted layout, which has no column or ring to carry them to';
-    const CLADOGRAM_WHAT = 'cladogram: topology only, branch lengths ignored, every tip flush';
+    const PHYLOGRAM_WHAT = 'Phylogram: branch lengths to scale, so the tips end ragged.'
+        + ' Greyed in the circular layout, which draws the aligned phylogram instead';
+    const PHYLOGRAM_ALIGNED_WHAT = 'Aligned phylogram: branch lengths to scale, with every tip'
+        + ' carried on to a common column (in the circular layout, to the outer ring).'
+        + ' Greyed in the unrooted layout';
+    const CLADOGRAM_WHAT = 'Cladogram: topology only, branch lengths ignored, every tip flush';
     const PHYLOGRAM_BUTTON = 'phy_b';
     const PHYLOGRAM_CLADOGRAM_CONTROLGROUP = 'phy_cla_g';
     const BRANCH_SCALE_CONTROLGROUP = 'branch_scale_g';
@@ -694,7 +693,8 @@ function (root, d3, forester, phyloXml) {
     const DOMAIN_WIDTH_MAX = 2000;
     const DOMAIN_WIDTH_GROW = 1.2;        // one d+ press
     const DOMAIN_WIDTH_SHRINK = 0.8;      // one d- press
-    const DOMAIN_WIDTH_VIEWPORT_FRACTION = 0.25;   // the initial track width
+    const DOMAIN_WIDTH_VIEWPORT_FRACTION = 0.2;    // the domain track's initial width (Christian, 2026-12-25; was 0.25)
+    const GENE_WIDTH_VIEWPORT_FRACTION = 0.25;     // the gene track's, left as it was
     const DOMAIN_RADIAL_WIDTH_FRACTION = 0.2;      // ... capped at this share of the radius in radial layouts
     const DOMAIN_SCALE_HEADROOM = 0.9;    // drawn length over reserved length
     const DOMAIN_BOX_MIN_H = 6;
@@ -2268,7 +2268,7 @@ function (root, d3, forester, phyloXml) {
         hex.className = 'aptx-cp-hex';
         hex.type = 'text';
         hex.spellcheck = false;
-        hex.setAttribute('aria-label', 'hex color');
+        hex.setAttribute('aria-label', 'Hex color');
         row.appendChild(preview);
         row.appendChild(hex);
 
@@ -2903,7 +2903,7 @@ function (root, d3, forester, phyloXml) {
         if (!isRange && vis.values.length > 1) {
             chips.push({
                 text: legendSortOf(vis) === 'count' ? '[by count]' : (vis.numeric ? '[by value]' : '[A-Z]'),
-                tip: 'switch between sorting by count and by ' + (vis.numeric ? 'value' : 'name'),
+                tip: 'Switch between sorting by count and by ' + (vis.numeric ? 'value' : 'name'),
                 act: function () {
                     _vis.legendSortById[vis.id] = legendSortOf(vis) === 'count' ? 'alpha' : 'count';
                     addLegends();
@@ -2913,7 +2913,7 @@ function (root, d3, forester, phyloXml) {
         if (kind === 'color' && vis.switchable) {
             chips.push({
                 text: isRange ? '[gradient]' : '[colors]',
-                tip: 'switch between individual colors and a gradient',
+                tip: 'Switch between individual colors and a gradient',
                 act: function () {
                     _vis.colorModeById[vis.id] = isRange ? 'category' : 'range';
                     update(null, 0);
@@ -2923,7 +2923,7 @@ function (root, d3, forester, phyloXml) {
         if (kind === 'color' && !isRange && hasColorOverrides(vis)) {
             chips.push({
                 text: '[reset colors]',
-                tip: 'put the palette colors back',
+                tip: 'Put the palette colors back',
                 act: function () {
                     clearColorOverrides(vis);
                     update(null, 0);
@@ -2933,7 +2933,7 @@ function (root, d3, forester, phyloXml) {
         if (!isRange && (hidden > 0 || (_vis.legendExpandedById[vis.id] && valueCount > LEGEND_MAX_ROWS))) {
             chips.push({
                 text: hidden > 0 ? '[+' + hidden + ' more]' : '[fewer]',
-                tip: hidden > 0 ? 'show all ' + valueCount + ' values' : 'show only the 20 most frequent',
+                tip: hidden > 0 ? 'Show all ' + valueCount + ' values' : 'Show only the 20 most frequent',
                 act: function () {
                     _vis.legendExpandedById[vis.id] = hidden > 0;
                     addLegends();
@@ -3093,7 +3093,7 @@ function (root, d3, forester, phyloXml) {
                         })
                         .append('title')
                         .text((r.dim ? LEGEND_HIDDEN_ONLY_TIP + ' \u2014 ' : '')
-                            + 'click to change the color for "' + r.text + '"');
+                            + (r.dim ? 'click' : 'Click') + ' to change the color for "' + r.text + '"');
                     sw.style('cursor', 'pointer');
                 }
             }
@@ -3139,7 +3139,7 @@ function (root, d3, forester, phyloXml) {
                         showOnlyLegendRow(legendRowSearch(vis, r.value));
                     })
                     .append('title')
-                    .text('show only the ' + ((r.dim && !r.filtered) || r.count < 1 ? 'tips' : r.count === 1 ? 'tip' : r.count.toLocaleString() + ' tips') + ' with "' + r.text + '"');
+                    .text('Show only the ' + ((r.dim && !r.filtered) || r.count < 1 ? 'tips' : r.count === 1 ? 'tip' : r.count.toLocaleString() + ' tips') + ' with "' + r.text + '"');
             }
         });
 
@@ -4318,8 +4318,10 @@ function (root, d3, forester, phyloXml) {
         // common label ring, so every label lines up at the same radius.
         _svgGroup.selectAll('g.aptx-radial-conn').remove();
         if (_state.circularDisplay) {
-            // tips while their labels show; a collapsed clade always (its label
-            // always shows), from its wedge's farthest reach out to the ring
+            // tips while their labels show AND have something to say (Ext. Labels
+            // on with every label field off draws no name, so no connector either);
+            // a collapsed clade always (its label always shows), from its wedge's
+            // farthest reach out to the ring
             let connected = nodes.filter(function (d) {
                 if (!nameDrawn(d)) {
                     return false;
@@ -4327,7 +4329,7 @@ function (root, d3, forester, phyloXml) {
                 if (isCollapsed(d)) {
                     return _radial.maxRad - radialRadius(collapsedReach(d)[1]) > 2;
                 }
-                return !d.children && _state.showExternalLabels;
+                return !d.children && _state.showExternalLabels && d._extLabelText !== '';
             });
             let innerY = function (d) {
                 return isCollapsed(d) ? collapsedReach(d)[1] : d.y;
@@ -10109,10 +10111,10 @@ function (root, d3, forester, phyloXml) {
                 nav.appendChild(b);
                 return b;
             }
-            button('\u23EE', 'first column', function () {
+            button('\u23EE', 'First column', function () {
                 msaScrollTo(0);
             });
-            button('\u25C0', 'back one screen of columns', function () {
+            button('\u25C0', 'Back one screen of columns', function () {
                 msaScrollTo(_msaColOffset - (_msaGeom ? _msaGeom.visible : 0));
             });
             let el = document.createElement('input');
@@ -10121,7 +10123,7 @@ function (root, d3, forester, phyloXml) {
             el.className = 'aptx-msa-scroll';
             el.min = '0';
             el.step = '1';
-            el.title = 'scroll the alignment (the wheel over the alignment works too; PageUp/PageDown jump)';
+            el.title = 'Scroll the alignment (the wheel over the alignment works too; PageUp/PageDown jump)';
             el.addEventListener('input', function () {
                 let v = parseInt(el.value, 10);
                 if (!isNaN(v)) {
@@ -10129,10 +10131,10 @@ function (root, d3, forester, phyloXml) {
                 }
             });
             nav.appendChild(el);
-            button('\u25B6', 'forward one screen of columns', function () {
+            button('\u25B6', 'Forward one screen of columns', function () {
                 msaScrollTo(_msaColOffset + (_msaGeom ? _msaGeom.visible : 0));
             });
-            button('\u23ED', 'last column', function () {
+            button('\u23ED', 'Last column', function () {
                 msaScrollTo(Infinity);
             });
 
@@ -10150,8 +10152,8 @@ function (root, d3, forester, phyloXml) {
             jump.min = '1';
             jump.step = '1';
             jump.className = 'aptx-msa-nav-jump';
-            jump.title = 'type a column number and press Enter to scroll there';
-            jump.setAttribute('aria-label', 'first visible column; type a column to jump to');
+            jump.title = 'Type a column number and press Enter to scroll there';
+            jump.setAttribute('aria-label', 'First visible column; type a column to jump to');
             function jumpNow() {
                 let v = parseInt(jump.value, 10);
                 if (!isNaN(v)) {
@@ -13484,7 +13486,7 @@ function (root, d3, forester, phyloXml) {
     // The plot follows the view: in a subtree it is the clade's, with the
     // clade's own line. Modeless, and it can be dragged by its title: the
     // point is to work in the tree with it open.
-    const CLOCK_PLOT_WHAT = 'clock plot: each tip\'s date against its divergence from the root, with a'
+    const CLOCK_PLOT_WHAT = 'Clock plot: each tip\'s date against its divergence from the root, with a'
         + ' line through the tips (its slope is the rate); a panel linked to the tree';
     const CLOCK_PLOT_W = 440;
     const CLOCK_PLOT_H = 300;
@@ -13611,16 +13613,16 @@ function (root, d3, forester, phyloXml) {
             options.appendChild(row);
             return row;
         };
-        check('Regression line', 'line', 'to show/hide the least-squares line through the tips');
+        check('Regression line', 'line', 'To show/hide the least-squares line through the tips');
         // on a root-to-tip tree no ancestor is dated: nothing to show, so the
         // choice is not offered (layClockPlot hides it by the data's kind)
-        let internalRow = check('Internal nodes', 'internal', 'to show/hide the internal nodes: their dates were inferred,'
+        let internalRow = check('Internal nodes', 'internal', 'To show/hide the internal nodes: their dates were inferred,'
             + ' and they take no part in the line');
         let deselect = document.createElement('button');
         deselect.type = 'button';
         deselect.className = 'aptx-reps-button aptx-clock-deselect';
         deselect.textContent = 'Deselect all';
-        deselect.title = 'deselect every selected node of the tree';
+        deselect.title = 'Deselect every selected node of the tree';
         deselect.addEventListener('click', function () {
             if (_selectedNodes.size > 0) {
                 _selectedNodes = new Set();
@@ -14967,7 +14969,7 @@ function (root, d3, forester, phyloXml) {
                 _domain.legendFrac = null;
                 drawDomainLegend();
             });
-        g.append('title').text('drag to move; double-click to send it back to the corner');
+        g.append('title').text('Drag to move; double-click to send it back to the corner');
         g.append('rect')
             .attr('x', x).attr('y', y)
             .attr('width', width).attr('height', height)
@@ -15077,7 +15079,7 @@ function (root, d3, forester, phyloXml) {
         let opt = sel ? sel.querySelector('option[value="document"]') : null;
         if (opt) {
             let a = heatmapInputAgreement();
-            opt.title = 'the order the input lists the columns in'
+            opt.title = 'The order the input lists the columns in'
                 + ((!a || a.tips < 1) ? ''
                     : (a.conflicting === 0)
                         ? ' \u2014 every tip here lists them the same way, so this is exactly that order'
@@ -15269,7 +15271,7 @@ function (root, d3, forester, phyloXml) {
         if (!_gene.width) {
             let vp = svgSize();
             let vw = Math.min(_displayWidth, (vp && vp.w) ? vp.w : _displayWidth);
-            _gene.width = Math.max(DOMAIN_WIDTH_MIN, Math.round(vw * DOMAIN_WIDTH_VIEWPORT_FRACTION));
+            _gene.width = Math.max(DOMAIN_WIDTH_MIN, Math.round(vw * GENE_WIDTH_VIEWPORT_FRACTION));
         }
         return _gene.width;
     }
@@ -15751,7 +15753,7 @@ function (root, d3, forester, phyloXml) {
                 _gene.legendFrac = null;
                 drawGeneLegend();
             });
-        g.append('title').text('drag to move; double-click to send it back to the corner');
+        g.append('title').text('Drag to move; double-click to send it back to the corner');
         g.append('rect')
             .attr('x', x).attr('y', y)
             .attr('width', width).attr('height', height)
@@ -15816,7 +15818,7 @@ function (root, d3, forester, phyloXml) {
                 byFamily[c.family] = c;
             });
             let options = [{value: 'auto', text: 'Auto' + (auto ? ' (' + geneFamilyShortName(byFamily[auto]) + ')' : ' (none)'),
-                title: auto ? auto : 'no family is single-copy in half the genomes'}];
+                title: auto ? auto : 'No family is single-copy in half the genomes'}];
             cands.forEach(function (c) {
                 if (c.single >= 2 || c.family === _state.geneAnchor) {
                     options.push({value: c.family, text: geneFamilyShortName(c) + ' (' + c.single + '/' + regions.length + ')',
@@ -15826,7 +15828,7 @@ function (root, d3, forester, phyloXml) {
             if (_state.geneAnchor !== 'auto' && _state.geneAnchor !== 'none' && !byFamily[_state.geneAnchor]) {
                 options.push({value: _state.geneAnchor, text: _state.geneAnchor + ' (not in this tree)', title: _state.geneAnchor});
             }
-            options.push({value: 'none', text: 'None (left-aligned)', title: 'no anchor: every row starts at its left end'});
+            options.push({value: 'none', text: 'None (left-aligned)', title: 'No anchor: every row starts at its left end'});
             fillSelect(sel, options, _state.geneAnchor);
         }
         // the namespace: offered when the genes carry more than one
@@ -15835,7 +15837,7 @@ function (root, d3, forester, phyloXml) {
         let fsel = byId(GENE_FAMILY_SELECT);
         if (fsel && row) {
             let options = nss.map(function (x) {
-                return {value: x.ns, text: x.ns + ' (' + countNumber(x.genes) + ' genes)', title: 'annotations with the prefix ' + x.ns + ':'};
+                return {value: x.ns, text: x.ns + ' (' + countNumber(x.genes) + ' genes)', title: 'Annotations with the prefix ' + x.ns + ':'};
             });
             if (ns && !nss.some(function (x) {
                 return x.ns === ns;
@@ -17890,7 +17892,7 @@ function (root, d3, forester, phyloXml) {
     // how its answers are worded. Offered on a tree whose clock plot is the
     // root-to-tip kind: a tree with dated ancestors states its own root, and
     // neither program re-roots one.
-    const BEST_CLOCK_ROOT_TITLE = 'put the root where the clock plot\'s line fits best';
+    const BEST_CLOCK_ROOT_TITLE = 'Put the root where the clock plot\'s line fits best';
 
     function bestClockRootOffered() {
         return _clockPlotKind === 'root-to-tip' && rerootingAllowed();
@@ -18038,7 +18040,7 @@ function (root, d3, forester, phyloXml) {
             return 'return to the whole tree to select representative tips';
         }
         if (!_root_const || wholeTreeTipCount() < 3) {
-            return 'the tree needs at least three tips to select representatives';
+            return 'The tree needs at least three tips to select representatives';
         }
         return null;
     }
@@ -18251,7 +18253,7 @@ function (root, d3, forester, phyloXml) {
         updateSearchHitNavigation();
     }
 
-    const FILTERED_TREE_BUTTON_TOOLTIP = 'cut the tips shown out into a new tree, added to the tree menu and opened'
+    const FILTERED_TREE_BUTTON_TOOLTIP = 'Cut the tips shown out into a new tree, added to the tree menu and opened'
         + ' (this tree is left as it is)';
 
     const FILTERED_TREE_IN_SUBTREE = 'return to the whole tree to create a tree from the tips shown';
@@ -18263,7 +18265,7 @@ function (root, d3, forester, phyloXml) {
         if (!_tipFilter) {
             // a refusal that still says what the control is: it is the
             // wording the control reference reads off the demos
-            return 'cut the tips shown out into a new tree: tick Show Only Matches first, so that a search'
+            return 'Cut the tips shown out into a new tree: tick Show Only Matches first, so that a search'
                 + ' is holding tips back';
         }
         return null;
@@ -19210,16 +19212,16 @@ function (root, d3, forester, phyloXml) {
             // becomes the plain +/- zoom, as on the desktop
             if (yIn) {
                 yIn.value = '+';
-                yIn.title = 'zoom in (or mousewheel over the tree)';
+                yIn.title = 'Zoom in (or mousewheel over the tree)';
             }
             if (yOut) {
                 yOut.value = '-';
-                yOut.title = 'zoom out (or mousewheel over the tree)';
+                yOut.title = 'Zoom out (or mousewheel over the tree)';
             }
             minus.innerHTML = makeGlyph('rotate_ccw');
-            minus.title = 'rotate counter-clockwise';
+            minus.title = 'Rotate counter-clockwise';
             plus.innerHTML = makeGlyph('rotate_cw');
-            plus.title = 'rotate clockwise';
+            plus.title = 'Rotate clockwise';
             // as on the desktop: no vertical expansion in circular, and the
             // fit-width slot -- redundant with fit there, a circle has just
             // its one diameter -- becomes the label-direction flip. Its face
@@ -19228,25 +19230,25 @@ function (root, d3, forester, phyloXml) {
             expandV.disabled = true;
             fitW.disabled = false;
             fitW.innerHTML = makeGlyph(_radialLabelsHorizontal ? 'labels_radial' : 'labels_horizontal');
-            fitW.title = 'node labels: ' + (_radialLabelsHorizontal ? 'horizontal' : 'radial')
+            fitW.title = 'Node labels: ' + (_radialLabelsHorizontal ? 'horizontal' : 'Radial')
                 + ' -- click to flip';
         } else {
             if (yIn) {
                 yIn.value = 'Y+';
-                yIn.title = 'zoom in vertically (or Shift+mousewheel)';
+                yIn.title = 'Zoom in vertically (or Shift+mousewheel)';
             }
             if (yOut) {
                 yOut.value = 'Y-';
-                yOut.title = 'zoom out vertically (or Shift+mousewheel)';
+                yOut.title = 'Zoom out vertically (or Shift+mousewheel)';
             }
             minus.textContent = 'X-';
-            minus.title = 'zoom out horizontally (or Shift+Alt+mousewheel)';
+            minus.title = 'Zoom out horizontally (or Shift+Alt+mousewheel)';
             plus.textContent = 'X+';
-            plus.title = 'zoom in horizontally (or Shift+Alt+mousewheel)';
+            plus.title = 'Zoom in horizontally (or Shift+Alt+mousewheel)';
             expandV.disabled = false;
             fitW.disabled = false;
             fitW.innerHTML = makeGlyph('fit_width');
-            fitW.title = 'fit the tree to the window width, keeping the current vertical zoom';
+            fitW.title = 'Fit the tree to the window width, keeping the current vertical zoom';
         }
     }
 
@@ -22981,7 +22983,7 @@ function (root, d3, forester, phyloXml) {
         copy.type = 'button';
         copy.className = 'aptx-reps-button aptx-doctor-copy';
         copy.textContent = 'Copy report';
-        copy.title = 'copy this report as text, with the launch configuration and the browser added,'
+        copy.title = 'Copy this report as text, with the launch configuration and the browser added,'
             + ' to paste into an issue or an e-mail';
         copy.addEventListener('click', function () {
             copyText(rep.text, shell.dialog).then(function (ok) {
@@ -23781,12 +23783,12 @@ function (root, d3, forester, phyloXml) {
             let n = _trees.length;
             let row = document.createElement('div');
             row.className = 'aptx-tree-picker';
-            row.insertAdjacentHTML('beforeend', makeGlyphButton('tree_prev', TREE_PREV_BUTTON, 'previous tree'));
+            row.insertAdjacentHTML('beforeend', makeGlyphButton('tree_prev', TREE_PREV_BUTTON, 'Previous tree'));
             let select = document.createElement('select');
             select.id = TREE_SELECT;
             select.name = TREE_SELECT;
             select.title = 'Tree ' + (_treeIndex + 1) + ' of ' + n + ': pick another';
-            select.dataset.baseTitle = 'to show another tree of the file';
+            select.dataset.baseTitle = 'To show another tree of the file';
             select.setAttribute('aria-label', 'Tree');
             for (let i = 0; i < n; ++i) {
                 let opt = document.createElement('option');
@@ -23797,7 +23799,7 @@ function (root, d3, forester, phyloXml) {
                 select.appendChild(opt);
             }
             row.appendChild(select);
-            row.insertAdjacentHTML('beforeend', makeGlyphButton('tree_next', TREE_NEXT_BUTTON, 'next tree'));
+            row.insertAdjacentHTML('beforeend', makeGlyphButton('tree_next', TREE_NEXT_BUTTON, 'Next tree'));
             row.querySelector('#' + TREE_PREV_BUTTON).disabled = (_treeIndex === 0);
             row.querySelector('#' + TREE_NEXT_BUTTON).disabled = (_treeIndex === n - 1);
             return row;
@@ -23873,11 +23875,11 @@ function (root, d3, forester, phyloXml) {
             let layoutGroup = 'layout_control_radio';
             h = h.concat('<div class="aptx-segmented">');
             h = h.concat(makeSegment(makeGlyph('rectangular'), LAYOUT_RECT_BUTTON, layoutGroup,
-                'rectangular layout: the root at the left, the tips in even rows down the page'));
+                'Rectangular layout: the root at the left, the tips in even rows down the page'));
             h = h.concat(makeSegment(makeGlyph('circular'), LAYOUT_CIRC_BUTTON, layoutGroup,
-                'circular layout: the tree as a fan, every tip label carried out to a common ring'));
+                'Circular layout: the tree as a fan, every tip label carried out to a common ring'));
             h = h.concat(makeSegment(makeGlyph('unrooted'), LAYOUT_UNROOTED_BUTTON, layoutGroup,
-                'unrooted layout: equal-angle, drawing no root branch at all'));
+                'Unrooted layout: equal-angle, drawing no root branch at all'));
             h = h.concat('</div>');
             h = h.concat('<div class="' + PHYLOGRAM_CLADOGRAM_CONTROLGROUP + ' aptx-segmented">');
             h = h.concat(makeSegment(makeGlyph('phylogram'), PHYLOGRAM_BUTTON, radioGroup, PHYLOGRAM_WHAT));
@@ -23889,9 +23891,9 @@ function (root, d3, forester, phyloXml) {
             // which is most trees.
             h = h.concat('<div class="' + BRANCH_SCALE_CONTROLGROUP + ' aptx-segmented">');
             h = h.concat(makeSegment('Time', BRANCH_SCALE_TIME_BUTTON, 'branch_scale_radio',
-                'lay the tree out by TIME (each branch at its stated length in time; from the node dates where the tree arrived showing divergence)'));
+                'Lay the tree out by TIME (each branch at its stated length in time; from the node dates where the tree arrived showing divergence)'));
             h = h.concat(makeSegment('Div', BRANCH_SCALE_DIV_BUTTON, 'branch_scale_radio',
-                'lay the tree out by DIVERGENCE (substitutions per site: as the tree records it, or on a BEAST tree each branch\'s time x its clock rate)'));
+                'Lay the tree out by DIVERGENCE (substitutions per site: as the tree records it, or on a BEAST tree each branch\'s time × its clock rate)'));
             h = h.concat('</div>');
             // The clock plot, where the tree has one (forester.clockPlotKind).
             // Beside the switch because it draws the same two quantities
@@ -23917,42 +23919,42 @@ function (root, d3, forester, phyloXml) {
 
             // --- Labels: what text/data is drawn on the tree ---
             if (_basicTreeProperties.nodeNames) {
-                labels.push(makeCheckboxItem('Node Name', NODE_NAME_CB, 'to show/hide node names (node names usually are the untyped labels found in New Hampshire/Newick formatted trees)'));
+                labels.push(makeCheckboxItem('Node Name', NODE_NAME_CB, 'To show/hide node names (in a Newick tree, its labels)'));
             }
             if (_basicTreeProperties.taxonomies) {
-                labels.push(makeCheckboxItem('Taxonomy', TAXONOMY_CB, 'to show/hide node taxonomic information'));
+                labels.push(makeCheckboxItem('Taxonomy', TAXONOMY_CB, 'To show/hide node taxonomic information'));
             }
             if (_basicTreeProperties.sequences) {
-                labels.push(makeCheckboxItem('Sequence', SEQUENCE_CB, 'to show/hide node sequence information'));
+                labels.push(makeCheckboxItem('Sequence', SEQUENCE_CB, 'To show/hide node sequence information'));
             }
             if (labelFields().length > 0) {
                 // "Metadata", not phyloXML's "properties" (Christian, 2026-10-01):
                 // the word the users' own tools use for these fields
-                labels.push(makeCheckboxItem('Metadata', PROPERTIES_CB, 'to show/hide the nodes\' metadata (phyloXML'
+                labels.push(makeCheckboxItem('Metadata', PROPERTIES_CB, 'To show/hide the nodes\' metadata (phyloXML'
                     + ' properties: species, host, …) in their labels; Metadata fields… chooses which, and in what order'));
             }
             if (_basicTreeProperties.confidences) {
-                labels.push(makeCheckboxItem('Confidence', CONFIDENCE_VALUES_CB, 'to show/hide confidence values'));
+                labels.push(makeCheckboxItem('Confidence', CONFIDENCE_VALUES_CB, 'To show/hide confidence values'));
             }
             if (_basicTreeProperties.madValues || madRootingPossible()) {
-                labels.push(makeCheckboxItem('MAD Values', MAD_VALUES_CB, 'to show/hide MAD values: the ancestor deviation were the root on that branch (lower is better, the root branch has the smallest)'));
+                labels.push(makeCheckboxItem('MAD Values', MAD_VALUES_CB, 'To show/hide MAD values: the ancestor deviation were the root on that branch (lower is better, the root branch has the smallest)'));
             }
             if (_basicTreeProperties.branchLengths) {
-                labels.push(makeCheckboxItem('Branch Length', BRANCH_LENGTH_VALUES_CB, 'to show/hide branch length values'));
+                labels.push(makeCheckboxItem('Branch Length', BRANCH_LENGTH_VALUES_CB, 'To show/hide branch length values'));
             }
             {
-                labels.push(makeCheckboxItem('Ext. Labels', EXTERNAL_LABEL_CB, 'to show/hide external node labels'));
+                labels.push(makeCheckboxItem('Ext. Labels', EXTERNAL_LABEL_CB, 'To show/hide external node labels'));
             }
             if (_basicTreeProperties.internalNodeData) {
-                labels.push(makeCheckboxItem('Int. Labels', INTERNAL_LABEL_CB, 'to show/hide internal node labels'));
+                labels.push(makeCheckboxItem('Int. Labels', INTERNAL_LABEL_CB, 'To show/hide internal node labels'));
             }
 
             // --- Nodes & branches: shapes, events, colors, visualizations ---
             if (_basicTreeProperties.nodeEvents) {
-                nodes.push(makeCheckboxItem('Node Events', NODE_EVENTS_CB, 'to show speciations and duplications as colored nodes (e.g. speciations green, duplications red)'));
+                nodes.push(makeCheckboxItem('Node Events', NODE_EVENTS_CB, 'To show/hide speciations and duplications as colored nodes (e.g. speciations green, duplications red)'));
             }
             if (_basicTreeProperties.branchEvents) {
-                nodes.push(makeCheckboxItem('Branch Events', BRANCH_EVENTS_CB, 'to show/hide branch events (e.g. mutations)'));
+                nodes.push(makeCheckboxItem('Branch Events', BRANCH_EVENTS_CB, 'To show/hide branch events (e.g. mutations)'));
             }
 
             // --- Options ---
@@ -23962,47 +23964,47 @@ function (root, d3, forester, phyloXml) {
             // "Auto-hide Labels" matches the desktop, which renamed the historical
             // "Dyna Hide" because that named the mechanism rather than what the user
             // sees. The _state.dynahide field keeps its name internally.
-            opts.push(makeCheckboxItem('Auto-hide Labels', DYNAHIDE_CB, 'automatically hide external labels, and branch values that would overprint a name or each other, where the tree is too dense for them to be readable', true));
-            opts.push(makeCheckboxItem('Short Names', SHORTEN_NODE_NAME_CB, 'to shorten long node names'));
+            opts.push(makeCheckboxItem('Auto-hide Labels', DYNAHIDE_CB, 'To hide external labels, and branch values that would overprint a name or each other, where the tree is too dense to read them', true));
+            opts.push(makeCheckboxItem('Short Names', SHORTEN_NODE_NAME_CB, 'To shorten long node names'));
             if (_basicTreeProperties.confidences) {
-                opts.push(makeCheckboxItem('Support Dots', SUPPORT_DOTS_CB, 'to mark a branch with support of at least ' + _settings.supportDotMinimum + '% with a dot at its midpoint, where there is room to draw it'));
+                opts.push(makeCheckboxItem('Support Dots', SUPPORT_DOTS_CB, 'To mark a branch with support of at least ' + _settings.supportDotMinimum + '% with a dot at its midpoint, where there is room to draw it'));
             }
             // Styles and visualizations sit here too, so the Nodes group only
             // appears at all on a tree carrying node/branch events
             if (_basicTreeProperties.branchColors || (_vis && _vis.hasStyles)) { // only when the tree carries either
-                opts.push(makeCheckboxItem('Visual Styles', VISUAL_STYLES_CB, 'to use visual styles (node and font colors, shapes) and branch colors, if present in the tree file'));
+                opts.push(makeCheckboxItem('Visual Styles', VISUAL_STYLES_CB, 'To apply the visual styles (node and font colors, shapes) and branch colors the tree file carries'));
             }
             if (hasColorVisualizations()) {
-                opts.push(makeCheckboxItem('Visualizations', VIS_CB, 'to show or hide the Color and Shape visualizations chosen above'));
-                opts.push(makeCheckboxItem('Color Branches', BRANCH_COLORS_CB, 'to paint a branch in the Color-by color where everything below it has one value (Colorize subtrees, while on, paints the branches instead)'));
+                opts.push(makeCheckboxItem('Visualizations', VIS_CB, 'To show/hide the Color-by and Shape visualizations chosen above'));
+                opts.push(makeCheckboxItem('Color Branches', BRANCH_COLORS_CB, 'To paint a branch in the Color-by color where everything below it has one value (Colorize subtrees, while on, paints the branches instead)'));
             }
             // The alignment track and time axis are display overlays, not
             // labels -- they live here
             if (_basicTreeProperties.alignedMolSeqs && _basicTreeProperties.maxMolSeqLength > 0) {
-                opts.push(makeCheckboxItem('Alignment', MSA_CB, 'to show/hide the sequence alignment beside the tree (rectangular layout only)'));
-                opts.push(makeCheckboxItem('Sequence Logo', MSA_LOGO_CB, 'to summarize the alignment under it as a sequence logo: each column a stack of letters, as tall as that column\'s information content and shared out by residue frequency. Over the tips of the tree or subtree shown, collapsed ones included, so entering a clade summarizes that clade'));
+                opts.push(makeCheckboxItem('Alignment', MSA_CB, 'To show/hide the sequence alignment beside the tree (rectangular layout only)'));
+                opts.push(makeCheckboxItem('Sequence Logo', MSA_LOGO_CB, 'To summarize the alignment as a sequence logo under it: each column a stack of letters, as tall as the column\'s information content, shared out by residue frequency; over the tips of the tree or subtree shown, collapsed ones included'));
             }
             if (_basicTreeProperties.domainArchitectures) {
-                opts.push(makeCheckboxItem('Domain Architectures', DOMAINS_CB, 'to show/hide the protein domain architectures beside the tips', true));
+                opts.push(makeCheckboxItem('Domain Architectures', DOMAINS_CB, 'To show/hide the protein domain architectures beside the tips', true));
             }
             if (_basicTreeProperties.geneRegions) {
-                opts.push(makeCheckboxItem('Genes', GENES_CB, 'to show/hide the genome regions beside the tips: each gene an arrow on a backbone, colored by family, the rows lined up on one family'));
+                opts.push(makeCheckboxItem('Genes', GENES_CB, 'To show/hide the genome regions beside the tips: each gene an arrow on a backbone, colored by family, the rows lined up on one family'));
             }
             if (heatmapAvailable()) {
-                opts.push(makeCheckboxItem('Heat Map', HEATMAP_CB, 'to show/hide a cell per tip and numeric field beside the tree, every column on one color scale; concentric rings in the circular layout (not in the unrooted one, where a column has no ring to be)'));
+                opts.push(makeCheckboxItem('Heat Map', HEATMAP_CB, 'To show/hide a cell per tip and numeric field beside the tree, every column on one color scale; rings in the circular layout (not drawn in the unrooted one)'));
             }
             if (_basicTreeProperties.branchLengths === true) {
                 let timeAxis = _timeInfo && _timeInfo.type
                     ? (_timeInfo.type === 'geologic' ? 'the geologic (ICS) time axis' : 'the calendar time axis')
                     : null;
                 // "Scale", the desktop's label for the same switch (its Settings > Overlays > Scale & Grid)
-                opts.push(makeCheckboxItem('Scale', SCALE_BAR_CB, 'to show/hide the scale bar of a'
+                opts.push(makeCheckboxItem('Scale', SCALE_BAR_CB, 'To show/hide the scale bar of a'
                     + ' phylogram: a round length in the tree\'s branch-length unit (it gives way while the scale axis is on)'));
-                opts.push(makeCheckboxItem('Scale Axis', SCALE_AXIS_CB, 'to show/hide '
-                    + (timeAxis ? timeAxis + ' and node-age bars (a distance axis while the branches show divergence)'
+                opts.push(makeCheckboxItem('Scale Axis', SCALE_AXIS_CB, 'To show/hide '
+                    + (timeAxis ? timeAxis + ' and node-age bars, or a distance axis while the branches show divergence'
                         : 'a labeled distance axis from the root to the deepest tip')
                     + ' (phylogram; rectangular and circular layouts)'));
-                opts.push(makeCheckboxItem('Scale Grid', SCALE_GRID_CB, 'to show/hide grid lines (rings, in circular) at the '
+                opts.push(makeCheckboxItem('Scale Grid', SCALE_GRID_CB, 'To show/hide grid lines (rings, in circular) at the '
                     + (timeAxis ? 'time axis\'s intervals or ticks' : 'scale axis ticks')));
             }
 
@@ -24011,7 +24013,7 @@ function (root, d3, forester, phyloXml) {
             if (labelFields().length > 0) {
                 h = h.concat('<div class="aptx-domrow"><span class="aptx-domlabel"></span>'
                     + '<input type="button" class="aptx-widebtn" value="Metadata fields…" name="' + LABEL_FIELDS_BUTTON
-                    + '" id="' + LABEL_FIELDS_BUTTON + '" title="choose which metadata fields the labels show, and in'
+                    + '" id="' + LABEL_FIELDS_BUTTON + '" title="Choose which metadata fields the labels show, and in'
                     + ' what order"></div>');
             }
             h = h.concat(makeCheckboxGroup('Nodes', nodes));
@@ -24029,26 +24031,26 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<fieldset>');
             h = h.concat('<legend>View &amp; Tools</legend>');
             h = h.concat('<div class="aptx-zoomgrid">');
-            h = h.concat(makeButton('Y+', ZOOM_IN_Y, 'zoom in vertically (or Shift+mousewheel)'));
+            h = h.concat(makeButton('Y+', ZOOM_IN_Y, 'Zoom in vertically (or Shift+mousewheel)'));
             h = h.concat('<div class="aptx-zoomrow">');
             h = h.concat(makeGlyphButton('rotate_ccw', ZOOM_OUT_X, ''));
-            h = h.concat(makeGlyphButton('expand_vertical', ZOOM_TO_EXPAND_Y, 'fit and center tree, expand vertically'));
-            h = h.concat(makeGlyphButton('fit_all', ZOOM_TO_FIT, 'fit and center tree display (Home or Esc for an almost complete reset)'));
+            h = h.concat(makeGlyphButton('expand_vertical', ZOOM_TO_EXPAND_Y, 'Fit and center tree, expand vertically'));
+            h = h.concat(makeGlyphButton('fit_all', ZOOM_TO_FIT, 'Fit and center the tree (Home or Esc: an almost complete reset)'));
             h = h.concat(makeGlyphButton('fit_width', FIT_WIDTH_BUTTON, ''));
             h = h.concat(makeGlyphButton('rotate_cw', ZOOM_IN_X, ''));
             h = h.concat('</div>');
-            h = h.concat(makeButton('Y-', ZOOM_OUT_Y, 'zoom out vertically (or Shift+mousewheel)'));
+            h = h.concat(makeButton('Y-', ZOOM_OUT_Y, 'Zoom out vertically (or Shift+mousewheel)'));
             h = h.concat('</div>');
             // the tool buttons share the section with the zoom row rather
             // than paying for a fieldset of their own -- hence its name
             // (Christian, 2026-09-30: "ZOOM" named only half of it)
             h = h.concat('<div class="aptx-toolrow">');
-            h = h.concat(makeGlyphButton('ladderize_asc', LADDERIZE_BUTTON, 'ladderize all'));
-            h = h.concat(makeGlyphButton('whole_tree', RETURN_TO_SUPERTREE_BUTTON, 'return all the way to the complete tree (if in a sub-tree)'));
-            h = h.concat(makeGlyphButton('up_one_level', RETURN_TO_SUPERTREE_BUTTON_BY_ONE, 'move up by one level towards the complete tree (if in a sub-tree)'));
-            h = h.concat(makeGlyphButton('uncollapse_all', UNCOLLAPSE_ALL_BUTTON, 'uncollapse all'));
-            h = h.concat(makeGlyphButton('midpoint', MIDPOINT_ROOT_BUTTON, 're-root the tree: MAD or midpoint'));
-            h = h.concat(makeGlyphButton('representatives', REPRESENTATIVES_BUTTON, 'select representative tips: one per group of close tips'));
+            h = h.concat(makeGlyphButton('ladderize_asc', LADDERIZE_BUTTON, 'Ladderize all'));
+            h = h.concat(makeGlyphButton('whole_tree', RETURN_TO_SUPERTREE_BUTTON, 'Return to the whole tree (from a subtree view)'));
+            h = h.concat(makeGlyphButton('up_one_level', RETURN_TO_SUPERTREE_BUTTON_BY_ONE, 'Move up one level toward the whole tree (from a subtree view)'));
+            h = h.concat(makeGlyphButton('uncollapse_all', UNCOLLAPSE_ALL_BUTTON, 'Uncollapse all'));
+            h = h.concat(makeGlyphButton('midpoint', MIDPOINT_ROOT_BUTTON, 'Re-root the tree: MAD or midpoint'));
+            h = h.concat(makeGlyphButton('representatives', REPRESENTATIVES_BUTTON, 'Select representative tips: one per group of close tips'));
             h = h.concat('</div>');
             h = h.concat('</fieldset>');
             return h;
@@ -24062,10 +24064,10 @@ function (root, d3, forester, phyloXml) {
             let h = '<fieldset class="aptx-download">';
             h = h.concat('<legend>Download</legend>');
             h = h.concat('<div class="aptx-dlrow"><label class="aptx-dllabel" for="' + DOWNLOAD_NAME_FIELD
-                + '" title="the file name: each format adds its own extension">Name</label>');
+                + '" title="The file name: each format adds its own extension">Name</label>');
             h = h.concat('<input type="text" id="' + DOWNLOAD_NAME_FIELD + '" name="' + DOWNLOAD_NAME_FIELD
                 + '" spellcheck="false" autocomplete="off"'
-                + ' title="the file name: each format adds its own extension"></div>');
+                + ' title="The file name: each format adds its own extension"></div>');
             h = h.concat('<div class="aptx-dlrow"><span class="aptx-dllabel">Graphics</span>');
             h = h.concat('<div class="aptx-segmented">');
             h = h.concat(makeSegment('As shown', DOWNLOAD_AS_SHOWN_BUTTON, 'dl_extent_radio',
@@ -24085,14 +24087,14 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<div class="aptx-dlrow">');
             h = h.concat('<button type="button" class="aptx-gbtn aptx-dlbtn" id="' + DOWNLOAD_BUTTON + '" name="'
                 + DOWNLOAD_BUTTON + '" aria-haspopup="menu"'
-                + ' title="download the tree: choose the format from the menu">Download…</button>');
+                + ' title="Download the tree: choose the format from the menu">Download…</button>');
             h = h.concat('</div>');
             h = h.concat('<div class="aptx-dlrow">');
             h = h.concat('<button type="button" class="aptx-gbtn aptx-dlbtn" id="' + COPY_NEWICK_BUTTON + '" name="'
-                + COPY_NEWICK_BUTTON + '" title="copy the tree to the clipboard in Newick format">Copy Newick</button>');
+                + COPY_NEWICK_BUTTON + '" title="Copy the tree to the clipboard in Newick format">Copy Newick</button>');
             if (pngCopyAvailable()) {
                 h = h.concat('<button type="button" class="aptx-gbtn aptx-dlbtn" id="' + COPY_PNG_BUTTON + '" name="'
-                    + COPY_PNG_BUTTON + '" title="copy the tree to the clipboard as a PNG image, to paste into'
+                    + COPY_PNG_BUTTON + '" title="Copy the tree to the clipboard as a PNG image, to paste into'
                     + ' a document or a slide: drawn as the Graphics and PNG choices above say">Copy PNG</button>');
             }
             h = h.concat('</div>');
@@ -24107,24 +24109,24 @@ function (root, d3, forester, phyloXml) {
             let h = '<fieldset id="' + DOMAIN_CONTROLS + '" style="display:none">';
             h = h.concat('<legend>Domain Architectures</legend>');
             h = h.concat('<div class="aptx-domrow"><span class="aptx-domlabel">Track width</span>');
-            h = h.concat(makeButton('−', DOMAIN_WIDTH_DEC, 'narrow the domain tracks (hold to repeat)'));
-            h = h.concat(makeButton('+', DOMAIN_WIDTH_INC, 'widen the domain tracks (hold to repeat)'));
+            h = h.concat(makeButton('−', DOMAIN_WIDTH_DEC, 'Narrow the domain tracks (hold to repeat)'));
+            h = h.concat(makeButton('+', DOMAIN_WIDTH_INC, 'Widen the domain tracks (hold to repeat)'));
             h = h.concat('</div>');
             h = h.concat('<div class="aptx-domrow"><span class="aptx-domlabel">E-value ≤</span>');
-            h = h.concat(makeButton('−', DOMAIN_EVALUE_DEC, 'decrease the E-value threshold by a factor of 10'));
+            h = h.concat(makeButton('−', DOMAIN_EVALUE_DEC, 'Decrease the E-value threshold by a factor of 10'));
             h = h.concat('<span class="aptx-domreadout" id="' + DOMAIN_EVALUE_READOUT
-                + '" title="domains with an E-value up to this are drawn"></span>');
-            h = h.concat(makeButton('+', DOMAIN_EVALUE_INC, 'increase the E-value threshold by a factor of 10'));
+                + '" title="Domains with an E-value up to this are drawn"></span>');
+            h = h.concat(makeButton('+', DOMAIN_EVALUE_INC, 'Increase the E-value threshold by a factor of 10'));
             h = h.concat('</div>');
             h = h.concat('<div class="aptx-domrow"><label class="aptx-domlabel" for="' + DOMAIN_LABELS_SELECT + '">Labels</label>');
             h = h.concat('<select name="' + DOMAIN_LABELS_SELECT + '" id="' + DOMAIN_LABELS_SELECT
-                + '" title="where the domain names go: on the boxes (rectangular layout only), in a legend, or nowhere">');
+                + '" title="Where the domain names go: on the boxes (rectangular layout only), in a legend, or nowhere">');
             h = h.concat('<option value="domains">On domains</option>');
             h = h.concat('<option value="legend">Legend</option>');
             h = h.concat('<option value="none">None</option>');
             h = h.concat('</select></div>');
             h = h.concat('<div class="aptx-checkgrid">'
-                + makeCheckboxItem('Glow', DOMAIN_GLOW_CB, 'a soft glow in each domain\'s own color around its box') + '</div>');
+                + makeCheckboxItem('Glow', DOMAIN_GLOW_CB, 'A soft glow in each domain\'s own color around its box') + '</div>');
             h = h.concat('</fieldset>');
             return h;
         }
@@ -24138,22 +24140,22 @@ function (root, d3, forester, phyloXml) {
             let h = '<fieldset id="' + GENE_CONTROLS + '" style="display:none">';
             h = h.concat('<legend>Genome regions</legend>');
             h = h.concat('<div class="aptx-domrow"><span class="aptx-domlabel">Track width</span>');
-            h = h.concat(makeButton('−', GENE_WIDTH_DEC, 'narrow the gene track (hold to repeat)'));
-            h = h.concat(makeButton('+', GENE_WIDTH_INC, 'widen the gene track (hold to repeat)'));
+            h = h.concat(makeButton('−', GENE_WIDTH_DEC, 'Narrow the gene track (hold to repeat)'));
+            h = h.concat(makeButton('+', GENE_WIDTH_INC, 'Widen the gene track (hold to repeat)'));
             h = h.concat('</div>');
             h = h.concat('<div class="aptx-domrow"><label class="aptx-domlabel" for="' + GENE_ANCHOR_SELECT + '">Anchor</label>');
             h = h.concat('<select name="' + GENE_ANCHOR_SELECT + '" id="' + GENE_ANCHOR_SELECT
-                + '" title="the family the rows line up on: its gene sits at the same place in every genome, pointing'
-                + ' right, and the neighbours follow (a genome with it on the other strand is mirrored). Auto picks the'
-                + ' family single-copy in the most genomes; None left-aligns the rows"></select></div>');
+                + '" title="The family the rows line up on: its gene sits at the same place in every genome, pointing'
+                + ' right (a genome with it on the other strand is mirrored). Auto picks the'
+                + ' family that is single-copy in the most genomes; None left-aligns the rows"></select></div>');
             h = h.concat('<div class="aptx-domrow" id="' + GENE_FAMILY_SELECT + '_row"><label class="aptx-domlabel" for="'
                 + GENE_FAMILY_SELECT + '">Family</label>');
             h = h.concat('<select name="' + GENE_FAMILY_SELECT + '" id="' + GENE_FAMILY_SELECT
-                + '" title="which family annotation colors the genes and anchors the rows (a BV-BRC export carries'
+                + '" title="Which family annotation colors the genes and anchors the rows (a BV-BRC export carries'
                 + ' both PGfams and PLfams)"></select></div>');
             h = h.concat('<div class="aptx-domrow"><label class="aptx-domlabel" for="' + GENE_LABELS_SELECT + '">Labels</label>');
             h = h.concat('<select name="' + GENE_LABELS_SELECT + '" id="' + GENE_LABELS_SELECT
-                + '" title="where the gene symbols go: on the arrows (rectangular layout only), in a legend of the'
+                + '" title="Where the gene symbols go: on the arrows (rectangular layout only), in a legend of the'
                 + ' families, or nowhere">');
             h = h.concat('<option value="genes">On genes</option>');
             h = h.concat('<option value="legend">Legend</option>');
@@ -24171,19 +24173,18 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<legend>Clades by rank</legend>');
             h = h.concat('<div class="aptx-domrow"><label class="aptx-domlabel" for="' + RANK_SELECT + '">Rank</label>');
             h = h.concat('<select name="' + RANK_SELECT + '" id="' + RANK_SELECT
-                + '" title="the taxonomic rank the clades are cut at, with how many taxa the tree names there and'
-                + ' how many tips it places: by a tip\'s own taxonomy at that rank, a field named for the rank'
-                + ' (Genus, family...), or the nearest ancestor annotated at it. A tip the file does not place'
-                + ' does not vote"></select></div>');
+                + '" title="The taxonomic rank the clades are cut at, with the taxa the tree names there and'
+                + ' the tips it places: by a tip\'s own taxonomy at that rank, a field named for the rank'
+                + ' (Genus, family...), or the nearest ancestor annotated at it"></select></div>');
             // each switch on a row of its own: side by side, the two names
             // were clipped to "Colorize subt..." (seen with a real mouse)
             h = h.concat('<div class="aptx-checkgrid">'
-                + makeCheckboxItem('Colorize subtrees', RANK_COLOR_CB, 'to paint the branches of every clade of one taxon at the chosen rank in that taxon\'s color (a tip the file does not place keeps its branch gray); the colors are listed in a legend', true)
-                + makeCheckboxItem('Annotate clades', RANK_MARKS_CB, 'to mark every clade of one taxon at the chosen rank with its taxon\'s name and a bar beside the tips or a shaded box over the clade (the Marks choice below)', true)
+                + makeCheckboxItem('Colorize subtrees', RANK_COLOR_CB, 'To paint the branches of every clade of one taxon at the chosen rank in that taxon\'s color (a tip the file does not place keeps its branch gray); the colors are listed in a legend', true)
+                + makeCheckboxItem('Annotate clades', RANK_MARKS_CB, 'To mark every clade of one taxon at the chosen rank with its taxon\'s name and a bar beside the tips or a shaded box over the clade (the Marks choice below)', true)
                 + '</div>');
             h = h.concat('<div class="aptx-domrow"><label class="aptx-domlabel" for="' + RANK_STYLE_SELECT + '">Marks</label>');
             h = h.concat('<select name="' + RANK_STYLE_SELECT + '" id="' + RANK_STYLE_SELECT
-                + '" title="how Annotate clades marks a clade: a bar beside the tips (an arc in the circular layout, a'
+                + '" title="How Annotate clades marks a clade: a bar beside the tips (an arc in the circular layout, a'
                 + ' swatch at the mouth of the wedge in the unrooted one), or a shaded box under the tree from the'
                 + ' clade\'s root to the tips (a sector in the radial layouts)">');
             h = h.concat('<option value="bars">Bars</option>');
@@ -24203,30 +24204,30 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<div class="aptx-domrow"><label class="aptx-domlabel" for="' + HEATMAP_ORDER_SELECT
                 + '">Order columns</label>');
             h = h.concat('<select name="' + HEATMAP_ORDER_SELECT + '" id="' + HEATMAP_ORDER_SELECT
-                + '" title="how the matrix columns are ordered; a clustered order also draws the clustering above the matrix">');
+                + '" title="How the matrix columns are ordered; a clustered order also draws the clustering above the matrix">');
             // "input", not "file": the columns can come from a pasted tree or
             // a joined table as easily as from a file, and a reader looking at
             // a tree they dropped in would fairly ask "what file?". The title
             // is filled in per tree by syncHeatmapControls, because whether
             // this really IS the input's order depends on the input.
             h = h.concat('<option value="document">As in the input</option>');
-            h = h.concat('<option value="clustered" title="columns whose values agree across the tips sit together:'
+            h = h.concat('<option value="clustered" title="Columns whose values agree across the tips sit together:'
                 + ' complete-linkage clustering on Euclidean distance, the default of R\'s heat maps. A tip missing'
                 + ' either value is left out of that pair, never read as 0.">Clustered (co-occurrence)</option>');
-            h = h.concat('<option value="clustered-presence" title="columns found in the same tips sit together: a tip'
-                + ' where BOTH columns are 0 is left out of that pair, so two rare genes no longer look alike merely'
+            h = h.concat('<option value="clustered-presence" title="Columns found in the same tips sit together: a tip'
+                + ' where BOTH columns are 0 is left out of that pair, so two rare genes do not look alike merely'
                 + ' for being rare. Complete-linkage clustering on the Bray-Curtis dissimilarity. For values that are'
                 + ' 0 or more.">Clustered (ignoring shared absence)</option>');
-            h = h.concat('<option value="alphabetical" title="by column name, ignoring case">Alphabetical</option>');
-            h = h.concat('<option value="frequency" title="highest mean value first, over the tips that have a value'
+            h = h.concat('<option value="alphabetical" title="By column name, ignoring case">Alphabetical</option>');
+            h = h.concat('<option value="frequency" title="Highest mean value first, over the tips that have a value'
                 + ' -- on 0/1 data, the fraction of tips carrying it">Frequency</option>');
-            h = h.concat('<option value="manual" title="your own order, set with Reorder columns below. Nothing'
+            h = h.concat('<option value="manual" title="Your own order, set with Reorder columns below. Nothing'
                 + ' re-sorts it.">Manual</option>');
             h = h.concat('</select></div>');
             h = h.concat('<div class="aptx-domrow"><span class="aptx-domlabel"></span>');
             h = h.concat('<input type="button" class="aptx-widebtn" value="Reorder columns…" name="'
                 + HEATMAP_REORDER_BUTTON + '" id="' + HEATMAP_REORDER_BUTTON
-                + '" title="drag the columns into the order you want; doing so sets Manual">');
+                + '" title="Drag the columns into the order you want; doing so sets Manual">');
             h = h.concat('</div>');
             h = h.concat('</fieldset>');
             return h;
@@ -24236,9 +24237,9 @@ function (root, d3, forester, phyloXml) {
             let h = "";
             h = h.concat('<fieldset>');
             h = h.concat('<legend>Sizes</legend>');
-            h = h.concat(makeSlider('Font', FONT_SIZE_SLIDER, 'font size, for all labels'));
-            h = h.concat(makeSlider('Node', NODE_SIZE_SLIDER, 'node shape size'));
-            h = h.concat(makeSlider('Branch', BRANCH_WIDTH_SLIDER, 'branch line width'));
+            h = h.concat(makeSlider('Font', FONT_SIZE_SLIDER, 'Font size, for all labels'));
+            h = h.concat(makeSlider('Node', NODE_SIZE_SLIDER, 'Node shape size'));
+            h = h.concat(makeSlider('Branch', BRANCH_WIDTH_SLIDER, 'Branch line width'));
             h = h.concat('</fieldset>');
             return h;
         }
@@ -24261,14 +24262,14 @@ function (root, d3, forester, phyloXml) {
             h = h.concat(makeSearchBox('Search B', 1));
             h = h.concat('<div class="aptx-searchnav" id="' + SEARCH_NAV_ROW + '" style="display:none">');
             h = h.concat('<button type="button" class="aptx-gbtn" id="' + SEARCH_NAV_PREV
-                + '" title="center the previous search hit">&#9664;</button>');
-            h = h.concat('<span id="' + SEARCH_NAV_LABEL + '" title="position among the search hits"></span>');
+                + '" title="Center the previous search hit">&#9664;</button>');
+            h = h.concat('<span id="' + SEARCH_NAV_LABEL + '" title="Position among the search hits"></span>');
             h = h.concat('<button type="button" class="aptx-gbtn" id="' + SEARCH_NAV_NEXT
-                + '" title="center the next search hit">&#9654;</button>');
+                + '" title="Center the next search hit">&#9654;</button>');
             h = h.concat('</div>');
             h = h.concat('<div class="aptx-combine" id="' + SEARCH_COMBINE_ROW + '" style="display:none">');
             h = h.concat('<label class="aptx-field-label" for="' + SEARCH_COMBINE_SELECT + '">Combine A &amp; B</label>');
-            h = h.concat('<select id="' + SEARCH_COMBINE_SELECT + '" name="' + SEARCH_COMBINE_SELECT + '" title="how to combine the two searches">');
+            h = h.concat('<select id="' + SEARCH_COMBINE_SELECT + '" name="' + SEARCH_COMBINE_SELECT + '" title="How to combine the two searches">');
             h = h.concat('<option value="independent">independent</option>');
             h = h.concat('<option value="and">A AND B</option>');
             h = h.concat('<option value="or">A OR B</option>');
@@ -24280,7 +24281,7 @@ function (root, d3, forester, phyloXml) {
         }
 
         function makeSearchBox(label, idx) {
-            let valTip = "enter text to search for: ',' means OR, '+' means AND; pick the field and match mode from the menus above";
+            let valTip = "Enter text to search for: ',' means OR, '+' means AND; pick the field and match mode from the menus above";
             let fsel = idx === 0 ? SEARCH_FIELD_SELECT_0 : SEARCH_FIELD_SELECT_1;
             let msel = idx === 0 ? SEARCH_MODE_SELECT_0 : SEARCH_MODE_SELECT_1;
             let val = idx === 0 ? SEARCH_FIELD_0 : SEARCH_FIELD_1;
@@ -24296,13 +24297,13 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<div class="aptx-search-menus">');
             h = h.concat('<label class="aptx-field-label" for="' + val + '">' + label + '</label>');
             h = h.concat('<select class="aptx-search-field" name="' + fsel + '" id="' + fsel
-                + '" aria-label="' + label + ' field" title="the field to search in"></select>');
+                + '" aria-label="' + label + ' field" title="The field to search in"></select>');
             h = h.concat('<select class="aptx-search-mode" name="' + msel + '" id="' + msel
-                + '" aria-label="' + label + ' match" title="how to match"></select>');
+                + '" aria-label="' + label + ' match" title="How to match"></select>');
             h = h.concat('</div>');
             h = h.concat('<div class="aptx-search-row">');
             h = h.concat('<input class="aptx-search-value" autocomplete="off" title="' + valTip + '" type="text" name="' + val + '" id="' + val + '">');
-            h = h.concat('<input class="aptx-search-value2" style="display:none" title="upper bound of the range" type="text" name="' + val2 + '" id="' + val2 + '">');
+            h = h.concat('<input class="aptx-search-value2" style="display:none" title="Upper bound of the range" type="text" name="' + val2 + '" id="' + val2 + '">');
             h = h.concat(makeButton('R', reset, resetTip));
             h = h.concat('</div>');
             return h;
@@ -24311,9 +24312,9 @@ function (root, d3, forester, phyloXml) {
         function makeSearchControlsCompact() {
             let h = "";
             h = h.concat('<div class="' + SEARCH_OPTIONS_GROUP + '">');
-            h = h.concat(makeCheckboxItem('Match case', SEARCH_OPTIONS_CASE_SENSITIVE_CB, 'search in a case-sensitive manner'));
-            h = h.concat(makeCheckboxItem('Inverse', SEARCH_OPTIONS_NEGATE_RES_CB, 'select the nodes that do NOT match'));
-            h = h.concat(makeCheckboxItem('Show Only Matches', SEARCH_OPTIONS_ONLY_MATCHES_CB, 'to take every tip that does not match out of the picture, and lay the tree out on the ones that do (the tree itself is not changed)'));
+            h = h.concat(makeCheckboxItem('Match case', SEARCH_OPTIONS_CASE_SENSITIVE_CB, 'Search in a case-sensitive manner'));
+            h = h.concat(makeCheckboxItem('Inverse', SEARCH_OPTIONS_NEGATE_RES_CB, 'Select the nodes that do NOT match'));
+            h = h.concat(makeCheckboxItem('Show Only Matches', SEARCH_OPTIONS_ONLY_MATCHES_CB, 'To take every tip that does not match out of the picture, and lay the tree out on the ones that do (the tree itself is not changed)'));
             h = h.concat('</div>');
             // greyed until the filter holds something back, as the panel
             // greys Uncollapse all and Re-root (updateButtonEnabledState)
@@ -24324,8 +24325,8 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<div class="aptx-date-filter" id="' + DATE_FILTER + '" style="display:none">'
                 + '<div class="aptx-subhead">Dates</div>'
                 + '<div class="aptx-date-readout" id="' + DATE_FILTER_READOUT + '"></div>'
-                + makeSlider('From', DATE_FROM_SLIDER, 'to show only the tips dated on or after this day: sets Search B to a range of the tree\'s date field and turns Show Only Matches on')
-                + makeSlider('To', DATE_TO_SLIDER, 'to show only the tips dated on or before this day: sets Search B to a range of the tree\'s date field and turns Show Only Matches on')
+                + makeSlider('From', DATE_FROM_SLIDER, 'To show only the tips dated on or after this day: sets Search B to a range of the tree\'s date field and turns Show Only Matches on')
+                + makeSlider('To', DATE_TO_SLIDER, 'To show only the tips dated on or before this day: sets Search B to a range of the tree\'s date field and turns Show Only Matches on')
                 + '</div>');
             return h;
         }
@@ -24354,12 +24355,12 @@ function (root, d3, forester, phyloXml) {
             h = h.concat('<fieldset>');
             h = h.concat('<legend>Visualizations</legend>');
             if (hasColorVisualizations()) {
-                h = h.concat(makeSelectMenu('Color by:', '<br>', LABEL_COLOR_SELECT_MENU, 'colorize the labels, nodes and branches by a field the tree carries'));
+                h = h.concat(makeSelectMenu('Color by:', '<br>', LABEL_COLOR_SELECT_MENU, 'Colorize the labels, nodes and branches by a field the tree carries'));
                 h = h.concat('<br>');
                 h = h.concat('<br>');
             }
             if (hasShapeVisualizations()) {
-                h = h.concat(makeSelectMenu('Shape:', '<br>', NODE_SHAPE_SELECT_MENU, 'change the node shape by a field the tree carries'));
+                h = h.concat(makeSelectMenu('Shape:', '<br>', NODE_SHAPE_SELECT_MENU, 'Change the node shape by a field the tree carries'));
                 h = h.concat('<br>');
             }
             h = h.concat('</fieldset>');
@@ -24591,8 +24592,8 @@ function (root, d3, forester, phyloXml) {
         if (rerootButton) {
             rerootButton.title = blocked
                 || (_in_subtree ? 'return to the whole tree to re-root it'
-                    : (bestClockRootOffered() ? 're-root the tree: MAD, midpoint or the best clock root'
-                        : 're-root the tree: MAD or midpoint'));
+                    : (bestClockRootOffered() ? 'Re-root the tree: MAD, midpoint or the best clock root'
+                        : 'Re-root the tree: MAD or midpoint'));
         }
         let filtButton = byId(FILTERED_TREE_BUTTON);
         if (filtButton) {
@@ -24614,7 +24615,7 @@ function (root, d3, forester, phyloXml) {
             } else {
                 enableButton(repsButton);
             }
-            repsButton.title = repsBlocked || 'select representative tips: one per group of close tips';
+            repsButton.title = repsBlocked || 'Select representative tips: one per group of close tips';
         }
         let b;
         if (_foundNodes0 && !_searchBox0Empty) {
@@ -24631,7 +24632,7 @@ function (root, d3, forester, phyloXml) {
                     b.style.color = forester.msaLetterInk(hexToRgbTriple(_state.found0ColorDefault));
                 }
                 let nd0 = _foundNodes0.size === 1 ? 'node' : 'nodes';
-                b.title = 'found ' + _foundNodes0.size + ' ' + nd0 + ' [click to ' + RESET_SEARCH_A_BTN_TOOLTIP + ']';
+                b.title = 'Found ' + _foundNodes0.size + ' ' + nd0 + ' [click to ' + RESET_SEARCH_A_BTN_TOOLTIP + ']';
             }
         } else {
             b = byId(RESET_SEARCH_A_BTN);
@@ -24655,7 +24656,7 @@ function (root, d3, forester, phyloXml) {
                     b.style.color = WHITE;
                 }
                 let nd1 = _foundNodes1.size === 1 ? 'node' : 'nodes';
-                b.title = 'found ' + _foundNodes1.size + ' ' + nd1 + ' [click to ' + RESET_SEARCH_B_BTN_TOOLTIP + ']';
+                b.title = 'Found ' + _foundNodes1.size + ' ' + nd1 + ' [click to ' + RESET_SEARCH_B_BTN_TOOLTIP + ']';
             }
         } else {
             b = byId(RESET_SEARCH_B_BTN);

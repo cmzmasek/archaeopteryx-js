@@ -30,7 +30,7 @@
     const byId = (id) => document.getElementById(id);
     const drawn = () => [...document.querySelectorAll('#p svg.aptx-tree g.node')].map((g) => g.__data__).filter((d) => d && !d.children && !d._children).map((d) => d.name).sort().join(' ');
     // a legend row's count: the transparent rect over it, whose <title> starts "show only"
-    const counts = () => [...document.querySelectorAll('#p svg.aptx-tree rect')].filter((t) => t.querySelector('title') && /^show only /.test(t.querySelector('title').textContent));
+    const counts = () => [...document.querySelectorAll('#p svg.aptx-tree rect')].filter((t) => t.querySelector('title') && /^Show only /.test(t.querySelector('title').textContent));
     const countFor = (label) => counts().find((t) => t.querySelector('title').textContent.endsWith('with "' + label + '"'));
     const click = async (el) => { el.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true, view: window}));
         el.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, view: window})); await settle(); };
@@ -43,7 +43,7 @@
         const titles = counts().map((t) => t.querySelector('title').textContent);
         out.push('   offered: ' + titles.join(' | '));
         check('every row with a value offers it, by its count', titles.length >= 4 && !!countFor('Human') && !!countFor('Pig'), titles.length);
-        check('the wording counts the tips: "show only the 4 tips with "Human""', !!countFor('Human') && countFor('Human').querySelector('title').textContent === 'show only the 4 tips with "Human"',
+        check('the wording counts the tips: "show only the 4 tips with "Human""', !!countFor('Human') && countFor('Human').querySelector('title').textContent === 'Show only the 4 tips with "Human"',
             countFor('Human') && countFor('Human').querySelector('title').textContent);
         const pigColorBefore = (() => { const t = [...document.querySelectorAll('#p svg.aptx-tree text')].find((e) => e.firstChild && e.firstChild.nodeValue === 'Pig');
             const y = Number(t.getAttribute('y')); return [...t.parentNode.querySelectorAll('rect')].find((r) => Number(r.getAttribute('width')) === 9 && Math.abs(Number(r.getAttribute('y')) - (y - 8)) < 1.5).style.fill; })();
@@ -57,11 +57,11 @@
         const filteredTitles = counts().map((t) => t.querySelector('title').textContent);
         out.push('   offered while filtered: ' + filteredTitles.join(' | '));
         check('filtered: every row is still offered, the ones taken out with their whole-tree counts', filteredTitles.length === titles.length
-            && filteredTitles.includes('show only the 3 tips with "Pig"') && filteredTitles[0] === 'show only the 4 tips with "Human"', filteredTitles.length + ' of ' + titles.length);
+            && filteredTitles.includes('Show only the 3 tips with "Pig"') && filteredTitles[0] === 'Show only the 4 tips with "Human"', filteredTitles.length + ' of ' + titles.length);
         const legendTexts = () => [...document.querySelectorAll('#p svg.aptx-tree text')].filter((t) => t.firstChild && t.firstChild.nodeValue === 'Pig');
         const pigLabel = legendTexts()[0];
         check('... a row taken out is dimmed and says why', !!pigLabel && Number(pigLabel.style.fillOpacity) < 0.5 && !!pigLabel.querySelector('title')
-            && pigLabel.querySelector('title').textContent === 'not among the tips shown', pigLabel && pigLabel.style.fillOpacity);
+            && pigLabel.querySelector('title').textContent === 'Not among the tips shown', pigLabel && pigLabel.style.fillOpacity);
         const swatchOf = (label) => { const t = [...document.querySelectorAll('#p svg.aptx-tree text')].find((e) => e.firstChild && e.firstChild.nodeValue === label);
             const g = t.parentNode; const y = Number(t.getAttribute('y'));
             return [...g.querySelectorAll('rect')].find((r) => Number(r.getAttribute('width')) === 9 && Math.abs(Number(r.getAttribute('y')) - (y - 8)) < 1.5); };

@@ -63,9 +63,9 @@ own `launch()` call.
 * [H5N1 segment 3 (13,246 tips)](https://cmzmasek.github.io/archaeopteryx-js/demo.html?tree=flu_h5n1_seg3)
 
 
-### Detailed developer documentation
-To be written. For now, the [For Developers](#for-developers) section below
-covers the entry points, configuration, and the visualization system.
+### Developer documentation
+[For Developers](#for-developers), below, covers the entry points, the
+configuration and the visualization system.
 
 ### Dependencies
 Required:
@@ -87,12 +87,9 @@ present; Copy PNG also needs a secure page, https or localhost):
    * `docs/lib/canvg.global.js` — a classic-script build that defines
      `window.Canvg` itself, for a plain
      `<script src="canvg.global.js"></script>` or as one more file in a
-     site's concatenated bundle. The demo pages use it. (Generated from
-     `canvg.js` by `test/make_canvg_global.js`; a unit test keeps the two in
-     step.)
-   * `docs/lib/canvg.js` — the self-contained ES module build (its header
-     says how it was made), for a page that prefers a module bridge of its
-     own:
+     site's concatenated bundle. The demo pages use it.
+   * `docs/lib/canvg.js` — the self-contained ES module build, for a page
+     that prefers a module bridge of its own:
      ```html
      <script type="module">
          import {Canvg} from 'http://path/to/canvg.js';
@@ -108,10 +105,7 @@ only when both are on the page, jspdf loaded before svg2pdf.js):
  * jspdf (4.x): https://www.npmjs.com/package/jspdf
  * svg2pdf.js (2.8.x): https://www.npmjs.com/package/svg2pdf.js
 
-Nothing else is needed: file and SVG download and saving the PNG use native
-browser APIs, and the user interface is built with native DOM elements, so
-Blob.js, canvas-toBlob.js, FileSaver.js, jQuery and jQuery UI (with its CSS)
-are not required.
+Nothing else is needed.
 
 
 ## Basic Example of HTML for launching Archaeopteryx.js
@@ -212,8 +206,11 @@ decides what is worth showing. There is nothing to configure.
   `colorBranches`, view key `branchColors`). While **Colorize subtrees** is
   on it paints the branches instead, and while the field paints them the
   file's own branch colours wait, as its style colours do.
-* The **legend** is a card you can **drag anywhere**. It shows a colour and
-  a **count** per value; `[by count]` / `[A-Z]` (`[by value]` for numbers)
+* The **legend** is a card you can **drag anywhere**. It starts at the
+  top-left, or in the bottom-left or bottom-right corner where the top-left
+  would cover part of the drawing and that corner is clear. It shows a
+  colour and a **count** per value (a click on the count
+  [shows only those tips](#searching)); `[by count]` / `[A-Z]` (`[by value]` for numbers)
   toggles the order; a dashed **no value** row counts the nodes the field
   does not cover (a value that is nothing but underscores or a `;`/`:`
   qualifier counts as no value); a long legend shows the top 20 with a
@@ -385,15 +382,13 @@ Collapsing changes only the drawing. The alignment rows, domain and gene
 tracks are drawn for the tips on screen, but every legend (counts, ranges,
 colours, the order of its rows) and the alignment's consensus and logo
 describe all the tips of the tree or subtree shown, the collapsed clades'
-included; a value only they carry keeps its legend row, dimmed (the rule
-both programs follow). A clade holding search hits is one dot in the overview
+included; a value only they carry keeps its legend row, dimmed. A clade holding search hits is one dot in the overview
 and one stop for the hit navigator; one holding selected tips is outlined in
 the selection colour, and filled when all its tips are selected. Re-rooting
 opens any collapsed clade whose tips it would change, such as one the new
 midpoint falls inside. Nothing is removed: exports and downloads carry every
 tip. The unrooted layout, which has no rows to fold, shows every clade open,
-and Collapse/Uncollapse is greyed there. The controls are the desktop's; the
-drawing and naming are this program's.
+and Collapse/Uncollapse is greyed there.
 
 A phylogram carries a **scale bar** at the bottom left: a round number of
 branch-length units (1, 2 or 5 × 10ᵏ, whichever makes the bar about 100 px)
@@ -409,8 +404,7 @@ floats up and down only, since it has to stay under the tree it measures); a
 downloaded figure has it under the tree. A cladogram has nothing to measure
 and shows none, and a tree under a scale axis leaves the measuring to the
 axis. **Scale** under Display Data > Options hides it (on by default; config
-`showScaleBar`, view key `scaleBar`; the desktop's switch has the same name
-and defaults to off).
+`showScaleBar`, view key `scaleBar`).
 
 **Scale Axis** under Display Data > Options draws a labelled ruler under a
 phylogram, from 0 at the root out to the deepest tip, in the tree's
@@ -422,11 +416,11 @@ has no axis. The ruler floats at the bottom of the window as the tree
 scrolls, and it starts at a subtree view's own root. On a time tree the same
 switch draws the time axis instead (see [Time trees](#time-trees)): a tree
 flipped to **Div** gets the distance ruler, and one flipped back gets its
-time axis. The axis is off by default, as on the desktop, except on a time
+time axis. The axis is off by default, except on a time
 tree shown in time, which opens with its time axis (config `showScaleAxis`
 decides either way).
 
-In the two radial layouts the zoom row changes meaning, as on the desktop:
+In the two radial layouts the zoom row changes meaning:
 **Y+ / Y− become the plain + / − zoom** (a circle has one diameter; the
 mouse wheel zooms too, and never rotates), **X− / X+ become rotate** (a 64th
 of a turn, π/32, per press), and the fit-width slot becomes the **node label
@@ -461,28 +455,21 @@ one for [Diagnostics](#diagnostics).
 
 The display types say what they do and when they are greyed, whether or not
 they are greyed in the view you are looking at: *"phylogram: branch lengths
-drawn to scale, so the tips end ragged. Greyed in the circular layout, which
-always carries its labels to the outer ring, so there the aligned phylogram is
-the one drawn."*
+to scale, so the tips end ragged. Greyed in the circular layout, which draws
+the aligned phylogram instead."*
 
 It is **modeless** and sits beside the panel, so a row can be read while the
 control it names is used. It lists what is on the screen: a folded section's
 controls leave the sheet, and a tree without an alignment lists no alignment
-controls. A row's words are the tooltip the control already carries, so a
-control added later needs only a tooltip, and no row shows a live value.
+controls. A row's words are the control's tooltip, and no row shows a live
+value.
 
-For whoever writes documentation, `docs/control-panel/` holds the same sheet
-as reStructuredText, taken from the running viewer over the demo trees, which
-together show every control there is, with the panel's icons beside it
-(`glyphs/`, as SVG and PNG files): `control-panel.rst` has one row per
-wording and says which demos show it, `archaeopteryx.rst` is a user-facing
-page with one row per control and no demo mentioned. In both, the Download
-section ends with the formats of the Download… menu, each with the sentence
-the menu shows for it, and both end with the keyboard shortcuts, read from
-the viewer's own list, and the node menu, its entries read off the menu as it
-opens on the demo trees (the words of that table are the generator's: the
-entries carry no tooltip). `node test/make_control_reference.js` regenerates
-both.
+For documentation writers, `docs/control-panel/` holds the same sheet as
+reStructuredText over all the demo trees, with the panel's icons (`glyphs/`),
+the Download menu's formats, the keyboard shortcuts and the node menu:
+`control-panel.rst` (one row per wording, with the demos that show it) and
+`archaeopteryx.rst` (a user-facing page). `node
+test/make_control_reference.js` regenerates both.
 
 ### Filling the browser window
 
@@ -498,15 +485,10 @@ does not want it leaves it out with `enableFillWindow: false`. To try it,
 there is a demo page with the viewer in one pane of a host's layout:
 [cmzmasek.github.io/archaeopteryx-js/embedded.html](https://cmzmasek.github.io/archaeopteryx-js/embedded.html).
 
-Nothing is asked of the host page. For as long as it lasts, the container is
-`position: fixed` over the viewport (stated `!important`, inline) and every
-element around it that has a `z-index` of its own, or is fixed or sticky, is
-raised with it, since such an element would otherwise hold the viewer under the
-page's header or its splitter bars. Each of those properties is put back as
-it was (what the page's own scripts wrote on the same elements meanwhile is
-left alone), also by `viewer.destroy()`, by a launch into another container,
-and by itself when the page hides or removes the viewer's container. One
-thing it cannot get past: an element around the container with a
+Nothing is asked of the host page: the container is fixed over the viewport
+and raised above the page's own fixed elements, and everything is put back
+afterwards (also by `viewer.destroy()`, and when the page hides or removes
+the container). One thing it cannot get past: an element around the container with a
 `transform`, a `filter` or the like, for which "fixed" means fixed to that
 element. Then the viewer stays where it is, the button is greyed and says
 so, and [Diagnostics](#diagnostics) has a note with the reason (so does the
@@ -558,9 +540,7 @@ so the answer does not depend on how the tree is rooted now. A shared view
 remembers the choice and runs the search again when it is opened. Embedders
 call `forester.bestClockRoot(tree)`, which returns the branch (`node`,
 `distance`), the line there and at the present root, `alreadyBest`, or
-`ok: false` with a `reason`. The search is agreed with the desktop
-Archaeopteryx, which offers it in its Tools menu, greyed with the reason
-where it does not apply; this viewer leaves the entry out there.
+`ok: false` with a `reason`. The desktop Archaeopteryx finds the same root.
 
 A re-root can take the meaning away from data on internal nodes: a node's
 name, taxonomy, sequence, events, distribution, date, references or node
@@ -604,7 +584,7 @@ shown in the unrooted layout, has no root to measure from. There the hover
 card and Display Node Data show an internal node's **Tips around**, the tips
 on each of its sides, smallest first, such as `2 · 3 · 5`, instead of
 distance to parent, depth and tips below; a tip shows its **Branch length**
-and no depth; and the Depth from Root, Distance from Root and Clade Size
+and no depth; and the Depth from Root, Distance from Root and Clade Size (tips)
 search fields are not offered. The same tree in the rectangular or circular
 layout keeps all of them, since those layouts draw a root.
 
@@ -619,7 +599,7 @@ offered only then. Tip pairs closer than 1/100,000 of the tree's diameter
 left out of the deviation sums: their deviation measures noise, and summing
 it would swamp the precision of all the others. The algorithm is the desktop
 Archaeopteryx's, and gives the same roots; it runs in O(n²) time and O(n)
-memory (the 13,246-tip H5N1 demo tree roots in 0.4 s, measured in Node).
+memory.
 
 Every internal branch then carries its **MAD value**: the root-mean-square
 deviation the tree would have with the root on that branch. Lower is better,
@@ -650,8 +630,7 @@ written with the first that is not a MAD value, exactly as the desktop writes
 it, and a `bootstrap` read back from such a file is typed `unknown`. phyloXML
 keeps every one of them, typed. Everything else survives a trip through
 either format unchanged (names, branch lengths, including zero-length and
-negative branches, and aligned sequences) in both directions, which the test
-suite pins as two standing round trips.
+negative branches, and aligned sequences) in both directions.
 
 1. Tria, F.D.K., Landan, G., Dagan, T. (2017). Phylogenetic rooting using
    minimal ancestor deviation. *Nature Ecology & Evolution*, 1, 0193.
@@ -688,9 +667,7 @@ replaced by that child, whose branch gains the node's length; the new root
 keeps the original root's own branch length. The original tree is not
 changed.
 
-The grouping and the tips kept are the desktop's: they match its own results
-on 129 generated trees in 5,666 settings (`test/fixtures/rep-contract.tsv`,
-made by running the desktop's code).
+The grouping and the tips kept are the desktop's.
 
 ## A tree at a web address
 
@@ -711,7 +688,8 @@ the file itself; nothing passes through a server of ours, and no cookies or refe
 sent. The address must be `https://` (a browser lets an https page read nothing from `http://`), and **its server must allow other web
 pages to read the file** (CORS): GitHub's raw files and gists do, many others do not, and
 then the page says so and the file has to be downloaded and dropped in. A link to a file's
-page on GitHub (`github.com/…/blob/…`) is fetched from its raw address for you.
+page on GitHub (`…/blob/…` or `…/raw/…`) is fetched from its raw address, and
+the status line says so.
 
 ## Metadata tables
 
@@ -757,7 +735,7 @@ archaeopteryx.launch('#tree', tree, config);
 
 ## Searching
 
-Two search boxes (A and B), each with its own **field** menu (built from what
+The panel's **Search & Filter** section has two search boxes (A and B), each with its own **field** menu (built from what
 the tree actually carries: names, taxonomy and sequence fields, every custom
 property, branch lengths, confidences, the events stated on branches (**Branch
 Events**, such as mutations; **Any Text** reads them too), structural values) and **match mode**
@@ -811,17 +789,18 @@ phyloXML, Newick or Nexus download holds every tip; the TSV and FASTA
 downloads list the tips shown, and the Download menu says so. The heat map
 keeps the whole tree's columns and scale (in a subtree view: those of the
 subtree's tips shown). Deleting a subtree is not offered
-while tips are taken out. A click on the count of a legend row is a shortcut
-to it: Search A is set to find exactly that row's tips (every spelling the
-legend folded into the row, as a regular expression) and the switch is turned
+while tips are taken out. A click on a row's count in a metadata field's
+Color or Shape legend is a shortcut to it: Search A is set to that row's
+value (every spelling the row folds together) and the switch is turned
 on. While it is on, the rows it took out stay listed, dimmed, so the
 next click goes straight to another value (a file lists only the rows its
 picture shows). On a tree with a numeric date field (a metadata field named `num_date`,
 as Auspice and TreeTime trees carry) two sliders under **Dates**, From and To,
-do the same for a span of time: a move sets Search B to a range of that field,
-and the whole range clears it again. Both shortcuts untick Inverse, and where
-the other search box holds a search they set Combine to A AND B, so the two
-narrow each other. A search without a hit hides nothing, and a note
+do the same for a span of time: a move sets Search B to a range of that field
+(read out as days), the whole range clears it again, and a range typed into
+Search B moves the sliders. Both shortcuts untick Inverse, and where
+the other search box holds a search that can match they set Combine to A AND
+B, so the two narrow each other. A search without a hit hides nothing, and a note
 in the chip's place says so ("No tip matches: all 17 shown"); a downloaded
 picture leaves the note out. A shared view carries it as `onlyMatches`.
 
@@ -870,9 +849,7 @@ axes; **Shift** vertical only; **Shift+Alt** (macOS: Shift+Option)
 horizontal only; **Ctrl+Shift** the font size. In the radial layouts every
 wheel zoom is the one uniform zoom. Inside a text box only the combos that
 cannot interfere with typing fire (fit, zoom, go to search, next / previous
-hit, the list); the plain keys never do. The letters follow the desktop
-Archaeopteryx where it has the action (its Alt+O, Alt+U, Alt+E and ⌘0, ⌘G).
-There is no key for re-rooting. On Linux, Ctrl+Shift+U inside a text field
+hit, the list); the plain keys never do. On Linux, Ctrl+Shift+U inside a text field
 is the desktop environment's Unicode entry, and stays with the text field.
 
 ## Sharing a view
@@ -906,9 +883,8 @@ last as long as the page does.
 Embedders get the same four pieces: the handle's `getViewState()` and
 `applyViewState(state)`, the config's `view` (open straight into one) and
 `onViewChange(state, encoded)` (called when it changes), and
-`archaeopteryx.encodeViewState()` / `decodeViewState()` for the hash form
-(every key the state can hold survives the hash: a test reads `getViewState`
-and fails on any key the codec does not know), which reads like
+`archaeopteryx.encodeViewState()` / `decodeViewState()` for the hash form,
+which reads like
 `layout=circular&colorBy=tax:common_name&font=9&show=name,external&collapsed=12,44&a=HUMAN&af=Any+Text&am=contains`.
 Nodes are named by their launch-time preorder index, so a view belongs to
 the tree it was made on; a key a view leaves out keeps its current value
@@ -928,7 +904,7 @@ checkbox under Display Data toggles them, and the panel section of the same
 name holds the controls:
 
 * **Track width** `−` / `+` — the longest architecture's track starts at a
-  quarter of the window and scales by 0.8 / 1.2 per press (hold to repeat),
+  fifth of the window and scales by 0.8 / 1.2 per press (hold to repeat),
   between 20 and 2,000 px.
 * **E-value ≤** `−` `10⁻³` `+` — only domains at or under the threshold are
   drawn; each press moves it by a factor of ten, from `10⁻²⁰` to `10³`. The
@@ -962,8 +938,8 @@ A malformed domain (a missing or impossible position) is skipped and counted
 in a console warning, never fatal. The E-value is optional: a domain without
 one (the attribute missing, or the desktop's `-1.0` for none) is drawn
 whatever the threshold, and its readout names no E-value. The tracks are part
-of the SVG, PDF and PNG exports. This is the desktop's domain display, drawn
-to the same numbers (`test/domain_test.js` holds them); the geometry and the
+of the SVG, PDF and PNG exports. The desktop Archaeopteryx draws them to the
+same numbers; the geometry and the
 colour rules are in [The domain tracks](#the-domain-tracks).
 
 ## Genome regions
@@ -1053,7 +1029,7 @@ The demo is synthetic
 ([Genome regions](https://cmzmasek.github.io/archaeopteryx-js/demo.html?tree=genome_regions),
 twelve genomes with one row per rule: an inversion, a deletion, two
 insertions, a mirrored genome, a contig end, two contigs, overlapping genes,
-a doubled anchor); `test/gene_test.js` pins its numbers. The model, the row
+a doubled anchor). The model, the row
 geometry and the link rules are in [The gene track](#the-gene-track).
 
 ## Sequence alignments
@@ -1225,8 +1201,7 @@ When it names two or more `MATRIX` columns the tree has, the tree opens with
 the heat map on, showing **only those columns, in that order** (the order is
 then `manual`, and **Order columns** can still change it). Other column types
 are the desktop's and are not drawn here. Only a property directly under
-`<phylogeny>` counts: an `aptx:figure` on a clade, where desktops 0.11.117 to
-0.11.172 wrote it, is ignored and left out of what is saved; the phylogeny's
+`<phylogeny>` counts: an `aptx:figure` on a clade is ignored and not saved; the phylogeny's
 own is saved back unchanged. An explicit `showHeatmap`, `heatmapColumnOrder` or `heatmapManualOrder`
 in the config wins over the file.
 
@@ -1340,7 +1315,7 @@ what both spanned, in either layout. The time axis is hidden while the
 branches show divergence, and the Scale Axis measures distance instead. Each
 layout stamps the tree's `branch_length_unit` (`subs/site`; for time the
 dates' unit, or `time`), so a tree saved while Div is on screen says so and
-opens again showing divergence. All of this is shared with the desktop.
+opens again showing divergence.
 
 ### Clock plot
 
@@ -1486,9 +1461,7 @@ In New Hampshire format:
 # For Developers
 
 This section describes how to embed Archaeopteryx.js: its entry points, how to
-load it, and its one configuration object. It is written against the current
-source; if something here disagrees with the code, the code is right and this
-is a bug.
+load it, and its one configuration object.
 
 ## The entry points
 
@@ -1516,7 +1489,11 @@ viewer.destroy();
 `parseTree` and `parseTrees` pick the parser from the content and the file
 name: Nexus, Auspice (Nextstrain) JSON, phyloXML, otherwise Newick. The
 parsers can also be called directly: `archaeopteryx.parsePhyloXML(data)`,
-`parseNewHampshire(data)`, `parseNexus(data)` and `parseAuspiceJson(data)`.
+`parseNewHampshire(data)`, `parseNexus(data)` (the file's first tree) and
+`parseAuspiceJson(data)` (a string or the parsed object). `parseTree`,
+`parseTrees`, `parseNewHampshire` and `parseNexus` take the
+`internalNumericLabels` mode (`'auto'`, `'confidence'` or `'label'`) as a
+last argument; `launchArchaeopteryx` reads it from the config.
 
 The mutations a file states for a branch are read as branch events, one
 `aptx:branch_event` property each on the branch above the node, and drawn
@@ -1537,13 +1514,8 @@ wrote it. An entry that is empty or no text is skipped. A tree written
 to Newick or Nexus does not carry them; phyloXML does.
 
 Both entry points take **exactly** the arguments shown, and `config` is
-optional (`archaeopteryx.launch('#phylogram1', tree)` works). A call with the
-trailing arguments of version 2 (the separate settings bag,
-`nodeVisualizations`, `nodeLabels`, `specialVisualizations`, the positional
-Newick parse options) **throws** with a message saying where each one went:
-everything is in the **one config object** (`internalNumericLabels` is a
-config key; `labelProperties` sets the starting label fields where the automatic
-choice is not wanted).
+optional (`archaeopteryx.launch('#phylogram1', tree)` works). Any further
+argument **throws**: everything is in the **one config object**.
 
 `container` is a **CSS selector or the DOM element itself**; one that cannot
 be resolved **throws**. Both entry points return a **viewer handle**:
@@ -1624,13 +1596,14 @@ svg2pdf.js (for PDF).
 
 ### Diagnostics
 
-Because dependencies are checked at use, the viewer can run half-equipped
-without a word: no PDF in the Download menu, a retired config key ignored, a
-forced visualization overruled, each mentioned only in the console.
 **`archaeopteryx.doctor()`** says what state the program is in on this page:
+which libraries are loaded, what is switched off for want of one, and what
+the last launch warned about.
 
 ```javascript
 var report = archaeopteryx.doctor();
+report.program;     // 'Archaeopteryx.js'
+report.version;     // '3.30.0'
 report.ok;          // false when something is wrong that nobody chooses
 report.summary;     // "nothing to report", or "2 things to check"
 report.problems;    // ['jspdf: loaded without svg2pdf.js: PDF export needs both, so it is off', ...]
@@ -1657,46 +1630,37 @@ What is a **problem** and what is only stated:
 |---|---|
 | An optional library that is not loaded (canvg, jspdf, svg2pdf.js) | **stated**: "PNG export: off". Leaving one out is a site's choice. |
 | Half of a pair: jspdf without svg2pdf.js, or the other way round; svg2pdf.js loaded before jspdf | **problem** |
-| A library under its 2.x-era global (`window.canvg`, `window.jsPDF`) and not under the one this version reads; a `window.Canvg` without `fromString` | **problem** |
-| A d3 that is not version 7 (d3 4 to 6 have `d3.zoom` and `d3.cluster` too, so the launch check lets them through) | **problem**; a d3 7 older than 7.9, or a jspdf of another major version than 4, is a note |
+| A library under another global (`window.canvg`, `window.jsPDF`) than the one read; a `window.Canvg` without `fromString` | **problem** |
+| A d3 that is not version 7, on a page | **problem** (in Node it is only stated: the parsers need no d3); a d3 7 older than 7.9, or a jspdf of another major version than 4, is a note |
 | `forester.js` and `archaeopteryx.js` from different releases (`forester.VERSION`) | **problem** |
-| A phyloxml older than 1.1.9: one that drops something when saving, writes a node's style as the earlier releases did, saves a domain without an E-value as one of 0, or reads a file whose `<sequence>` elements are out of the schema's order | **problem**, and "Read and save phyloXML" stays **on**, since it still reads and saves |
+| A phyloxml that behaves as releases before 1.1.9 did: drops something when saving, writes a file differing from the desktop's, or reads a `<sequence>` out of the schema's order | **problem**, and "Read and save phyloXML" stays **on**, since it still reads and saves |
 | A phyloxml that only lays the file out differently from 1.1.9 (a newer release) | **note** |
 | phyloxml or sax not loaded, or a phyloxml that cannot read or write at all | **problem** |
-| What the last launch printed about its **config**: a deprecated key, an `initialVisualization` the tree cannot honour or that forces a field with too many values, or a value on too few tips, over the viewer's own choice, a `cladeRank` the tree cannot honour, a bad `pngExportScale`, a thrown `onViewChange`, and why a launch threw (`launchArchaeopteryx` included) | **problem** |
-| An export that failed (a clipboard the browser refused, a canvas too large), what the viewer left out of a tree (a domain or a gene it could not place), a key of the file's saved figure it could not honour, a size setting ignored | **note**: nothing a site's configuration decides |
+| What the last launch printed about its **config**: a deprecated key, an `initialVisualization` the tree cannot honour or that forces a field with too many values, or a value on too few tips, over the viewer's own choice, a `cladeRank` the tree cannot honour, a `pngExportScale` the panel does not offer, a thrown `onViewChange`, and why a launch threw (`launchArchaeopteryx` included) | **problem** |
+| An export that failed (a clipboard the browser refused, a canvas too large), what the viewer left out of a tree (a domain or a gene it could not place), a key of the file's saved figure it could not honour (its `colorby` included), a shared view's root that was not applied, a page that does not let the viewer fill the window, a size setting ignored | **note**: nothing a site's configuration decides |
 
 Only forester, jsPDF and d3's script build state a version; the others are
 judged by what they do. The d3 reported is the one the viewer was handed at
 load, as `launch()` uses it; a d3 with no `version` (the ES-module build a
 bundler imports) is recognised by what only d3 7 has. phyloxml is given a
-small tree to write, and the result is read for what the older releases are
-known to do.
+small tree to write and read.
 
-**While the report has a problem, a small dot follows the program name** in
-the panel header, and the name's tooltip says how many. It is neutral, not a
-warning colour: most of the people who see it are a site's visitors, who can
-do nothing about it. Nothing appears when an optional library is merely
-absent. The dot is brought up to date when a problem is recorded, when the
-page finishes loading, when the pointer enters the panel, when the About box
-opens and when `doctor()` is called, so a library that arrives after the
-launch puts it out without a relaunch.
+**While the report has a problem, a small neutral dot follows the program
+name** in the panel header, and the name's tooltip says how many; an absent
+optional library lights nothing. A library that arrives after the launch
+puts the dot out without a relaunch.
 
-The warnings belong to **the tree on view**: `showTree()` starts them afresh
-for the tree it moves to, and so does a new launch. A launch that is rejected
-while an earlier viewer is still on the page leaves that viewer's report as
-it was and adds one line saying what failed. The rejection itself touches
-nothing: every check (the config's keys and values, the container) runs
-before anything changes, so that viewer keeps its trees, the tree on view and
-the view it remembers for each, and the trees the rejected call was given
-come back as they were.
+The warnings belong to **the tree on view**: `showTree()` and a new launch
+start them afresh. A launch that is rejected while an earlier viewer is on
+the page leaves that viewer, its trees and its report as they were, and adds
+one line saying what failed: every check runs before anything changes.
 
 ### The host page's stylesheet
 
 The viewer is drawn inside your page's document, so your stylesheet applies
 to it, and a rule written for something else can reach it (for example
-`.Phylogeny svg { background: #FFFFFF }`, written when the tree was the only
-svg in that box, put a white square behind every icon of the control panel).
+`.Phylogeny svg { background: #FFFFFF }` would put a white square behind
+every icon of the control panel).
 The viewer therefore states for itself what it would otherwise leave to the
 page:
 
@@ -1736,8 +1700,7 @@ of your own so that your rule outweighs the viewer's: `.my-page svg.aptx-tree
 
 **A shape's colours and strokes are not restyled by CSS.** An inline style
 gives way to nothing but `!important`, so a rule such as `#tree path {
-stroke-width: 2px }` does not thicken the branches (it did through 3.27.0,
-when the width was an attribute). Colours, widths and fonts are what the
+stroke-width: 2px }` does not thicken the branches. Colours, widths and fonts are what the
 configuration and the control panel are for; a rule that must override them
 says `!important`.
 
@@ -1762,14 +1725,10 @@ shape's colours, strokes, opacities and text alignment are attributes
 (`fill="..."`, `stroke-opacity="..."`), the form every program that opens an
 svg reads; only fonts and `paint-order` are in `style`. Its colours are those
 SVG 1.1 has: what is `transparent` on the page is `none` in the file, and a
-translucent colour is the colour with a `fill-opacity` or `stroke-opacity`
-(Inkscape 1.1 draws `transparent` and `rgba(...)` as black).
+translucent colour is the colour with a `fill-opacity` or `stroke-opacity`.
 
-`test/browser/host_css.html` launches the viewer under real stylesheets (the
-BV-BRC website's, Bootstrap 3 and 5, Tailwind's reset, and a sheet of single
-rules of kinds found on real pages), each added after the viewer's own, and
-fails on any difference from a launch in a clean page: in what any element
-computes to, and in where it sits.
+`test/browser/host_css.html` holds all of this under test, against
+Bootstrap 3 and 5, Tailwind's reset and the BV-BRC website's stylesheet.
 
 ### Downloads
 
@@ -1859,7 +1818,7 @@ The node menu opens the records a node names, each in a new browser tab:
 - **Open PDB [1JM7]**: the RCSB PDB page of the structure the node names;
   a node naming several gets **Open PDB…**, which lists them to choose from.
   A node names a PDB entry by a sequence accession or cross-reference whose
-  source is PDB (`pdb`, `rcsb`, `wwpdb`), or in a metadata field named for
+  source is PDB (`pdb`, `rcsb`, `rcsb pdb`, `wwpdb`), or in a metadata field named for
   PDB identifiers: `pdb_ids`, `pdb_id`, `pdb`, `pdb_entry`, `pdb_code`,
   `pdb_accession`, `pdb_structure` and their plurals, in any namespace and
   whatever the case or separators (`data:PDB-IDs`, `meta:PDBCode`), or a
@@ -1869,13 +1828,8 @@ The node menu opens the records a node names, each in a new browser tab:
   as written. An identifier is a digit 1–9 and three letters or digits
   (`4KRR`, `4krr`; not four digits, which is a number), with at most a chain
   or entity after `_`, `.` or `:` (`4KRR_A` opens 4KRR); an identifier-shaped
-  value under another field name is not guessed at. The rules are the desktop
-  Archaeopteryx's, and its two demo trees are this viewer's acceptance test
-  (`test/data/node-data-links.xml`, `node-data-links-none.xml`); the first is
-  also a demo here (`demo.html?tree=node_data_links`). A node naming no entry
-  has no "Open PDB" entry at all, as it has no sequence link without an
-  accession (the desktop greys its entry and says why); several entries are
-  listed in a dialog here, in a submenu there.
+  value under another field name is not guessed at. A node naming no entry
+  has no "Open PDB" entry (demo: `demo.html?tree=node_data_links`).
 
 Both links are offered only while `enableAccessToDatabases` is true (its
 default). The node-data dialog lists a sequence's cross-references, every
@@ -1884,11 +1838,9 @@ source alike.
 ### References
 
 1. Felsenstein, J. *PHYLIP (Phylogeny Inference Package)*. Department of
-   Genome Sciences, University of Washington, Seattle. The Newick tree
-   format itself has no single peer-reviewed citation: it was agreed at a
-   1986 meeting of phylogenetics software authors at Newick's Lobster
-   House, Dover, New Hampshire, and has since been documented in the
-   PHYLIP distribution and in most subsequent tree-software manuals.
+   Genome Sciences, University of Washington, Seattle. (The Newick tree
+   format has no peer-reviewed citation; the PHYLIP distribution documents
+   it.)
 2. Zmasek, C.M., Eddy, S.R. (2001). ATV: display and manipulation of
    annotated phylogenetic trees. *Bioinformatics*, 17(4), 383–384.
 3. Maddison, D.R., Swofford, D.L., Maddison, W.P. (1997). NEXUS: an
@@ -1935,7 +1887,7 @@ the actual label text and unchecks fields that only repeat another field or
 that would make the combined labels uselessly long (see [Initial label
 fields](#initial-label-fields)). The checkboxes are there to override it.
 
-A tree with phyloXML `<date>` elements that opens shown in time has its
+A time tree (most of its ancestors dated) that opens shown in time has its
 **time axis** drawn; the **Scale Axis** checkbox under Display Data turns it
 off. A tree whose tips carry an aligned `mol_seq` opens **without** its
 sequence alignment: the Alignment checkbox under Display Data is there,
@@ -1943,7 +1895,7 @@ unticked, to show it beside the tree (`showMsa: true`, or a saved figure's
 `show.SHOW_MSA=true`, opens it shown).
 
 Support and branch-length values draw **2 px smaller than the label font**
-(never below 6 px), as on the desktop, so they annotate without competing.
+(never below 6 px), so they annotate without competing.
 Besides the numeric display there are **Support Dots**: a filled dot at the
 midpoint of a branch whose support is at least 95% (`supportDotMinimum`;
 posterior- and bootstrap-scaled trees are told apart automatically). The dot
@@ -1956,22 +1908,18 @@ The **control panel itself** follows the same idea. It opens showing the
 sections that describe the tree (what it can be coloured by, what it shows)
 plus Search & Filter, and folds the ones that are adjustments to make later: View &
 Tools, Sizes, Domain Architectures, Genome regions, Clades by rank and
-Download. Whatever you open or close is then remembered, for the page and
-across reloads, even when you switch to another tree. In a short window the
-panel also keeps itself to one screen: opening a section folds the one you
-opened longest ago, and dragging the window (or the element it sits in)
-shorter does the same, but only while the panel would not otherwise fit,
-never past the last section left open, and never on a tall screen. Growing
-the window back leaves the folds where they are. Anything that puts something
-into a folded section opens it, so jumping to the search box (⌘F / Ctrl+F) or
-a tool reporting its result as search hits unfolds Search & Filter. A host with little
+Download. Whatever you open or close is remembered, for the page and
+across reloads and trees. Where the panel would not fit the window, opening
+a section (or shrinking the window) folds the one opened longest ago, never
+the last one open; growing the window back unfolds nothing. Anything that
+puts something into a folded section opens it (⌘F / Ctrl+F, a tool
+reporting its result as search hits). A host with little
 room can also start the whole panel tighter and narrower with [`panelDensity:
 'compact'`](#configuration), or collapsed to its header bar with
 `collapseControlPanel`.
 
 The **ⓘ** button in the panel header (or ⌘I / Ctrl+I) opens **Tree
-properties**, modelled on the desktop Archaeopteryx's *View › Tree
-Properties* and read-only:
+properties**, read-only:
 
 * **Tree**: name, description, identifier, type, branch-length unit,
   rootedness and rerootability (each shown only where the file says so), and
@@ -1997,7 +1945,7 @@ Properties* and read-only:
   most recent tip, and whether there are confidence intervals.
 
 It describes what is on screen, so inside a subtree it describes the subtree
-and says so, and it is recomputed each time it opens. There is no histogram.
+and says so, and it is recomputed each time it opens.
 
 **Auto-hide Labels** thins crowded tip labels and crowded branch data, and
 **its toggle lights up while it is taking something away**, with a tooltip
@@ -2013,14 +1961,9 @@ from the font size against the row pitch.
 **Tip labels, circular and unrooted layouts.** A name is drawn only where its
 own outline overlaps no name already drawn; the order is the tree's own, root
 first, so the same tree at the same size always keeps the same names. The
-outlines are compared as they are drawn, turned, not as the upright boxes that
-enclose them (the bounds of a turned name are several times its own area, and
-comparing those would drop names that are plainly clear of each other). Where
-there is room nothing is dropped; a crowded fan loses names, the unrooted
-layout more than the circular one. **A name found by a search is the
-exception**: it is always drawn, so what you searched for is on the screen,
-and since the names it would have yielded to are already down, a hit can be
-drawn across one. Both programs follow that rule.
+outlines are compared as drawn, turned, not as their upright bounding
+boxes. **A name found by a search is the exception**: it is always drawn,
+even across another name.
 
 **Branch data, all three layouts.** Support values, branch-length values,
 support symbols and branch events are drawn only where they fit: each mark
@@ -2049,21 +1992,17 @@ figure is drawn larger, so it has room to keep more.
   **branch event** sits a line clear of the branch-length value; in the
   rectangular layout the two are apart along the branch and share the line
   above it.
-* This is the desktop Archaeopteryx's rule and formula, adopted so the two
-  programs thin the same tree the same way; the marks they drop are close but
-  not identical, because the boxes come from each program's own font metrics.
 
 ## Configuration
 
 One object, optional: the third argument of `launch(container, tree, config)`
 and the fourth of `launchArchaeopteryx(container, fileName, data, config)`.
-The best configuration is usually an empty one, because almost everything
-else is read off the tree (see **Intelligent pre-sets** above). The 50 keys
-below are the ones no tree can answer for you.
+Almost everything else is read off the tree (see **Intelligent pre-sets**
+above); the 50 keys below are what no tree can answer for you.
 
 Any argument after `config` makes either function throw.
 
-### Still used
+### Keys
 
 All but five of these keys have a control in the
 [open-your-own-tree page](https://cmzmasek.github.io/archaeopteryx-js/open.html)'s
@@ -2083,7 +2022,7 @@ box; `view` and `onViewChange` are set by the page itself.
 | `rootOffset` | `254` | Distance from the left edge to the root. The default clears the control panel: its inset plus its width plus a margin (`236` with `panelDensity: 'compact'`). |
 | `layout` | `'rectangular'` | The starting layout: `'rectangular'`, `'circular'`, or `'unrooted'`. Unset, the file's figure (`layout=`) chooses, else rectangular. |
 | `ladderizeTree` | `true` | Ladderize the tree on load: at each node, the larger clade first (any number of children, so a polytomy sorts too). |
-| `showMsa` | `false` | Open with the alignment track shown. Default: as the file's figure says (`show.SHOW_MSA=`), else off; an explicit `true`/`false` overrides both. The Alignment checkbox is offered whenever the tree carries an aligned `mol_seq`, whatever this says. Through 3.28.0 the default was on for such a tree. A `showMsaLogo: true` opens the track too. |
+| `showMsa` | `false` | Open with the alignment track shown. Default: as the file's figure says (`show.SHOW_MSA=`), else off; an explicit `true`/`false` overrides both. The Alignment checkbox is offered whenever the tree carries an aligned `mol_seq`, whatever this says. A `showMsaLogo: true` opens the track too. |
 | `showProperties` | tree-derived | Open with the nodes' metadata (their phyloXML properties) in their labels — the **Metadata** checkbox. Default: off, unless the file's figure setting (`show.SHOW_PROPERTIES=true`) says on. See [Metadata in the label](#metadata-in-the-label). |
 | `labelProperties` | tree-derived | Which metadata fields the label shows, in order, as an array of refs (`['BVBRC:species', 'BVBRC:host_name']`). Default: the figure setting's `labelprops`, else `null` — every property but the heat map's columns. |
 | `showMsaLogo` | `false` | Open with the alignment summarised as a sequence logo instead of a conservation bar: a stack of letters per column, as tall as its information content, over the tips of the tree or subtree shown. Only drawn while the alignment track is shown: asking for it opens the track as well, unless `showMsa` is `false`. |
@@ -2113,25 +2052,25 @@ box; `view` and `onViewChange` are set by the page itself.
 | `view` | `null` | Open straight into a saved view — the object `getViewState()` returns, or `decodeViewState()` reads from a URL hash: layout, display type, labels, colours, searches, the clade and the collapsed clades, sizes. See **Sharing a view**. |
 | `onViewChange` | `null` | `function (state, encoded)`, called once per settled redraw when the view changed: `state` as `getViewState()` returns it, `encoded` its hash-ready string. The demo pages write it into the URL. |
 | `enableVisualizations` | `true` | Offer the Color / Shape visualizations (which fields they cover is decided from the tree). |
-| `initialVisualization` | `null` | The visualization to open with, by its Color-menu name (e.g. `'Host'`; case-insensitive). A name the tree cannot honour logs a console warning and falls back to the file's figure (`colorby=`), else to the automatic choice, so a site-wide value is safe on trees without that field. A name the tree *can* honour is always honoured, but when it is a field the automatic choice would not have opened with — more than 20 values, or a value on fewer than two thirds of the tips — a console warning says so and names the field the viewer would have chosen. Default: the figure's `colorby`, else the most informative field, chosen by the viewer. |
+| `initialVisualization` | `null` | The visualization to open with, by its Color-menu name (e.g. `'Host'`; case-insensitive). A name the tree lacks warns and falls back to the file's figure (`colorby=`), else to the automatic choice, so a site-wide value is safe. A field with more than 20 values, or a value on fewer than two thirds of the tips, is honoured with a warning naming the automatic choice. |
 | `visualizationsLegendXpos` | `254` | Legend position, x. The default is where the tree starts, clear of the control panel (`236` with `panelDensity: 'compact'`); left unset, the viewer moves the legends to a bottom corner when they would cover the drawing here and that corner is clear. |
-| `visualizationsLegendYpos` | `30` | Legend position, y. |
+| `visualizationsLegendYpos` | `30` | Legend position, y. Setting either of the two fixes the position. |
 | `enableDownloads` | `true` | Offer the download buttons. |
-| `pngExportScale` | `4` | The PNG resolution the Download section starts on: 2, 4 or 8 (any other positive number is snapped to the nearest, with a console warning). |
+| `pngExportScale` | `4` | The PNG resolution the Download section starts on: 2, 4 or 8 (any other positive number is snapped to the nearest, with a warning; zero or less throws). |
 | `nhExportWriteConfidences` | `true` | Write confidences into exported Newick. |
-| `internalNumericLabels` | `'auto'` | Newick / Nexus parsing: how a bare numeric internal label (`)100:0.05`) is read. `'auto'` reads them as confidence values only when *every* internal label looks like support; `'confidence'` reads every numeric label as one, whatever its value; `'label'` keeps them as names. Replaces `nhConfidenceValuesAsInternalNames` (still accepted, with a warning; its `true` maps to `'confidence'`). |
+| `internalNumericLabels` | `'auto'` | Newick / Nexus parsing: how a bare numeric internal label (`)100:0.05`) is read. `'auto'` reads them as confidence values only when *every* internal label looks like support; `'confidence'` reads every numeric label as one, whatever its value; `'label'` keeps them as names. Read by `launchArchaeopteryx`; `parseTree` and `parseTrees` take it as their third argument. |
 | `enableSubtreeDeletion` | `true` | Offer node / subtree deletion in the node menu. |
 | `enableAccessToDatabases` | `true` | Offer the “Open Sequence DB” and “Open PDB” links in the node menu. |
 | `enableFillWindow` | `true` | Offer the [Fill the browser window](#filling-the-browser-window) button in the panel header, where the viewer has only a part of the window. |
 | `enableManualNodeSelection` | `false` | Add the Select/Deselect Node and Select/Deselect Tips entries to the node menu. |
 
-### Anything else throws
+### Unknown and removed keys
 
-A key the viewer does not know is an error, whether it is mistyped or was
-dropped in an earlier version; for a dropped key the message says what to use
-instead (the four keys below are the exception: they warn). So is a value a key
-does not allow (`layout: 'radial'`). Every check runs before the launch
-touches anything, so a refused launch leaves the page as it was.
+A key the viewer does not know is an error; for a removed key the message
+says what to use instead (the four keys below warn instead). So is a value a
+key does not allow (`layout: 'radial'`, a `supportDotMinimum` outside 0 to
+100). Every check runs before the launch touches anything, so a refused
+launch leaves the page as it was.
 
 ```
 ArchaeopteryxJS: ERROR: removed config key(s) passed to launch: "circular" -- renamed to "layout": use layout: "circular"
@@ -2139,20 +2078,17 @@ ArchaeopteryxJS: ERROR: removed config key(s) passed to launch: "circular" -- re
 ArchaeopteryxJS: ERROR: unknown config key(s) passed to launch: "enableDownlods"
 ```
 
-If you are upgrading an older embedding, run once and fix whatever the
-message names.
-
 ### Accepted, with a warning
 
-Four older keys are still accepted so an existing embed keeps working, and each warns on the console and in the
-[diagnostics](#diagnostics) report.
+Four keys are accepted under another name; each warns on the console and in
+the [diagnostics](#diagnostics) report.
 
 | Key | What happens |
 |---|---|
-| `nhConfidenceValuesAsInternalNames` | Translated to `internalNumericLabels`. **`true` becomes `'confidence'`, not `'auto'`** — `'auto'` is all-or-nothing and promotes nothing in a tree that mixes clade names with support, so a caller moved to it silently would lose promotions they had. Any other value becomes `'auto'`. An explicit `internalNumericLabels` always wins. |
-| `nhConfidenceValuesInBrackets` | Retired: ignored. Bracketed values such as `[95]` are always read as confidences. Setting it `false` never reinterpreted the bracket, it discarded the support value; a bracket that is not a number is a Newick comment and is ignored either way, and NHX / BEAST blobs go through a different path. |
-| `showTimeAxis` | Translated to `showScaleAxis`, value unchanged: the switch now also draws a distance axis on a tree that is not in time. An explicit `showScaleAxis` always wins. |
-| `timeAxisGrid` | Translated to `showScaleGrid`, value unchanged. An explicit `showScaleGrid` always wins. |
+| `nhConfidenceValuesAsInternalNames` | Read as `internalNumericLabels`: `true` is `'confidence'`, anything else `'auto'`. An explicit `internalNumericLabels` wins. |
+| `nhConfidenceValuesInBrackets` | Ignored. Bracketed values such as `[95]` are always read as confidences. |
+| `showTimeAxis` | Read as `showScaleAxis`. An explicit `showScaleAxis` wins. |
+| `timeAxisGrid` | Read as `showScaleGrid`. An explicit `showScaleGrid` wins. |
 
 ### Decided from the tree
 
@@ -2160,9 +2096,7 @@ What a tree is opened with is not configured but read off the tree:
 
 * **Phylogram or cladogram** — the tree is drawn to scale when **more than half
   its internal branches state a length** (an explicit zero counts; where the
-  tree has no internal branch, the tips are counted). Tips are left out of the
-  count because exporters often omit a zero length there, and a missing
-  internal length is what destroys the scale. The file's figure
+  tree has no internal branch, the tips are counted). The file's figure
   (`displaytype=`) overrides this on a tree that has branch lengths.
 * **Branch width** — `2` for a tree of 50 tips or fewer, `1` above that.
   Hairlines suit a crowded tree; on a dozen branches they just look faint.
@@ -2170,7 +2104,7 @@ What a tree is opened with is not configured but read off the tree:
   the tree contains them; of names, taxonomy and sequences, a field whose text
   another already contains starts unchecked. Confidences get their checkbox
   whenever the tree has them, but start shown only where they were read from
-  bare internal labels (the desktop shows them on any tree that has them). The
+  bare internal labels. The
   file's figure overrides these where it names the switch.
 * **Short names** — on from the start when the tree has names longer than 18
   characters, off otherwise. The checkbox is always there either way.
@@ -2197,13 +2131,10 @@ The division of labour is strict:
   owns one state object (`_vis`), the menus, the legends, and the
   precedence chains below. It contains no classification logic.
 
-The **Color by** and **Shape** menus are filled **from the tree alone**:
-`launch()`'s old `nodeVisualizations` argument and the
-`dynamicallyAddNodeVisualizations` setting are gone, and passing either
-throws. The rules are under test in `test/visualization_test.js`. Its
+The **Color by** and **Shape** menus are filled **from the tree alone**.
+The rules are under test in `test/visualization_test.js`. Its
 fixtures are the executable spec: ten of the demo trees under `docs/data/`
-(five of them real ViPR / BV-BRC virus trees whose messy annotations the
-rules were tuned against) and the files shared with the desktop under
+and the files shared with the desktop under
 `test/fixtures/` (`vis-contract.tsv`, `vis-trees.tsv` with `vis-trees/`,
 `pangenome/`), which are regenerated deliberately, never to make a test pass.
 
@@ -2220,9 +2151,8 @@ What gets offered:
   prettified label below, lowercased, every run of non-alphanumerics read as
   one word break) has the word `author(s)`, `set`, `data use`,
   `restricted until` or `id(s)`, or ends in `accession(s)` or
-  `identifier(s)`. These are identifiers and record-keeping fields. "Id" is
-  a word rule so that Plasmid and Hybrid survive; Dataset and Authority
-  survive likewise.
+  `identifier(s)`. These are identifiers and record-keeping fields; the
+  test is by whole word, so Plasmid, Hybrid, Dataset and Authority pass.
 * **A date as text is refused**: a property whose displayed name has the word
   `date(s)` or `month(s)` (Collection Date, Date Added, Year Month,
   Nextstrain's `date`) is offered only when every value is a number (a year,
@@ -2233,9 +2163,9 @@ What gets offered:
 * **The field the branch events were read from is refused**: on a tree that
   states events on its branches (`aptx:branch_event`, as for the re-rooting
   refusal), a property whose local name is `mutations`, in any case and any
-  namespace (TreeTime's `treetime:mutations`). It repeats the events, one
-  list per node. Without events the name is a field like any other, and so
-  is a field of that name holding numbers (a count of mutations).
+  namespace (TreeTime's `treetime:mutations`), **and whose values are
+  text**: it repeats the events, one list per node. Holding numbers (a count
+  of mutations), or on a tree without events, it is a field like any other.
 * A field needs at least **2 distinct values**. A categorical field with as
   many distinct values as the tree has external nodes is an identifier and is
   refused; numbers have no uniqueness test (a measurement is naturally one
@@ -2337,14 +2267,15 @@ clade or lineage scheme (`ird:H5Clade`, `clade_membership`), the element
 slots (a `<taxonomy>`'s scientific name is not a rank), a rank-named column
 of numbers (taxon ids are a measurement), and six botanical rank names left
 out of this test alone (`VIS_RANK_NOT_PRIORITIZED`: superdivision, division,
-subdivision, infradivision, section, subsection), because a Nextstrain
+subdivision, infradivision, section, subsection): a Nextstrain
 build's `division` is a state or province. The Clades-by-rank chooser still
-knows them. The two priorities are the desktop's rule too.
+knows them.
 
 At launch the viewer opens with, in this order: the config's
-`initialVisualization` if the tree offers it (a wide or sparse field asked
-for this way is honoured with a console warning naming the automatic
-choice); the file's figure `colorby=` (a ref the tree does not offer notes
+`initialVisualization` if the tree offers it, by id or label, case aside (a
+wide or sparse field asked for this way is honoured with a warning naming
+the automatic choice; a name the tree lacks warns and yields); the file's
+figure `colorby=` (a ref the tree does not offer notes
 and yields; an empty one opens uncoloured); else
 `forester.openingVisualization(candidates)`, the first candidate that is not
 wide. So a wide Genus leads the menu without opening the tree, and a wide
@@ -2409,8 +2340,9 @@ Highest first, at each paint:
 * **Label colour**: search/selection highlight, then the active Color
   visualization (its colour; the theme ink for a node without a value), then
   `style:font_color`, then the phyloXML branch colour, then the theme ink.
-* **Branch colour**: the clade's colour under Colorize subtrees, then the
-  active Color visualization while Color Branches is on (the colour of the
+* **Branch colour**: the clade's colour under Colorize subtrees; then, while
+  Colorize subtrees is off and Color Branches is on, the active Color
+  visualization (the colour of the
   node's own value, else of the one value its children's branches share,
   `visBranchColor`; the default ink otherwise, the file's branch colour not
   consulted), then the phyloXML branch colour while Visual Styles is on,
@@ -2424,7 +2356,8 @@ Highest first, at each paint:
   visualization's colour, then the style colour (not while a Color
   visualization is active), then the branch's colour as `branchColorOf` gives
   it (the clade's under Colorize subtrees, else the Color-by's while Color
-  Branches is on, else the phyloXML branch colour), then the branch default.
+  Branches is on and Colorize subtrees is off, else the phyloXML branch
+  colour), then the branch default.
 * **Node shape path**: none for highlighted or event nodes; else the chosen
   Shape visualization, else `style:node_shape`. A node earns its default dot
   when a Color visualization is active (and no shape was drawn), or when it
@@ -2434,7 +2367,7 @@ While a Color visualization is active the style colours are **not consulted
 for any node**, valued or not: not for the label, the dot, its outline, the
 hover glow or the clock plot's points (every reader goes through
 `nodeStyleColor`). The visualization owns the colours and its legend explains
-them. That is the desktop's rule (its TreePanel.setColor). Clearing the Color
+them. Clearing the Color
 menu brings the file's colours back. Branch colours, shapes, font sizes and
 font styles stay. The style and branch colours apply only while the Visual
 Styles checkbox is on.
@@ -2446,10 +2379,8 @@ clades-by-rank card, 10 px apart, under the "N of M tips shown" chip while
 Show Only Matches holds tips back; all move together when one is dragged,
 from the origin `visualizationsLegendXpos/Ypos`. Card: background
 `backgroundColorDefault` at 0.92 opacity, border `branchColorDefault` at
-0.5, radius 5, padding 9: theme colours, so the always-light export rewrite
-handles them. The font is the small tree font (the one support values draw
-in) held between 11 and 16 px (`LEGEND_FONT_MIN` / `LEGEND_FONT_MAX`, the
-desktop's rule); the title is one px larger, weight 600; a row is the font
+0.5, radius 5, padding 9: theme colours. The font is the small tree font (the one support values draw
+in) held between 11 and 16 px (`LEGEND_FONT_MIN` / `LEGEND_FONT_MAX`); the title is one px larger, weight 600; a row is the font
 size + 6 high. Text is measured with a canvas 2D context.
 
 Title row: the candidate's label plus chips laid right-to-left, each shown
@@ -2460,14 +2391,23 @@ only when meaningful, each naming the current state:
   count order (ties by name, case-insensitively);
 * mode: `[colors]` ⇄ `[gradient]`, on switchable numeric fields;
 * `[reset colors]`, once a colour has been picked;
-* expand: `[+N more]` ⇄ `[fewer]`, past 20 values (`LEGEND_MAX_ROWS`); the
+* expand: `[+N more]` ⇄ `[fewer]`, past 20 rows (`LEGEND_MAX_ROWS`); the
   cap keeps the 20 most frequent under either sort order.
 
 Rows: a 9 px rounded swatch (or a stroked shape glyph), the value (cut to 27
 characters and an ellipsis past 28), the count right-aligned at 0.55
 opacity; a dashed **no value** row (total − coverage) last. On a Color card
 a click on a swatch or its text opens the in-page colour picker for that
-value. Gradient legends: a 10 px bar, at least 150 px wide, filled by an SVG
+value. A click on a row's count shows only that row's tips
+(`legendRowField` offers it for a metadata field with a search field, not
+for the clades card or the no-value row; `legendRowSearch` builds a
+whole-value regular expression of every spelling the row folds, or `eq` for
+a number; `showOnlyLegendRow` sets Search A and turns Show Only Matches on).
+Under Show Only Matches the values the filter took out stay listed after
+the shown rows (`legendFilteredOutRows`): dimmed, with the count of the
+whole view and the remembered colour or shape, clickable by the count but
+not recolourable, counted toward the 20, hover "not among the tips shown",
+left out of a downloaded picture and of the clades card. Gradient legends: a 10 px bar, at least 150 px wide, filled by an SVG
 linearGradient whose middle stop sits at the mean's true position in
 `[min, max]`, the min and max beneath it, no sort or expand chips. Chips and
 swatches stop propagation on mousedown so they do not start a drag. Per-legend
@@ -2484,8 +2424,7 @@ row; `refreshVisualizations(edited, foldOnly)` skips the summary for a fold
 (`collapseToggle`, `uncollapse`) and bumps `_foldGen` on every call. A row
 whose value only hidden tips carry is kept and dimmed: swatch, text and
 count at `LEGEND_DIM_OPACITY` (0.35; opacity on each shape, never a blended
-colour, which the dark theme's export rewrite would not recognise, and never
-on a group), with the hover `LEGEND_HIDDEN_ONLY_TIP` ("only in collapsed
+colour and never on a group), with the hover `LEGEND_HIDDEN_ONLY_TIP` ("only in collapsed
 clades", followed on a Color row by the click hint) and still clickable.
 
 Which values the visible tips carry comes from `legendShownOf(vis)` (cached
@@ -2497,7 +2436,7 @@ order with a hidden tip at its wedge's place. The alignment's consensus and
 logo score every tip of the view and caption it (`n = 16, 4 in collapsed
 clades`; `caption(head, tails, y)` takes the first tail that keeps the
 caption inside its band: the collapsed part is dropped first, then the
-count, the desktop's order); its rows are still the tips on screen. The heat
+count); its rows are still the tips on screen. The heat
 map ignores folds. Harness `collapse_rule` (six cases).
 
 ### State and code map
@@ -2513,8 +2452,11 @@ Key viewer functions: `initializeVisualizations` (launch),
 to scales), `refreshVisualizations` (view change or edit),
 `visualizationColorFor` / `nodeShapeType` (per-node paint),
 `makeLabelColor` / `makeNodeFillColor` / `makeNodeStrokeColor` (the
-precedence chains), `displayNodeName` (readable names),
-`drawLegendCard` / `addLegends`, `populateVisualizationMenus`.
+precedence chains), `branchColorOf` / `visBranchColor` (a branch's colour),
+`nodeStyleColor`, `displayNodeName` (readable names),
+`drawLegendCard` / `addLegends`, `legendShownOf` / `legendFilteredOutRows`
+(dimmed rows), `placeLegendsWhereEmptiest` (where the legends start),
+`populateVisualizationMenus`.
 
 ### Value grouping (normalization + synonym dictionary)
 
@@ -2596,7 +2538,8 @@ identifier-like names (no whitespace, at least one digit); the property's
 local name ends in `name`, case aside, and it is not in the `style:`
 namespace; it has a value on at least 90% of the external nodes; at least
 half of those values are distinct; and at least half contain a space. Of
-several such properties the best-covered wins, ties by ref order. Readable
+several such properties the best-covered wins, ties to the first ref in
+code-unit order. Readable
 names are never overridden, exports and the node-data dialog keep the real
 name, and searching Node Name still searches the real name.
 
@@ -2681,27 +2624,30 @@ positive number, held between 4 and 48) and `style:font_style` (`plain`,
 `italic`, `bold`, `bold_italic`). The rest of the vocabulary (font name,
 `node_size`, `node_transparency`, `node_fill_type`) is not.
 
-The **Visual Styles** checkbox — the desktop's "Visual Styles/Branch Colors",
-shown when the tree carries either, on by default — turns them off and on,
-and gates phyloXML `<color>` branch colours too, as on the desktop.
-An active Color visualization outranks the style colours for every node,
-valued or not, on labels and node dots alike, as on the desktop: set the
-Color by menu to default to see the tree as its file styled it.
+The **Visual Styles** checkbox, shown when the tree carries styles or
+phyloXML `<color>` branch colours and on by default, turns both off and on.
+An active Color visualization outranks the style colours
+(see [Rendering precedence](#rendering-precedence)).
 `style:` never appears in the Color by / Shape menus: it is rendering, not
 data.
 
 ### Moving the legends
 
-The legends drawn over the tree are **dragged with the mouse**: grab one
-anywhere and all move together, keeping their stacked order, held inside the
-window. `visualizationsLegendXpos` and `visualizationsLegendYpos` set where
-they start out. Without them the viewer chooses: when a tree, a subtree view
-or a layout is first fitted, the legends stay at the top-left unless they
-would cover part of the drawing there and the bottom-left or the bottom-right
-is completely clear; then they go to that corner (never over a track right of the names, and
-above the overview's corner). In a bottom corner the column is held by its
-foot, so added rows grow upward, and it follows the window's size. A position
-you set, dragged to, or opened with a shared view is kept.
+The legends are **dragged with the mouse**: grab one and all move together,
+in their stacked order, the column's origin held inside the viewer.
+`visualizationsLegendXpos` and `visualizationsLegendYpos` set where they
+start; setting either fixes the position. Without them the viewer chooses
+(`placeLegendsWhereEmptiest`), once per picture (a tree, a view, a layout, a
+tree laid out again, a resized window, a first card): the column stays at
+the top-left unless it would cover part of the drawing there (nodes,
+branches and tip names, `drawingUnder`) and the bottom-left, else the
+bottom-right, covers nothing. The bottom-right is not used in the
+rectangular layout while a track stands right of the names; the overview
+and the viewer's other cards are never covered, and the top-right is left to
+the page. A zoom or Show Only Matches moves nothing. In a bottom corner the
+column is held by its foot (`LEGEND_CORNER_FOOT`, 50 px above the window's
+foot; `LEGEND_CORNER_MARGIN`, 16 px) and grows upward. A position set by
+the config, a drag or a shared view is kept.
 
 ## The layouts, tracks and time axes (developer spec)
 
@@ -2711,9 +2657,7 @@ tightly enough to rebuild. All pure logic lives in forester.js under
 
 The name counts quoted under [Intelligent pre-sets](#intelligent-pre-sets)
 are measurements on one machine: how many names fit a ring depends on how
-wide the system draws them (the same tree keeps 34 names in the unrooted
-view on one machine and 33 on a Linux CI runner). The rule is the same; the
-font is not.
+wide the system draws them.
 
 What the viewer draws is checked by driving it in headless Chrome:
 `npm run test:browser` (or `test:browser:quick`, one case per harness, which
@@ -2739,7 +2683,7 @@ first wedge opens upward) plus the shared rotation offset. Spoke lengths:
 in a phylogram the `distToRoot` differences times a factor that gives the
 deepest tip a path length of `0.42 × min(displayWidth, displayHeight)`; in
 a cladogram one constant step per level, that budget over the number of
-levels (the desktop's integer-division bug here was fixed, not ported).
+levels.
 Branches are straight lines.
 
 Circular and unrooted form the **radial family** (`radialDisplay()`): they
@@ -2764,18 +2708,17 @@ are integers with `to > from`; otherwise it is skipped and counted
 (`forester.domainArchitectureDomains`, which returns the drawable domains in
 `from` order and `ignored`). Its `confidence` (the E-value) is optional:
 missing, not a number or negative means none (`evalue: null`), which every
-threshold admits and no readout names. This is the desktop's rule; it saves
-none as `-1.0`, phyloxml as `-1`. An explicit `0` is a score.
+threshold admits and no readout names. A file states none as `-1`
+(`-1.0` from the desktop). An explicit `0` is a score.
 
 **Gate** (`domainsShown()`): the `showDomainArchitectures` state (auto-on
 when `_basicTreeProperties.domainArchitectures`) AND external labels shown
 AND, in a radial layout, radial rather than upright labels. Per tip, also a
-name the crowding rule has not taken (`_labelDropped`). That is "taken by
-the rule", not "absent": with the name fields switched off nothing is hidden
-by the rule and every track is still drawn.
+name the crowding rule has not taken (`_labelDropped`); with the name fields
+switched off the rule hides nothing and every track is drawn.
 
 **Scale.** One factor for the tree, `f = W_eff / Lmax × 0.9` px per residue
-(`DOMAIN_SCALE_HEADROOM`). `W`, the track width, starts at `0.25 × viewport
+(`DOMAIN_SCALE_HEADROOM`). `W`, the track width, starts at `0.2 × viewport
 width`; the **Track width** `−` / `+` buttons scale it by 0.8 / 1.2 and stop
 at 20 / 2000. `W_eff = W` in the rectangular layout. The radial layouts keep
 a width of their own, which starts at `min(W, 0.2 × radius)` (at least 20)
@@ -2811,13 +2754,13 @@ names), bottom to top:
    0.4/0.7, 0.9/1.5, 1.6/2.5);
 3. with `domainGlow`, two glows (the base colour at 20 then 34 of 255,
    grown by 3.2 then 1.6);
-4. the body: a vertical gradient from `lighten(base, 0.12)` to
-   `darken(base, 0.10)`, corner radius `min(2, min(w, h) / 2)`, with a 1 px
-   `darken(base, 0.24)` border;
+4. the body: a vertical gradient from `forester.domainLighten(base, 0.12)`
+   to `forester.domainDarken(base, 0.10)`, corner radius
+   `min(2, min(w, h) / 2)`, with a 1 px `domainDarken(base, 0.24)` border;
 5. the name (`domainLabels: 'domains'`, rectangular only), in
    `min(external font, h − 2)` px when that is over 4 px and the text is at
    most `w − 4` wide, in near-black (`#141a1d`) when the base luminance is
-   over 0.55 and white otherwise.
+   over 0.55 and white otherwise (`forester.domainLabelInk`).
 
 Backbones, shadows and glows are shared path data (`roundRectPath`): one
 set for the whole track in the rectangular layout, one per tip in the
@@ -2885,7 +2828,7 @@ place) over every tip shown and drawn only where the name is, so neither
 moves while names thin out; the desktop does the same.
 
 **Scale.** `f = W / (extent.max − extent.min) × 0.9` px per bp, `W` by the
-domain track's rules (a quarter of the viewport, `−` / `+` by 0.8 / 1.2,
+domain track's rules but for its start (a quarter of the viewport; `−` / `+` by 0.8 / 1.2,
 20 to 2000; radial `min(W, 0.2 × radius)`), kept apart from the domain
 track's width.
 
@@ -2903,7 +2846,7 @@ bar).
 * Arrow: `forester.geneArrowPath(x, y, w, h, dir)`, head `min(h/2, w)`, a
   triangle when shorter than its head. Two lanes share the height
   (`max(3, h/2)` each). Each arrow is its own path carrying `__aptxGene`
-  for the readout and the click, with a 1 px `darken(base, 0.3)` border.
+  for the readout and the click, with a 1 px `forester.domainDarken(base, 0.3)` border.
 * The backbone (1 px) and the caps (1.5 px bars, `GENE_CAP_W`) are one path
   per track, one per row in the radial layouts.
 * The symbol (else the gene name) on the body (`geneLabels: 'genes'`,
@@ -2969,9 +2912,8 @@ this is the model and the drawing.
   `unknown`, `strain`, `substrain`, `isolate`. The tables have no prototype,
   so `constructor` is a rank named constructor.
 * `forester.TAXONOMIC_RANKS` (67) lists the canonical spellings: phyloXML's
-  vocabulary down to species in the desktop's
-  `TaxonomyUtil.TAXONOMY_RANKS_LIST` order (section and subsection moved
-  under the genus; strain dropped), then the terms below species
+  vocabulary down to species (section and subsection under the genus;
+  no strain), then the terms below species
   (subspecies … variant). `forester.rankLabel(key)` gives a listed rank's
   spelling, null otherwise.
 * Which names are ranks: a `<taxonomy>` rank counts whatever it says (its
@@ -3000,8 +2942,7 @@ this is the model and the drawing.
   a postorder pass gives every subtree the one taxon its placed tips agree
   on, `RANK_MIXED` on two or more, null with none; a pass in document
   order takes as a clade every pure node whose parent is not pure for the
-  same taxon. An unplaced tip never breaks a subtree, the one difference
-  from the desktop's `maximalMonochromaticRoots`. Result:
+  same taxon. An unplaced tip never breaks a subtree. Result:
   `{rank, clades: [{node, taxon, tips, placed}], cladeOf: Map node → clade
   (every node under a root, the root included), tipTaxon: Map placed tip →
   name, taxa: [{name, tips, clades}] by tips descending then name,
@@ -3099,8 +3040,7 @@ collapsed clades) grouped by `cladeOf`. Every mark carries a `<title>`,
   bold or styled as drawn), plus the domain and gene radial extents and the
   gaps (6 + 4). The wedge is the one the equal-angle layout gave the
   clade's root: a full turn times the clade's rows over the fan's tips,
-  about the spoke. It is never built from where the tips landed, because
-  tips on zero-length branches sit on their clade's root. The larger
+  about the spoke, never where the tips landed. The larger
   clade's name is placed first (ties by taxon); a name that would land on
   a name already placed or on any swatch is not drawn. The desktop draws no
   mark in unrooted.
@@ -3204,16 +3144,13 @@ figure reproduces); the result also carries `maxBits`. The rows are the
 conservation's: every tip of the view over the visible window, so entering
 a clade re-reads the summary and a fold does not. The caption reads
 `Sequence logo — 0 to <maxBits> bits` with the same count. **No
-small-sample correction**: Schneider's `e_n = (K−1)/(2 ln2 · n)` exceeds
-the 4.32-bit maximum at n = 3 for protein, so a perfectly conserved column
-of a small clade would draw nothing; the caption names `n` instead.
+small-sample correction** is applied; the caption names `n` instead.
 
 Each letter is scaled to fill its slice: `sy = hpx / (ascent + descent)` of
 **that glyph's** ink box, measured once per character off a canvas at 24 px
 monospace (`logoGlyphMetrics`), with the baseline placed at `y − descent ×
 sy` so the ink lands inside the slice; a slice under half a pixel is not
-drawn. An SVG `<text>`'s `getBoundingClientRect` is the *font's* layout
-box, not the ink, so it cannot check this.
+drawn.
 
 The conservation bar or logo, the consensus row and the column ruler are a
 **floating strip** (see the time axes below); the residue rows stay with
@@ -3292,12 +3229,8 @@ one a tip lists next to the column just placed (which keeps a block
 together), then to the lower mean position, then to the column more tips
 carry, then to the ref. A cycle is broken at the column the fewest others
 wait on, then by the same key: a column is never dropped because the votes
-disagreed. First appearance and mean position alone are both wrong: the first
-moves a column some tip lacks, the second interleaves blocks no tip carries
-together (tips holding `A,B` and tips holding `X,Y` give `X A Y B`). Only
-adjacent pairs vote because every pair is quadratic in the column count. And
-nothing may depend on the order the tips were reached in, which follows the
-tree's child order and so changes with `ladderizeTree`.
+disagreed. Nothing depends on the order the tips are reached in, so
+`ladderizeTree` changes no column order.
 
 **Column order** (`forester.heatmapOrder(tree, columns, mode, wanted)` →
 `{columns, dendrogram}`, pure, in `test/clustering_test.js`) is the desktop's
@@ -3308,22 +3241,16 @@ without values last, ties in document order), `'clustered'` (Euclidean),
 `'clustered-presence'` (Bray–Curtis) and `'manual'`. Every data-driven mode
 first normalises to document order (`forester.heatmapInDocumentOrder`: the
 same consensus over exactly the columns given, columns no tip carries at the
-end), because the incoming order otherwise leaks into the clustering through
-the tie-break and the leaf order. The normaliser deliberately does **not** go
-through `heatmapColumns`: that applies candidacy rules, and ordering must not
-move with them. Fewer than three columns are not clustered.
+end), so the incoming order cannot reach the clustering through the
+tie-break or the leaf order. Fewer than three columns are not clustered.
 
 `'manual'` is the reader's own order (`forester.heatmapManualOrder(tree,
 columns, wanted)`) and the only mode that is not normalised first. A column
 `wanted` does not name follows the ones it does, in document order; a name
 for a column that is gone is ignored. It is set by the **Reorder columns…**
 dialog, which drags or arrow-keys a list of the columns as drawn; applying it
-writes the `heatmapManualOrder` state and sets the mode, as the desktop's
-Metadata Fields arrows switch a tab to Manual. (The desktop's dialog also
-chooses which fields are columns and of what type; here every numeric field
-is a column, so the dialog is about order alone.) Choosing Manual from the
-menu with nothing arranged freezes the order on screen: an empty list would
-re-derive the order the reader asked to keep. A manual order applied in a
+writes the `heatmapManualOrder` state and sets the mode. Choosing Manual from the
+menu with nothing arranged freezes the order on screen. A manual order applied in a
 subtree view goes through `heatmapManualMerged`: the view's columns take the
 places they held in the whole tree's order (`heatmapOrderedWhole`), the
 others keep theirs. A manual order has no dendrogram.
@@ -3332,8 +3259,7 @@ The mode a tree opens on, when the caller did not say, is
 `forester.heatmapDefaultOrder(tree, columns)`: `'clustered-presence'` when
 some value is 0 and none is negative, `'clustered'` otherwise, `'document'`
 when there are no values at all (the reasons are under
-[Heat maps](#heat-maps)). The desktop fixes its default at Euclidean,
-consistent with its columns being hand-picked. The resolved choice is cached
+[Heat maps](#heat-maps)). The resolved choice is cached
 on the model (`_autoMode`), never written into the state, and is the whole
 tree's in every view; only the order it gives follows the view.
 
@@ -3349,9 +3275,8 @@ a non-positive total with columns that differ gives `+Infinity`.
 ids (negative for a singleton, positive for the cluster formed at that
 stage), the `height` each merge happened at, and `order`, with R's tie-break
 (the first pair the `(i, j)` scan finds) and `hcass2` leaf order. **The
-expectations are R's own output** (R 4.5.3, vegan 2.7-2), carried over from
-the desktop's `MatrixColumnOrderTest`: pinning both programs to R pins them
-to each other, and the two must cluster a matrix identically.
+expectations are R's own output** (R 4.5.3, vegan 2.7-2), which the desktop
+Archaeopteryx is held to as well.
 
 **Geometry (rectangular).** The matrix reserves `HEATMAP_TRACK_GAP` (8) `+
 band` from `_w`, where `band = min(columns × 14 px, clamp(viewportWidth ×
@@ -3378,8 +3303,7 @@ on screen and there are at most `HEATMAP_BORDER_MAX_CELLS` (60,000);
 otherwise same-colour runs merge into single rects, and a zoom across the
 threshold redraws the heat map alone.
 
-A blank cell is the background **with an outline** (a bare blank has a
-contrast of 1.08 against the scale's low end in the dark theme), and a run of
+A blank cell is the background **with an outline**, and a run of
 blanks stays a run of cells wherever a column is at least 7 px wide.
 
 **The dendrogram** is drawn above the grid in the tree's own group, so it
@@ -3389,8 +3313,7 @@ every measurable merge. It is drawn only when its leaves ARE the columns on
 screen, never over a scrolled window. Its band, `clamp(3 × (tip font size +
 2), 24, 72)` px plus a 5 px gap, is reserved **inside** the layout (the rows
 are laid out in a span shorter by the band and every node moves down by it),
-not taken off the canvas and made up for by the fit: a fit happens once, and
-switching the order is only a redraw.
+so switching the order is only a redraw.
 
 **Circular** (`drawHeatmapRings`) is the same matrix in polar form: each
 column a concentric **ring** starting at `maxRad + tipLabelSpace() + 7`, each
@@ -3446,10 +3369,8 @@ rootAge, presentDate, hasInternalIntervals, hasExternalIntervals}`):
   myrs my ga gya bya kya`, `million years` and `billion years` are
   `'geologic'`; `year years yr yrs cal ce ad calendar`, `calendar year` and
   `calendar years` are `'calendar'`; no recognised unit is `null`, never a
-  guess from the size of the numbers (BEAST's unitless heights would band
-  twelve years of influenza as 12 Ma). Every stated unit is counted, ages
-  winning a tie; the desktop's `dateUnitAxisType` reads the first stated
-  unit, a difference only a file mixing units could show.
+  guess from the size of the numbers. Every stated unit is counted, ages
+  winning a tie.
 * `type` is the *axis*: `dateUnit` on a time tree (`forester.isTimeTree`: at
   least two and more than half of the internal nodes dated), `null` on any
   other. Dated tips alone make no time tree: a divergence tree with sampling
@@ -3459,8 +3380,8 @@ rootAge, presentDate, hasInternalIntervals, hasExternalIntervals}`):
   calibration are read under the root handed, so a subtree view calibrates to
   its own and a clade with no date on view draws nothing.
 * Calibration: the **largest** date value under the root handed is `rootAge`
-  (geologic) or `presentDate` (calendar). No unit conversion is done, so a
-  Ga-valued tree is misbanded, exactly as on the desktop.
+  (geologic) or `presentDate` (calendar). No unit conversion is done: a
+  Ga-valued tree is banded as if in Ma.
 
 The clock plot, a tip interval's meaning and the Tree properties (always the
 whole tree's) read `dateUnit`; the axis, its default and its tooltip read
@@ -3540,8 +3461,7 @@ their reserves, not the sum: the alignment's (`msaBottomReserve()`, 56 px
 with the conservation bar, `+ MSA_NAV_RESERVE`), the axis's (`TIME_GEO_RESERVE` 52, `TIME_CAL_RESERVE`
 26, `DISTANCE_AXIS_RESERVE` 26), the heat map's, and the scale bar's
 (`max(30, font size + 19)`). Exports re-anchor every strip to the tree, so a
-figure never shows where the view happened to be scrolled. The desktop pins
-its axes to the window's bottom always; sticky is a deliberate difference.
+figure never shows where the view happened to be scrolled.
 
 ### The clock plot
 
@@ -3599,8 +3519,7 @@ only if the line rises at its own best point (the rule under
 the comment at the function), and a branch on which every position scores
 alike takes the middle of its positive-rate part. `CLOCK_ROOT_TIE` (1e-9 of
 the divergences' total sum of squares) is when two places count as tied: the
-present root wins a tie, and other ties go by the side the branch cuts off,
-in two passes, since a tolerance comparison is not transitive.
+present root wins a tie, and other ties go by the side the branch cuts off.
 
 **Panel** (`archaeopteryx.js`, the "Clock plot" section). A modeless
 `makeDialogShell` dialog, dragged by its title, placed in the tree area's top
@@ -3620,8 +3539,7 @@ The dot's nodes are lit through `showHoverGlow(node, also)` (each as the tree
 shows it: a tip hidden in a collapsed clade lights the clade); a click
 toggles them in `_selectedNodes`; a press that moves more than 4 px
 (`CLOCK_PLOT_DRAG_PX`) is a box, which adds the tips inside it; `mouseover`
-on a tree node rings its point. Closing is synchronous: nothing waits for the
-dialog's `close` event.
+on a tree node rings its point.
 
 There is no config key and no view key for the panel, and it is not part of
 any download. The numbers are pinned in `test/clock_test.js` (computed by

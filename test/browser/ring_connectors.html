@@ -33,6 +33,18 @@
         + clades + ' collapsed-clade names');
     check('a connector is drawn only for a name that is drawn',
         conns <= names + clades, conns + ' connectors for ' + (names + clades) + ' names');
+    // Ext. Labels on, every label field off: no name is drawn, so no connector (Christian, 2026-12-25)
+    const fields = ['nn_cb', 'tax_cb', 'seq_cb', 'props_cb'].map((id) => document.getElementById(id)).filter((c) => c && c.checked);
+    fields.forEach((c) => c.click());
+    await sleep(3000);
+    const bare = document.querySelectorAll('#p g.aptx-radial-conn line').length;
+    const ext = document.getElementById('extl_cb');
+    check('Ext. Labels on with every label field off: no connector to an empty label',
+        ext && ext.checked && fields.length > 0 && bare <= clades, bare + ' connectors, ' + fields.length + ' fields unticked');
+    fields.forEach((c) => c.click());
+    await sleep(3000);
+    check('... and they are back with the names', document.querySelectorAll('#p g.aptx-radial-conn line').length === conns,
+        document.querySelectorAll('#p g.aptx-radial-conn line').length + ' of ' + conns);
     // the aligned rectangular guides ask the same question, and used to ask it
     // with the same expression -- so they are counted here too, to be sure the
     // shared predicate did not change the layout it was already right for
