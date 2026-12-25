@@ -14,6 +14,9 @@ users see a change only when a version is cut.
   ("human" and "Homo sapiens" under Human), so the search names every spelling
   the tree holds for it, whole value. For metadata fields; a taxonomy or
   sequence field's legend and the "no value" row do not offer it.
+  While Show Only Matches is on, the rows it took out stay in the legend,
+  dimmed, with the count they have in the whole view, so that one click goes
+  from one value to the next; a file lists only what its picture shows.
 - **Date sliders.** On a tree with a numeric date field (a metadata field
   named `num_date`, as an Auspice or TreeTime tree carries) the Search &
   Filter section has two sliders, From and To, with the range read out as

@@ -45,14 +45,39 @@
         check('every row with a value offers it, by its count', titles.length >= 4 && !!countFor('Human') && !!countFor('Pig'), titles.length);
         check('the wording counts the tips: "show only the 4 tips with "Human""', !!countFor('Human') && countFor('Human').querySelector('title').textContent === 'show only the 4 tips with "Human"',
             countFor('Human') && countFor('Human').querySelector('title').textContent);
+        const pigColorBefore = (() => { const t = [...document.querySelectorAll('#p svg.aptx-tree text')].find((e) => e.firstChild && e.firstChild.nodeValue === 'Pig');
+            const y = Number(t.getAttribute('y')); return [...t.parentNode.querySelectorAll('rect')].find((r) => Number(r.getAttribute('width')) === 9 && Math.abs(Number(r.getAttribute('y')) - (y - 8)) < 1.5).style.fill; })();
         await click(countFor('Human'));
         check('Human: the four tips of the row, whatever their spelling, and not the tip whose host only starts or ends so (Humanoid, Nonhuman)', drawn() === 'h1 h2 h3 h4', drawn());
         check('... Show Only Matches is ticked, and the chip says 4 of 17', byId('so_only_cb').checked && /4 of 17 tips shown/.test(chip()), chip());
         check('... Search A holds the field, the regex mode and every spelling', byId('sfs0').selectedOptions[0].textContent === 'data:host' && byId('sms0').value === 'regex'
             && /Homo\\s\+sapiens/.test(byId('sf0').value) && /[Hh]uman/.test(byId('sf0').value), byId('sf0').value);
-        // under the filter the legend describes the tips shown (the filter's own rule): one row
-        check('filtered: the legend lists the row shown, and nothing else to pick', counts().length === 1 && !!countFor('Human'), counts().length);
-        byId('so_only_cb').click(); await settle();
+        // under the filter the rows it took out stay listed, dimmed, with their counts in the
+        // whole tree, and a click on one goes straight to it (his word, 2026-12-25)
+        const filteredTitles = counts().map((t) => t.querySelector('title').textContent);
+        out.push('   offered while filtered: ' + filteredTitles.join(' | '));
+        check('filtered: every row is still offered, the ones taken out with their whole-tree counts', filteredTitles.length === titles.length
+            && filteredTitles.includes('show only the 3 tips with "Pig"') && filteredTitles[0] === 'show only the 4 tips with "Human"', filteredTitles.length + ' of ' + titles.length);
+        const legendTexts = () => [...document.querySelectorAll('#p svg.aptx-tree text')].filter((t) => t.firstChild && t.firstChild.nodeValue === 'Pig');
+        const pigLabel = legendTexts()[0];
+        check('... a row taken out is dimmed and says why', !!pigLabel && Number(pigLabel.style.fillOpacity) < 0.5 && !!pigLabel.querySelector('title')
+            && pigLabel.querySelector('title').textContent === 'not among the tips shown', pigLabel && pigLabel.style.fillOpacity);
+        const swatchOf = (label) => { const t = [...document.querySelectorAll('#p svg.aptx-tree text')].find((e) => e.firstChild && e.firstChild.nodeValue === label);
+            const g = t.parentNode; const y = Number(t.getAttribute('y'));
+            return [...g.querySelectorAll('rect')].find((r) => Number(r.getAttribute('width')) === 9 && Math.abs(Number(r.getAttribute('y')) - (y - 8)) < 1.5); };
+        check('... and keeps the colour it had before the filter', !!swatchOf('Pig') && swatchOf('Pig').style.fill === pigColorBefore, (swatchOf('Pig') && swatchOf('Pig').style.fill) + ' vs ' + pigColorBefore);
+        // a file lists what its picture shows
+        const blobs = new Map(); const made = URL.createObjectURL.bind(URL); const files = [];
+        URL.createObjectURL = (b) => { const u = made(b); blobs.set(u, b); return u; };
+        const anchorClick = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () { if (this.download) { files.push(blobs.get(this.href)); } };
+        byId('dl_b').click(); await sleep(200);
+        const entry = [...document.querySelectorAll('.aptx-node-menu button')].find((b) => b.firstChild && b.firstChild.nodeValue === 'SVG');
+        if (entry) { entry.click(); for (let i = 0; i < 100 && files.length === 0; ++i) { await sleep(100); } }
+        HTMLAnchorElement.prototype.click = anchorClick;
+        const svgText = files.length ? await files[0].text() : '';
+        check('the SVG file of the filtered picture lists Human and not Pig', />Human</.test(svgText) && !/>Pig</.test(svgText), svgText.length + ' chars, entry ' + !!entry);
+        check('... and the screen has its rows back after the file', counts().length === titles.length, counts().length);
         await click(countFor('Pig'));
         check('then Pig (the legend\'s name for Swine): its three tips', drawn() === 'p1 p2 p3', drawn());
         // back to all

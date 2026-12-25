@@ -275,6 +275,7 @@ function (root, d3, forester, phyloXml) {
     // opacity as an attribute (paintAsAttributes); never on a group either.
     const LEGEND_DIM_OPACITY = 0.35;
     const LEGEND_HIDDEN_ONLY_TIP = 'only in collapsed clades';
+    const LEGEND_FILTERED_OUT_TIP = 'not among the tips shown';
     const LEGEND_RANK = 'legendRank';
     const NH_EXPORT_FORMAT = 'Newick';
     const NEXUS_EXPORT_FORMAT = 'Nexus';
@@ -2871,6 +2872,23 @@ function (root, d3, forester, phyloXml) {
                     dim: shown !== null && !shown.values.has(v)});
             });
         }
+        // UNDER SHOW ONLY MATCHES the rows the filter took out stay listed, dimmed,
+        // after the rows shown and with the count they have in the whole view
+        // (his word, 2026-12-25): a click on such a count goes from one value to
+        // the next. On screen only: a file lists what its picture shows
+        // (_legendForFile). The shown rows, their counts and their order are
+        // untouched.
+        let valueCount = vis.values.length;
+        if (!isRange) {
+            let out = legendFilteredOutRows(vis);
+            valueCount += out.length;
+            let room = _vis.legendExpandedById[vis.id] ? out.length : Math.max(0, LEGEND_MAX_ROWS - rows.length);
+            out.slice(0, room).forEach(function (o) {
+                let text = o.value.length > ELLIPSIS_AT ? o.value.substring(0, ELLIPSIS_AT - 1) + '\u2026' : o.value;
+                rows.push({value: o.value, text: text, count: o.count, noValue: false, dim: true, filtered: true});
+            });
+            hidden += Math.max(0, out.length - room);
+        }
         let missing = vis.total - vis.coverage;
         if (missing > 0) {
             rows.push({value: null, text: 'no value', count: missing, noValue: true,
@@ -2912,10 +2930,10 @@ function (root, d3, forester, phyloXml) {
                 }
             });
         }
-        if (!isRange && (hidden > 0 || (_vis.legendExpandedById[vis.id] && vis.values.length > LEGEND_MAX_ROWS))) {
+        if (!isRange && (hidden > 0 || (_vis.legendExpandedById[vis.id] && valueCount > LEGEND_MAX_ROWS))) {
             chips.push({
                 text: hidden > 0 ? '[+' + hidden + ' more]' : '[fewer]',
-                tip: hidden > 0 ? 'show all ' + vis.values.length + ' values' : 'show only the 20 most frequent',
+                tip: hidden > 0 ? 'show all ' + valueCount + ' values' : 'show only the 20 most frequent',
                 act: function () {
                     _vis.legendExpandedById[vis.id] = hidden > 0;
                     addLegends();
@@ -3038,7 +3056,7 @@ function (root, d3, forester, phyloXml) {
             } else if (kind === 'shape') {
                 g.append('path')
                     .attr('transform', 'translate(' + (x + PAD + SWATCH / 2) + ',' + (swY + SWATCH / 2) + ')')
-                    .attr('d', d3.symbol().type(d3SymbolType(vis.shapeScale(r.value))).size(30)())
+                    .attr('d', d3.symbol().type(d3SymbolType(r.filtered ? legendRememberedShape(vis, r.value) : vis.shapeScale(r.value))).size(30)())
                     .style('fill', 'none')
                     .style('stroke', frame)
                     .style('stroke-opacity', dimmed);
@@ -3047,9 +3065,10 @@ function (root, d3, forester, phyloXml) {
                     .attr('x', x + PAD).attr('y', swY)
                     .attr('width', SWATCH).attr('height', SWATCH)
                     .attr('rx', 2)
-                    .style('fill', vis.categoryScale(r.value))
+                    .style('fill', r.filtered ? legendRememberedColor(vis, r.value, frame) : vis.categoryScale(r.value))
                     .style('fill-opacity', dimmed);
-                if (kind === 'color') {
+                // a row the filter took out is not recoloured from here: its scale is not on screen
+                if (kind === 'color' && !r.filtered) {
                     // A 9px square is a poor target, so the hit area is the
                     // swatch plus its label -- and it is a separate transparent
                     // rect so the visible swatch keeps its exact geometry.
@@ -3084,7 +3103,9 @@ function (root, d3, forester, phyloXml) {
                 .style('fill', ink)
                 .style('fill-opacity', r.dim ? LEGEND_DIM_OPACITY : (r.noValue ? 0.6 : 1))
                 .text(r.text);
-            if (r.dim && (r.noValue || kind !== 'color')) {
+            if (r.filtered) {
+                label.append('title').text(LEGEND_FILTERED_OUT_TIP);
+            } else if (r.dim && (r.noValue || kind !== 'color')) {
                 label.append('title').text(LEGEND_HIDDEN_ONLY_TIP);   // a colour row says it on its hit area
             }
             let count = g.append('text')
@@ -3118,7 +3139,7 @@ function (root, d3, forester, phyloXml) {
                         showOnlyLegendRow(legendRowSearch(vis, r.value));
                     })
                     .append('title')
-                    .text('show only the ' + (r.dim || r.count < 1 ? 'tips' : r.count === 1 ? 'tip' : r.count.toLocaleString() + ' tips') + ' with "' + r.text + '"');
+                    .text('show only the ' + ((r.dim && !r.filtered) || r.count < 1 ? 'tips' : r.count === 1 ? 'tip' : r.count.toLocaleString() + ' tips') + ' with "' + r.text + '"');
             }
         });
 
@@ -3131,6 +3152,59 @@ function (root, d3, forester, phyloXml) {
     // ("human", "Homo sapiens" under Human), so the search names every
     // spelling the tree holds for it, whole value, as a regular expression;
     // a number is asked for by value.
+    // The values of this card the filter took out of the view, most tips first:
+    // those the view's tips carry with the filter lifted and none of the tips
+    // shown does. Worked out once per view (summarizeView moves _vis.gen), not
+    // per redraw. Empty without a filter, for the clades card, and for a file.
+    let _legendFilteredCache = null;
+    let _legendForFile = false;
+
+    function legendFilteredOutRows(vis) {
+        if (!_tipFilter || _legendForFile || !vis || vis.kind === 'rank' || !_root) {
+            return [];
+        }
+        if (!_legendFilteredCache || _legendFilteredCache.gen !== _vis.gen || _legendFilteredCache.filter !== _tipFilter) {
+            _legendFilteredCache = {gen: _vis.gen, filter: _tipFilter, byId: Object.create(null)};
+        }
+        let hit = _legendFilteredCache.byId[vis.id];
+        if (hit === undefined) {
+            let whole = readWholeTree(function () {
+                let tips = [];
+                (function walk(n) {
+                    if (!n.children) {
+                        tips.push(n);
+                    } else {
+                        n.children.forEach(walk);
+                    }
+                })(displayedRoot());
+                return forester.visualizationSummary(vis, tips);
+            });
+            let shown = new Set(vis.values);
+            hit = whole.values.filter(function (v) {
+                return !shown.has(v);
+            }).map(function (v) {
+                return {value: v, count: whole.counts[v] || 0};
+            }).sort(function (a, b) {
+                return (b.count - a.count) || (a.value.toLowerCase() < b.value.toLowerCase() ? -1 : 1);
+            });
+            _legendFilteredCache.byId[vis.id] = hit;
+        }
+        return hit;
+    }
+
+    // The colour / shape a value was dealt while it was on screen (the scales
+    // of the view know only the values shown, and an ordinal scale asked for a
+    // stranger would deal it somebody else's).
+    function legendRememberedColor(vis, value, fallback) {
+        let mem = _vis.colorMemory[vis.id];
+        return (mem && mem[visMemoryKey(vis, value)]) || fallback;
+    }
+
+    function legendRememberedShape(vis, value) {
+        let mem = _vis.shapeMemory[vis.id];
+        return (mem && mem[visMemoryKey(vis, value)]) || VIS_SHAPES[0];
+    }
+
     // The search field a legend row's click would ask, or null where none is offered
     function legendRowField(vis, value) {
         if (!vis || vis.kind !== 'property' || !vis.ref || !_treeData) {
@@ -24467,7 +24541,16 @@ function (root, d3, forester, phyloXml) {
         if (!treeSvgElement() || typeof window.XMLSerializer === 'undefined') {
             return null;
         }
-        return _downloadFullSize ? graphicFullSize() : graphicAsShown();
+        // a file's legend lists what its picture shows: the rows Show Only
+        // Matches took out are a control of the screen (legendFilteredOutRows)
+        _legendForFile = true;
+        try {
+            addLegends();
+            return _downloadFullSize ? graphicFullSize() : graphicAsShown();
+        } finally {
+            _legendForFile = false;
+            addLegends();
+        }
     }
 
     // "As shown": the viewport, exactly as it is on screen.
