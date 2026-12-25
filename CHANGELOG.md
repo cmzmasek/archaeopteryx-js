@@ -39,8 +39,9 @@ users see a change only when a version is cut.
 ### Changed
 - **The legends start where the drawing is emptiest.** When a tree, a subtree
   view or a layout is first fitted, the legend column goes to the corner where
-  it covers the least of the tree: the top-left as before (and on a tie), else
-  the bottom-left or the bottom-right. A position set by the config, dragged
+  it covers the least of the tree: the top-left as before, unless the
+  bottom-left or the bottom-right covers less than half as much. A tree laid
+  out again (other labels, a track turned on) is decided again. A position set by the config, dragged
   to, or brought by a shared view is kept. The legends are never put over a
   track right of the names or over the overview, stay inside the part of the
   viewer the window shows, and in a bottom corner grow upward.

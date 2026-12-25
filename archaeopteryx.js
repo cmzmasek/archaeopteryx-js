@@ -3314,10 +3314,12 @@ function (root, d3, forester, phyloXml) {
     // (as before, and the choice on a tie), bottom-left or bottom-right. The
     // top-right is left to the page, which often puts its own controls there.
     //
-    // WHEN: once per tree, view, layout and visible area -- at the fit, or when
-    // a card first appears (a Color-by chosen later), or when the window
-    // changes size. A filter or another fit of the same picture moves nothing:
-    // the pointer may be on a card.
+    // WHEN: once per picture -- the tree, the view, the layout, the visible area
+    // and where the tree is laid out (legendDrawnSignature) -- at the fit, when
+    // a card first appears (a Color-by chosen later), when the tree is laid out
+    // again (other labels, a track) or when the window changes size. A zoom, a
+    // filter or another fit of the same picture moves nothing: the pointer may
+    // be on a card.
     // WHOSE: only while the position is the viewer's own. One that was
     // dragged, given by the config or brought by a shared view stays.
     // A column in a bottom corner is held by its FOOT (and its right edge on
@@ -3330,6 +3332,7 @@ function (root, d3, forester, phyloXml) {
     let _legendPlacing = false;     // a redraw of ours is under way
     const LEGEND_CORNER_MARGIN = 16;
     const LEGEND_CORNER_FOOT = 50;  // clear of the axis and the scale bar at the window's foot
+    const LEGEND_MOVE_FACTOR = 0.5;   // a bottom corner must cover less than this share of what the top-left covers
     const LEGEND_OWN_CARD_COST = 100000;   // another card of the viewer's is never covered
 
     function legendPositionIsOurs() {
@@ -3486,6 +3489,19 @@ function (root, d3, forester, phyloXml) {
         return covered;
     }
 
+    // The layout as drawn, without the zoom: a few nodes' places and the room the tracks take.
+    function legendDrawnSignature() {
+        let n = _hitNodes.length;
+        let parts = [n, _msaReserve + _heatmapReserve + _domainReserve + _geneReserve + _rankReserve];
+        [0, n >> 2, n >> 1, n - 1].forEach(function (i) {
+            if (i >= 0 && i < n) {
+                let pt = layoutPointXY(_hitNodes[i]);
+                parts.push(Math.round(pt[0]), Math.round(pt[1]));
+            }
+        });
+        return parts.join(',');
+    }
+
     function legendRedrawAt(at, corner) {
         _state.visualizationsLegendXpos = at.x;
         _state.visualizationsLegendYpos = at.y;
@@ -3514,8 +3530,12 @@ function (root, d3, forester, phyloXml) {
         let layout = _state.unrootedDisplay ? 'unrooted' : (_state.circularDisplay ? 'circular' : 'rectangular');
         let top = displayedRoot();
         let was = _legendPlacedFor;
-        if (was && was.tree === _treeData && was.top === top && was.layout === layout
-            && was.right === area.right && was.bottom === area.bottom && (was.fitted || !fitted)) {
+        // what is drawn where, zoom aside: a tree laid out again (other labels, a track, a font size) is another picture
+        let drawn = legendDrawnSignature();
+        let sameView = was && was.tree === _treeData && was.top === top && was.layout === layout
+            && was.right === area.right && was.bottom === area.bottom;
+        // under a filter the corner stays: the pointer may be on a card's count
+        if (sameView && (_tipFilter || (was.drawn === drawn && (was.fitted || !fitted)))) {
             // the same picture: nothing is chosen again, but a column in a
             // bottom corner follows its own size
             let keep = legendCornerOrigin(_legendCorner, col, area);
@@ -3524,7 +3544,8 @@ function (root, d3, forester, phyloXml) {
             }
             return;
         }
-        _legendPlacedFor = {tree: _treeData, top: top, layout: layout, right: area.right, bottom: area.bottom, fitted: fitted === true};
+        _legendPlacedFor = {tree: _treeData, top: top, layout: layout, right: area.right, bottom: area.bottom,
+            drawn: drawn, fitted: fitted === true};
         let corners = ['tl'];
         // a bottom corner is offered while a column there is clear of one at the top
         let below = function (corner) {
@@ -3550,7 +3571,9 @@ function (root, d3, forester, phyloXml) {
                     cost += LEGEND_OWN_CARD_COST;
                 }
             });
-            if (best === null || cost < best.cost) {
+            // the top-left is the place people know: another corner takes the column only by
+            // covering less than half as much (on a crowded drawing no corner is good, and it stays)
+            if (best === null || cost < (best.corner === 'tl' ? best.cost * LEGEND_MOVE_FACTOR : best.cost)) {
                 best = {corner: corner, at: at, cost: cost};
             }
         });
