@@ -52,6 +52,32 @@
                 .concat(win().forester.propertySpans('t:Link', 'data:text/html,<script>alert(1)<\/script>'));
             check('a javascript: or data: value is no link', spans.length === 0, spans.length);
             check('... while an https one is', win().forester.propertySpans('t:Link', 'https://example.org/x').length === 1);
+        } else if (params.get('github')) {
+            // A link to a file's page on GitHub is fetched from its raw address (his word, 2026-12-25).
+            // No network here: the frame's fetch is caught, and answered with a file of the repo.
+            await load('../../docs/open.html');
+            const asked = [];
+            const real = win().fetch.bind(win());
+            win().fetch = (url, opts) => { asked.push(String(url)); return real(abs('../../docs/data/apaf.xml'), {signal: opts && opts.signal}); };
+            const cases = [
+                ['https://github.com/someone/trees/blob/main/data/my%20tree.xml', 'https://raw.githubusercontent.com/someone/trees/main/data/my%20tree.xml'],
+                ['github.com/someone/trees/raw/v1.2/t.nwk?raw=true', 'https://raw.githubusercontent.com/someone/trees/v1.2/t.nwk'],
+                ['https://github.com/someone/trees', 'https://github.com/someone/trees'],
+                ['https://example.org/someone/trees/blob/main/t.xml', 'https://example.org/someone/trees/blob/main/t.xml'],
+                ['https://raw.githubusercontent.com/someone/trees/main/t.xml', 'https://raw.githubusercontent.com/someone/trees/main/t.xml']];
+            let status = '';
+            for (const c of cases) {
+                asked.length = 0;
+                await type(c[0]);
+                if (c === cases[0]) { status = doc().getElementById('urlStatus').textContent; }
+                await until(() => asked.length > 0, 5000); await sleep(600);
+                check(c[0] + ' is fetched from ' + c[1], asked[0] === c[1], asked[0]);
+            }
+            check('the status line says what is fetched in the page\'s place', /^Fetching https:\/\/raw\.githubusercontent\.com\/someone\/trees\/main\/data\/my%20tree\.xml \(the file behind that GitHub page\)/.test(status), status);
+            await type(cases[0][0]);
+            await until(() => urlOf() === cases[0][1], 8000);   // the tree before it had 31 tips too
+            check('the tree behind the page is drawn', await drawn(31), tips());
+            check('... and the address bar names the raw address, so the link opens it again', urlOf() === cases[0][1], urlOf());
         } else {
             // 1. the link, with a view in its hash
             const first = abs('../../docs/data/apaf.xml');

@@ -837,6 +837,22 @@
         }
     }
 
+    // A link to a file's PAGE on GitHub (github.com/<owner>/<repo>/blob/<ref>/<path>,
+    // or .../raw/...) is what one copies from the address bar, and it serves a
+    // web page, or a redirect a page of another site may not follow. The file
+    // itself is at raw.githubusercontent.com; that is fetched in its place.
+    // Null for any other address.
+    function githubRawAddress(u) {
+        if (u.hostname.toLowerCase() !== 'github.com' && u.hostname.toLowerCase() !== 'www.github.com') {
+            return null;
+        }
+        var m = /^\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+)$/.exec(u.pathname);
+        if (!m) {
+            return null;
+        }
+        return new URL('https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + m[3]);
+    }
+
     function openUrl(address) {
         showError('');
         var given = (address || '').trim();
@@ -859,10 +875,14 @@
                 + ' Try the address with https://, or download the file and drop it here.', true);
             return;
         }
+        var raw = githubRawAddress(u);
+        if (raw) {
+            u = raw;
+        }
         cancelFetch();
         ++loadSeq;   // beats any file read still in flight
         var mine = fetching = new AbortController();
-        urlStatus.textContent = 'Fetching ' + u.href + ' …';
+        urlStatus.textContent = 'Fetching ' + u.href + (raw ? ' (the file behind that GitHub page)' : '') + ' …';
         var done = function (fn) {
             if (fetching === mine) {
                 fetching = null;

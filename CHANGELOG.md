@@ -34,6 +34,9 @@ users see a change only when a version is cut.
   `test/make_auspice_mutations_demo.js`).
 
 ### Changed
+- The open page, a tree by its address: a link to a file's page on GitHub
+  (`github.com/…/blob/…` or `/raw/…`) is fetched from its raw address, and the
+  status line says so.
 - Show Only Matches: `X_confidence` and `X_entropy` on an ancestor are read as
   companions of `X`, like `X_set` and `X.prob`: they claim no tip that states
   `X` itself.

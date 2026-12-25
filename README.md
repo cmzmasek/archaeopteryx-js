@@ -709,7 +709,8 @@ percent-encoded inside `?url=`, which the page does). The browser fetches
 the file itself; nothing passes through a server of ours, and no cookies or referrer are
 sent. The address must be `https://` (a browser lets an https page read nothing from `http://`), and **its server must allow other web
 pages to read the file** (CORS): GitHub's raw files and gists do, many others do not, and
-then the page says so and the file has to be downloaded and dropped in.
+then the page says so and the file has to be downloaded and dropped in. A link to a file's
+page on GitHub (`github.com/…/blob/…`) is fetched from its raw address for you.
 
 ## Metadata tables
 
