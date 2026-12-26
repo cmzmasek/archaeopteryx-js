@@ -460,7 +460,7 @@ View & Tools
      - Fit the tree to the window width, keeping the current vertical zoom
      - all demos but circular, woese
    * - |labels_horizontal|
-     - Node labels: Radial -- click to flip
+     - Node labels: radial -- click to flip
      - circular, woese
    * - |labels_radial|
      - Node labels: horizontal -- click to flip

@@ -13192,6 +13192,11 @@ function (root, d3, forester, phyloXml) {
     // The words for one control: its own title, or the title of the <label>
     // that names it -- which is a SIBLING, not an ancestor, for the select
     // menus (makeSelectMenu puts it there).
+    // A tooltip constant used inside a longer sentence: its capital is for standing alone.
+    function lowerFirst(text) {
+        return text.charAt(0).toLowerCase() + text.substring(1);
+    }
+
     function controlDescription(el) {
         let n = el;
         for (let i = 0; i < 4 && n; ++i) {
@@ -19230,7 +19235,7 @@ function (root, d3, forester, phyloXml) {
             expandV.disabled = true;
             fitW.disabled = false;
             fitW.innerHTML = makeGlyph(_radialLabelsHorizontal ? 'labels_radial' : 'labels_horizontal');
-            fitW.title = 'Node labels: ' + (_radialLabelsHorizontal ? 'horizontal' : 'Radial')
+            fitW.title = 'Node labels: ' + (_radialLabelsHorizontal ? 'horizontal' : 'radial')
                 + ' -- click to flip';
         } else {
             if (yIn) {
@@ -24632,7 +24637,7 @@ function (root, d3, forester, phyloXml) {
                     b.style.color = forester.msaLetterInk(hexToRgbTriple(_state.found0ColorDefault));
                 }
                 let nd0 = _foundNodes0.size === 1 ? 'node' : 'nodes';
-                b.title = 'Found ' + _foundNodes0.size + ' ' + nd0 + ' [click to ' + RESET_SEARCH_A_BTN_TOOLTIP + ']';
+                b.title = 'Found ' + _foundNodes0.size + ' ' + nd0 + ' [click to ' + lowerFirst(RESET_SEARCH_A_BTN_TOOLTIP) + ']';
             }
         } else {
             b = byId(RESET_SEARCH_A_BTN);
@@ -24656,7 +24661,7 @@ function (root, d3, forester, phyloXml) {
                     b.style.color = WHITE;
                 }
                 let nd1 = _foundNodes1.size === 1 ? 'node' : 'nodes';
-                b.title = 'Found ' + _foundNodes1.size + ' ' + nd1 + ' [click to ' + RESET_SEARCH_B_BTN_TOOLTIP + ']';
+                b.title = 'Found ' + _foundNodes1.size + ' ' + nd1 + ' [click to ' + lowerFirst(RESET_SEARCH_B_BTN_TOOLTIP) + ']';
             }
         } else {
             b = byId(RESET_SEARCH_B_BTN);

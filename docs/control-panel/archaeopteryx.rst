@@ -387,7 +387,7 @@ View & Tools
    * - |fit_width| |labels_horizontal| |labels_radial|
      - Fit the tree to the window width, keeping the current vertical zoom
 
-       Node labels: Radial -- click to flip
+       Node labels: radial -- click to flip
 
        Node labels: horizontal -- click to flip
    * - |rotate_cw| X+
