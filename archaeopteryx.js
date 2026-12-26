@@ -1866,7 +1866,7 @@ function (root, d3, forester, phyloXml) {
             });
             menu.appendChild(b);
         });
-        document.body.appendChild(menu);
+        _container.appendChild(menu);
 
         // Place it at the pointer, nudged back inside the window if it would
         // otherwise hang off the right or bottom edge. Opened from a button,
@@ -1920,8 +1920,8 @@ function (root, d3, forester, phyloXml) {
             }
         };
         _nodeMenuDismiss = {onClick: onClick, onKey: onKey};
-        document.addEventListener('click', onClick, true);
-        document.addEventListener('keydown', onKey);
+        _container.addEventListener('click', onClick, true);
+        _container.addEventListener('keydown', onKey);
     }
 
     // Hover and click find their node by POSITION, not by element.
@@ -2363,8 +2363,8 @@ function (root, d3, forester, phyloXml) {
 
         let closed = false;
         function close() {
-            document.removeEventListener('pointerdown', onOutside, true);
-            document.removeEventListener('keydown', onKey, true);
+            _container.removeEventListener('pointerdown', onOutside, true);
+            _container.removeEventListener('keydown', onKey, true);
             if (frame) {
                 cancelAnimationFrame(frame);
                 frame = 0;
@@ -2425,7 +2425,7 @@ function (root, d3, forester, phyloXml) {
         // MOVES when it would otherwise overlap, so the dialog does not chase
         // the legend around while the user drags.
         function place() {
-            let el = anchorClass ? document.querySelector('g.' + anchorClass) : null;
+            let el = anchorClass ? _container.querySelector('g.' + anchorClass) : null;
             let box = el ? el.getBoundingClientRect() : null;
             if (box && !box.width) {
                 box = null;
@@ -2470,8 +2470,8 @@ function (root, d3, forester, phyloXml) {
             placed = true;
         }
         setTimeout(function () {
-            document.addEventListener('pointerdown', onOutside, true);
-            document.addEventListener('keydown', onKey, true);
+            _container.addEventListener('pointerdown', onOutside, true);
+            _container.addEventListener('keydown', onKey, true);
         }, 0);
     }
 
@@ -8250,7 +8250,7 @@ function (root, d3, forester, phyloXml) {
     }
 
     function bindDoc(type, fn, opts) {
-        document.addEventListener(type, fn, opts);
+        _container.addEventListener(type, fn, opts);
         _docListeners.push({type: type, fn: fn, opts: opts});
     }
 
@@ -10178,7 +10178,7 @@ function (root, d3, forester, phyloXml) {
             read.appendChild(tail);
             nav.appendChild(read);
 
-            document.body.appendChild(nav);
+            _container.appendChild(nav);
             _msaNav = nav;
             _msaScroller = el;
             _msaNav._jump = jump;
@@ -11420,12 +11420,12 @@ function (root, d3, forester, phyloXml) {
             };
             let onUp = function () {
                 row.classList.remove('aptx-reorder-dragging');
-                window.removeEventListener('pointermove', onMove);
-                window.removeEventListener('pointerup', onUp);
+                _container.removeEventListener('pointermove', onMove);
+                _container.removeEventListener('pointerup', onUp);
                 draw();
             };
-            window.addEventListener('pointermove', onMove);
-            window.addEventListener('pointerup', onUp);
+            _container.addEventListener('pointermove', onMove);
+            _container.addEventListener('pointerup', onUp);
         });
     }
 
@@ -13058,7 +13058,7 @@ function (root, d3, forester, phyloXml) {
     function syncBranchScaleControls() {
         setCheckboxValue(BRANCH_SCALE_TIME_BUTTON, _state.branchScale === 'time');
         setCheckboxValue(BRANCH_SCALE_DIV_BUTTON, _state.branchScale !== 'time');
-        let scaleGroup = document.querySelector('.' + BRANCH_SCALE_CONTROLGROUP);
+        let scaleGroup = _container.querySelector('.' + BRANCH_SCALE_CONTROLGROUP);
         if (scaleGroup) {
             scaleGroup.style.display = _branchScaleAvailable ? '' : 'none';
         }
@@ -13186,7 +13186,7 @@ function (root, d3, forester, phyloXml) {
     // this viewer's own panel, not another viewer's on the same page
     function cheatSheetPanel() {
         return (_container && _container.querySelector(':scope > .aptx-panel'))
-            || document.querySelector('.aptx-panel');
+            || _container.querySelector('.aptx-panel');
     }
 
     // The words for one control: its own title, or the title of the <label>
@@ -13211,7 +13211,7 @@ function (root, d3, forester, phyloXml) {
             n = n.parentElement;
         }
         if (el.id) {
-            let lab = document.querySelector('label[for="' + el.id + '"]');
+            let lab = _container.querySelector('label[for="' + el.id + '"]');
             let t = lab ? (lab.getAttribute('title') || lab.getAttribute('aria-label') || '') : '';
             if (t.trim() !== '') {
                 return t.trim();
@@ -13269,7 +13269,7 @@ function (root, d3, forester, phyloXml) {
             return el.value.trim();
         }
         if (el.id) {
-            let lab = document.querySelector('label[for="' + el.id + '"]');
+            let lab = _container.querySelector('label[for="' + el.id + '"]');
             if (lab && lab.textContent.trim() !== '') {
                 return lab.textContent.trim();
             }
@@ -13729,13 +13729,13 @@ function (root, d3, forester, phyloXml) {
                 });
             };
             let up = function () {
-                document.removeEventListener('pointermove', move);
-                document.removeEventListener('pointerup', up);
-                document.removeEventListener('pointercancel', up);
+                _container.removeEventListener('pointermove', move);
+                _container.removeEventListener('pointerup', up);
+                _container.removeEventListener('pointercancel', up);
             };
-            document.addEventListener('pointermove', move);
-            document.addEventListener('pointerup', up);
-            document.addEventListener('pointercancel', up);
+            _container.addEventListener('pointermove', move);
+            _container.addEventListener('pointerup', up);
+            _container.addEventListener('pointercancel', up);
             e.preventDefault();
         });
     }
@@ -14169,7 +14169,7 @@ function (root, d3, forester, phyloXml) {
 
     function selectionChangedByClockPlot() {
         update(null, 0, true);
-        document.dispatchEvent(new Event('selected_nodes_changed_event'));
+        _container.dispatchEvent(new Event('selected_nodes_changed_event'));
     }
 
     function bindClockPlotPointer(cp) {
@@ -18938,7 +18938,7 @@ function (root, d3, forester, phyloXml) {
             more.textContent = (matches.length - SUGGEST_MAX_ROWS) + ' more, keep typing';
             box.appendChild(more);
         }
-        document.body.appendChild(box);
+        _container.appendChild(box);
         // under the box and as wide as it, or above it when the window's
         // bottom is too close
         let r = input.getBoundingClientRect();
@@ -18955,7 +18955,7 @@ function (root, d3, forester, phyloXml) {
                 closeSuggestions();
             }
         };
-        document.addEventListener('mousedown', onOutside, true);
+        _container.addEventListener('mousedown', onOutside, true);
         _suggest = {idx: idx, input: input, box: box, rows: rows, active: -1, onOutside: onOutside};
     }
 
@@ -18963,7 +18963,7 @@ function (root, d3, forester, phyloXml) {
         if (!_suggest) {
             return;
         }
-        document.removeEventListener('mousedown', _suggest.onOutside, true);
+        _container.removeEventListener('mousedown', _suggest.onOutside, true);
         _suggest.box.remove();
         _suggest = null;
     }
@@ -19878,7 +19878,7 @@ function (root, d3, forester, phyloXml) {
     }
 
     function setSelectMenuValue(id, valueToSelect) {
-        const element = document.getElementById(id);
+        const element = _container.querySelector(`#${id}`);
         if (element != null) {
             element.value = valueToSelect;
         }
@@ -19892,7 +19892,7 @@ function (root, d3, forester, phyloXml) {
     // Short vanilla alias for document.getElementById, used throughout the UI
     // code in place of the former jQuery `$('#' + id)` selector.
     function byId(id) {
-        return document.getElementById(id);
+        return _container.querySelector(`#${id}`);
     }
 
     // Escape text (e.g. from the loaded tree file) for safe use in HTML
@@ -19959,7 +19959,7 @@ function (root, d3, forester, phyloXml) {
     // Applies a style object to every element matching a CSS selector (replaces
     // jQuery $(selector).css({...}) on multi-element / class selectors).
     function setStylesAll(selector, styles) {
-        let els = document.querySelectorAll(selector);
+        let els = _container.querySelectorAll(selector);
         for (let i = 0; i < els.length; ++i) {
             setStyles(els[i], styles);
         }
@@ -20014,20 +20014,20 @@ function (root, d3, forester, phyloXml) {
 
     // Apply the current theme choice to every panel and refresh the switch icons.
     function applyPanelTheme() {
-        let panels = document.querySelectorAll('.aptx-panel');
+        let panels = _container.querySelectorAll('.aptx-panel');
         for (let i = 0; i < panels.length; ++i) {
             panels[i].classList.remove('aptx-light', 'aptx-dark');
             if (_panelTheme === 'light' || _panelTheme === 'dark') {
                 panels[i].classList.add('aptx-' + _panelTheme);
             }
         }
-        let btns = document.querySelectorAll('.aptx-theme-btn');
+        let btns = _container.querySelectorAll('.aptx-theme-btn');
         for (let i = 0; i < btns.length; ++i) {
             btns[i].innerHTML = panelThemeIcon(); // a drawn glyph, not a text character
         }
         // a modeless dialog (the cheat sheet, the clock plot) stays open across
         // the switch, and took the theme only when it was made
-        document.querySelectorAll('dialog.aptx-dialog').forEach(function (dlg) {
+        _container.querySelectorAll('dialog.aptx-dialog').forEach(function (dlg) {
             dlg.classList.remove('aptx-light', 'aptx-dark');
             if (_panelTheme === 'light' || _panelTheme === 'dark') {
                 dlg.classList.add('aptx-' + _panelTheme);
@@ -20763,7 +20763,7 @@ function (root, d3, forester, phyloXml) {
 
     function injectPanelStyles() {
         loadPanelTheme();
-        if (document.getElementById(PANEL_STYLE_ID)) {
+        if (_container.querySelector(`#${PANEL_STYLE_ID}`)) {
             return;
         }
         // Dark palette tokens, shared by the system-preference default and the
@@ -21320,7 +21320,11 @@ function (root, d3, forester, phyloXml) {
         let style = document.createElement('style');
         style.id = PANEL_STYLE_ID;
         style.textContent = css;
-        document.head.appendChild(style);
+        const docroot = _container.getRootNode();
+        if(docroot === document)
+          document.head.appendChild(style);
+        else
+          docroot.appendChild(style);
     }
 
     // Post-processes a control panel once: moves its sections into a scrolling
@@ -21596,7 +21600,7 @@ function (root, d3, forester, phyloXml) {
     }
 
     function setSliderValue(id, value) {
-        let el = document.getElementById(id);
+        let el = _container.querySelector(`#${id}`);
         if (el) {
             el.value = value;
         }
@@ -21606,7 +21610,7 @@ function (root, d3, forester, phyloXml) {
     // The 'input' event fires continuously while dragging, covering what jQuery
     // UI split into its 'slide' and 'change' callbacks.
     function initSlider(id, min, max, step, value, onInput) {
-        let el = document.getElementById(id);
+        let el = _container.querySelector(`#${id}`);
         if (el) {
             el.min = min;
             el.max = max;
@@ -22019,7 +22023,7 @@ function (root, d3, forester, phyloXml) {
 
         dialog.appendChild(titlebar);
         dialog.appendChild(body);
-        document.body.appendChild(dialog);
+        _container.appendChild(dialog);
         dialog.addEventListener('close', function () {
             dialog.remove();
         });
@@ -23170,8 +23174,8 @@ function (root, d3, forester, phyloXml) {
 
         function onUp() {
             dragging = false;
-            document.removeEventListener('pointermove', onMove);
-            document.removeEventListener('pointerup', onUp);
+            _container.removeEventListener('pointermove', onMove);
+            _container.removeEventListener('pointerup', onUp);
         }
 
         el.addEventListener('pointerdown', function (e) {
@@ -23187,8 +23191,8 @@ function (root, d3, forester, phyloXml) {
             startY = e.clientY;
             startLeft = el.offsetLeft;
             startTop = el.offsetTop;
-            document.addEventListener('pointermove', onMove);
-            document.addEventListener('pointerup', onUp);
+            _container.addEventListener('pointermove', onMove);
+            _container.addEventListener('pointerup', onUp);
         });
     }
 
@@ -23264,7 +23268,7 @@ function (root, d3, forester, phyloXml) {
         // "aptx-tip". A host's old stylesheet outranked .aptx-tip through it
         // (div.X beats .Y) and restyled the popup; see CHANGELOG, Unreleased.
         if (!_node_mouseover_div) {
-            _node_mouseover_div = d3.select("body").append("div")
+            _node_mouseover_div = d3.select(_container).append("div")
                 .attr("class", "aptx-tip")
                 .style("opacity", 1e-6);
         }
@@ -23360,7 +23364,7 @@ function (root, d3, forester, phyloXml) {
         wireSuggestions(1);
         // the list is placed in page coordinates: a scroll or resize moves the box out from under it
         window.addEventListener('resize', closeSuggestions);
-        document.addEventListener('scroll', closeSuggestions, true);
+        _container.addEventListener('scroll', closeSuggestions, true);
 
         on(SEARCH_VALUE2_0, 'keyup', search0);
 
@@ -23627,7 +23631,7 @@ function (root, d3, forester, phyloXml) {
             if (e.keyCode === VK_ESC || e.keyCode === VK_HOME) {
                 if (_menuConsumedEsc) {
                     _menuConsumedEsc = false; // that Esc only closed the popup
-                } else if (e.keyCode === VK_ESC && fillsWindow() && !document.querySelector('dialog.aptx-dialog:modal')) {
+                } else if (e.keyCode === VK_ESC && fillsWindow() && !_container.querySelector('dialog.aptx-dialog:modal')) {
                     // over the whole window, Esc is the way out of it and
                     // nothing more: the view is not reset (Home still does,
                     // and so does the next Esc, back on the page)
@@ -24677,7 +24681,7 @@ function (root, d3, forester, phyloXml) {
 
     function disableCheckbox(cb) {
         if (cb) {
-            let el = document.querySelector(cb);
+            let el = _container.querySelector(cb);
             if (el) {
                 el.disabled = true;
             }
@@ -25217,9 +25221,9 @@ function (root, d3, forester, phyloXml) {
         a.download = filename;
         a.rel = 'noopener';
         a.style.display = 'none';
-        document.body.appendChild(a);
+        _container.appendChild(a);
         a.click();
-        document.body.removeChild(a);
+        _container.removeChild(a);
         // Revoke on a later tick so the download has time to start.
         setTimeout(function () {
             window.URL.revokeObjectURL(url);
@@ -25356,7 +25360,7 @@ function (root, d3, forester, phyloXml) {
         holder.style.left = '-100000px';
         holder.style.top = '0';
         holder.appendChild(el);
-        document.body.appendChild(holder);
+        _container.appendChild(holder);
         // jsPDF's built-in faces come in two weights only: svg2pdf passes any
         // other (the legend titles' 600) on as a style Helvetica lacks, and
         // jsPDF then falls back to Times -- snap every weight to one of the two.
