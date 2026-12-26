@@ -7,6 +7,8 @@ users see a change only when a version is cut.
 
 ## Unreleased
 
+## 3.31.0 — 2026-12-25
+
 ### Added
 - **Show only one legend row's tips.** A click on a row's count in a Color or
   Shape legend asks Search A for exactly that row's tips and turns Show Only

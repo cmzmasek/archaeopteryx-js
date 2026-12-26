@@ -1603,7 +1603,7 @@ the last launch warned about.
 ```javascript
 var report = archaeopteryx.doctor();
 report.program;     // 'Archaeopteryx.js'
-report.version;     // '3.30.0'
+report.version;     // '3.31.0'
 report.ok;          // false when something is wrong that nobody chooses
 report.summary;     // "nothing to report", or "2 things to check"
 report.problems;    // ['jspdf: loaded without svg2pdf.js: PDF export needs both, so it is off', ...]
